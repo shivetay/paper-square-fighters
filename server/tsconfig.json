@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "es2015",
+    "lib": ["es2017"],
+    "module": "es2015",
+    "moduleResolution": "node",
+    "strict": true,
+    "noEmit": true,
+    "types": []
+  },
+  "files": ["./node_modules/nakama-runtime/index.d.ts"],
+  "include": ["src/**/*.ts"]
+}

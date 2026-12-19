@@ -1,0 +1,105 @@
+# 03. Monetyzacja
+
+## Zasada nadrzędna
+
+**Za pieniądze kupujesz wygląd, nigdy przewagę.** Gra obiecuje uczciwy pojedynek palców. Każdy zakup wpływający na wynik zabija ranking, a ranking to główny powód, żeby grać.
+
+## Rekomendowany model: hybryda kosmetyki + reklamy nagradzane
+
+| Źródło | Rola | Priorytet |
+|---|---|---|
+| Kosmetyki (IAP) | Główne źródło przychodu od zaangażowanych graczy | 1 |
+| Reklamy nagradzane (opt-in) | Przychód od większości, która nic nie kupi | 1 |
+| „Bez reklam” (IAP) | Prosty zakup dla osób, które nie lubią reklam | 2 |
+| Interstitial (pełnoekranowe) | Ostrożnie, z limitami | 3 |
+| Karnet sezonowy | Dopiero przy stabilnej bazie graczy | Później |
+| Banery | **Nie** | — |
+
+### Dlaczego nie banery
+
+1. Ekran walki to cała kartka plus przycisk w rogu. Baner zabiera miejsce.
+2. Przy szybkim tapowaniu w okolicy przycisku będą przypadkowe kliknięcia w reklamę. Google AdMob traktuje to jako nieprawidłowy ruch i może zablokować konto wydawcy.
+3. Banery w grach mają najniższe stawki (eCPM) ze wszystkich formatów.
+
+## Kosmetyki: co sprzedawać
+
+To jest naturalne miejsce na pomysł „płatnego edytora kolorów”. Proponuję go rozbudować do **Piórnika**: wszystko, czym gracz „maluje” swoje kratki i jak się prezentuje.
+
+| Kategoria | Przykłady | Darmowe | Płatne |
+|---|---|---|---|
+| **Kolor** | Niebieski długopis, czerwony, zielony, czarny | 4 podstawowe | Edytor kolorów (dowolny odcień), gradienty, neon |
+| **Wzór wypełnienia** | Pełne, kreski ukośne, kratka, kropki, zygzak, zamalówka „na odwal” | Pełne, kreski | Pozostałe |
+| **Narzędzie** | Długopis, ołówek (szary, delikatny), flamaster, zakreślacz (półprzezroczysty), kredka (tekstura), tusz | Długopis | Pozostałe; każde ma własny dźwięk i animację |
+| **Stempel KO** | „KO!”, czaszka, buźka, piorun, własny podpis | „KO!” | Pozostałe |
+| **Awatar** | Bazgroły: ludzik, kot, rakieta, potwór; elementy do składania (oczy, czapka, wąsy) | Kilka bazowych | Zestawy |
+| **Emotki** | Krótkie reakcje w trakcie lobby i po meczu („GG”, „Jeszcze raz!”, „Ała”) | 2 | Zestawy |
+| **Kartka** | Kratka, linia, papier milimetrowy, karton, serwetka | Kratka | Pozostałe |
+
+Uwagi projektowe:
+
+- **Edytor kolorów** jako jednorazowy zakup (odblokowanie na zawsze) zamiast płacenia za każdy kolor. Prosty, uczciwy, dobrze się sprzedaje jako pierwszy zakup.
+- Kolor przeciwnika: gracz zawsze widzi czytelny kontrast. Jeśli obaj wybiorą podobny kolor, klient pokazuje przeciwnikowi jego kolor alternatywny. Kosmetyka nie może obniżać czytelności.
+- Kosmetyki zdobywalne też za grę (ligi, sezony, wyzwania dzienne), żeby darmowi gracze mieli się czym chwalić.
+
+### Proponowane ceny (Polska / USA)
+
+| Produkt | PLN | USD |
+|---|---|---|
+| Edytor kolorów (na zawsze) | 9,99 zł | 2,99 |
+| Pakiet narzędzi (5 narzędzi) | 14,99 zł | 3,99 |
+| Pakiet awatarów / stempli | 7,99 zł | 1,99 |
+| Bez reklam (usuwa interstitiale; nagradzane zostają jako opcja) | 14,99 zł | 3,99 |
+| Pakiet startowy (edytor + 2 narzędzia + bez reklam), oferta raz | 19,99 zł | 4,99 |
+| Karnet sezonowy (etap późniejszy) | 19,99 zł | 4,99 |
+
+Apple i Google pobierają 15% przy przychodzie do 1 mln USD rocznie (program dla małych firm, trzeba się zapisać).
+
+Rozważyć walutę miękką „Kredki” (zdobywana grając i z reklam nagradzanych, kupowana za pieniądze) do zakupu pojedynczych kosmetyków w rotującym sklepie. Na start można bez niej: prościej i czytelniej.
+
+## Reklamy: jakie, gdzie, jak często
+
+### Nagradzane (rewarded) — tak, to podstawa
+
+Gracz sam decyduje, że ogląda. Najwyższe stawki, najmniej szkodzą retencji.
+
+Miejsca:
+
+1. **Skrzynka dnia:** obejrzyj reklamę, odbierz losowy kosmetyk lub Kredki. Raz dziennie lub do 3 razy dziennie.
+2. **Przymierz przed zakupem:** obejrzyj reklamę, używaj płatnego narzędzia przez 3 mecze. Dobrze napędza sprzedaż.
+3. **Podwójne Kredki po meczu** (jeśli wprowadzimy walutę).
+
+Nigdy: reklama za coś, co wpływa na wynik czy ranking (np. „ochrona przed spadkiem rankingu”).
+
+### Interstitial — tylko z limitami
+
+- Najwcześniej po **3. meczu** w sesji, potem nie częściej niż co 3 mecze i co 3 minuty.
+- **Nigdy** między meczem a rewanżem ani przed meczem z wyzwania znajomego. Te momenty są najcenniejsze dla zaangażowania.
+- Nigdy w pierwszej sesji nowego gracza.
+- Wyłączane zakupem „Bez reklam”.
+
+### Sieci reklamowe
+
+- **Start: Google AdMob.** Najprostsza integracja (`google_mobile_ads` we Flutterze), dobre stawki w Polsce.
+- **Po ok. 1 000+ aktywnych graczy dziennie: mediacja AppLovin MAX** (lub AdMob mediation) z kilkoma sieciami (AppLovin, Unity Ads, Meta Audience Network, Mintegral). Licytacja sieci między sobą podnosi przychód.
+- RODO/ATT: formularz zgody (Google UMP SDK) w UE, okno App Tracking Transparency na iOS.
+- Gra **nie** jest skierowana do dzieci (13+), żeby uniknąć ograniczeń reklam rodzinnych. Przy oznaczeniu „dla dzieci” zmienia się cały model.
+
+## Realistyczne oczekiwania
+
+- Gry tego typu zarabiają głównie skalą. Przy małej bazie graczy przychód z reklam to zwykle kilka groszy dziennie na aktywnego gracza.
+- Kosmetyki kupuje typowo 1–3% graczy, ale dają większość przychodu w grach z rywalizacją.
+- Najważniejszy wskaźnik na etapie testów to **retencja D1 i D7**, nie przychód. Monetyzację włączamy dopiero, gdy D1 > 35%.
+
+## Kolejność wdrażania
+
+1. Prototyp i beta: zero monetyzacji, mierzymy zabawę i retencję.
+2. Wydanie miękkie (1–2 kraje): edytor kolorów, kilka narzędzi, reklama nagradzana „skrzynka dnia”.
+3. Pełne wydanie: sklep z kosmetykami, „Bez reklam”, ostrożne interstitiale.
+4. Po stabilizacji: sezony i karnet sezonowy, mediacja reklam.
+
+## Źródła
+
+- [Unity: Game monetization models and strategies](https://unity.com/resources/mobile-game-monetization-guide)
+- [Sensor Tower: Mobile Game Ad Monetization in 2026](https://gamedevreports.substack.com/p/sensor-tower-mobile-game-ad-monetization)
+- [MonetizeMore: 2026 AdMob & Mobile Monetization Playbook](https://www.monetizemore.com/blog/admob-monetization/)
+- [Adapty: Top 7 mobile game monetization models in 2026](https://www.adapty.io/blog/mobile-game-monetization)

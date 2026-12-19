@@ -1,0 +1,138 @@
+// Czysta logika planszy. Bez zależności od Nakamy, żeby dało się ją testować.
+// Zasady: docs/01-koncepcja.md
+
+export const EMPTY = 0;
+export const PLAYER_A = 1; // baza na dole
+export const PLAYER_B = 2; // baza na górze
+
+export type Owner = 0 | 1 | 2;
+export type Cell = [number, number]; // [x, y]
+export type Change = [number, number, Owner];
+
+export interface Board {
+  w: number;
+  h: number;
+  cells: Owner[]; // indeks y * w + x
+  bases: { [p: number]: Cell };
+}
+
+const DIRS: Cell[] = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+
+export function createBoard(w = 9, h = 15): Board {
+  const mid = Math.floor(w / 2);
+  const b: Board = {
+    w,
+    h,
+    cells: new Array(w * h).fill(EMPTY),
+    bases: { [PLAYER_A]: [mid, h - 1], [PLAYER_B]: [mid, 0] },
+  };
+  set(b, b.bases[PLAYER_A], PLAYER_A);
+  set(b, b.bases[PLAYER_B], PLAYER_B);
+  return b;
+}
+
+export function get(b: Board, [x, y]: Cell): Owner {
+  return b.cells[y * b.w + x];
+}
+
+function set(b: Board, [x, y]: Cell, o: Owner) {
+  b.cells[y * b.w + x] = o;
+}
+
+function inside(b: Board, [x, y]: Cell) {
+  return x >= 0 && y >= 0 && x < b.w && y < b.h;
+}
+
+function neighbours(b: Board, [x, y]: Cell): Cell[] {
+  return DIRS.map(([dx, dy]) => [x + dx, y + dy] as Cell).filter((c) => inside(b, c));
+}
+
+export const opponent = (p: Owner): Owner => (p === PLAYER_A ? PLAYER_B : PLAYER_A);
+
+const isBase = (b: Board, [x, y]: Cell) =>
+  [b.bases[PLAYER_A], b.bases[PLAYER_B]].some(([bx, by]) => bx === x && by === y);
+
+/** Wybiera kratkę, którą zamaluje następny tap gracza p, albo null. */
+export function pickTarget(b: Board, p: Owner): Cell | null {
+  const opp = opponent(p);
+  const [ox, oy] = b.bases[opp];
+  const mid = Math.floor(b.w / 2);
+  // Strona "lewa" z perspektywy gracza: dla B (patrzy z góry) lustrzanie.
+  const leftFirst = (x: number) => (p === PLAYER_A ? x : b.w - 1 - x);
+
+  let best: Cell | null = null;
+  let bestKey: number[] | null = null;
+  for (let y = 0; y < b.h; y++) {
+    for (let x = 0; x < b.w; x++) {
+      const c: Cell = [x, y];
+      const owner = get(b, c);
+      if (owner === p || isBase(b, c)) continue;
+      if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
+      const key = [
+        owner === opp ? 0 : 1, // 1. kratka przeciwnika ma pierwszeństwo
+        Math.abs(x - ox) + Math.abs(y - oy), // 2. najbliżej bazy przeciwnika
+        Math.abs(x - mid), // 3. bliżej środka
+        leftFirst(x), // 4. stała kolejność
+      ];
+      if (!bestKey || lexLess(key, bestKey)) {
+        best = c;
+        bestKey = key;
+      }
+    }
+  }
+  return best;
+}
+
+function lexLess(a: number[], b: number[]) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
+  return false;
+}
+
+/** Stosuje jeden tap gracza p. Zwraca listę zmienionych kratek. */
+export function applyTap(b: Board, p: Owner): Change[] {
+  const target = pickTarget(b, p);
+  if (!target) return [];
+  const opp = opponent(p);
+  const wasOpp = get(b, target) === opp;
+  set(b, target, p);
+  const changes: Change[] = [[target[0], target[1], p]];
+  if (wasOpp) {
+    for (const c of cutOff(b, opp)) {
+      set(b, c, EMPTY);
+      changes.push([c[0], c[1], EMPTY]);
+    }
+  }
+  return changes;
+}
+
+/** Kratki gracza p, które straciły połączenie z jego bazą. */
+function cutOff(b: Board, p: Owner): Cell[] {
+  const seen = new Set<number>();
+  const stack: Cell[] = [b.bases[p]];
+  seen.add(b.bases[p][1] * b.w + b.bases[p][0]);
+  while (stack.length) {
+    const c = stack.pop()!;
+    for (const n of neighbours(b, c)) {
+      const i = n[1] * b.w + n[0];
+      if (!seen.has(i) && get(b, n) === p) {
+        seen.add(i);
+        stack.push(n);
+      }
+    }
+  }
+  const lost: Cell[] = [];
+  b.cells.forEach((o, i) => {
+    if (o === p && !seen.has(i)) lost.push([i % b.w, Math.floor(i / b.w)]);
+  });
+  return lost;
+}
+
+/** Nokaut: wszyscy sąsiedzi bazy p należą do przeciwnika. */
+export function isKnockedOut(b: Board, p: Owner): boolean {
+  const opp = opponent(p);
+  return neighbours(b, b.bases[p]).every((n) => get(b, n) === opp);
+}
+
+export function score(b: Board, p: Owner): number {
+  return b.cells.filter((o) => o === p).length;
+}

@@ -1,0 +1,21 @@
+name: paper_square_fighters
+description: Pojedynek 1v1 na kartce w kratkę. Tapuj szybciej i zalej bazę przeciwnika.
+publish_to: none
+version: 0.0.1+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Etap 2: nakama: ^1.3.0
+  # Etap 5: google_mobile_ads, in_app_purchase
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true

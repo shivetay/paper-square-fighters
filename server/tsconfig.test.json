@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "es2020",
+    "module": "commonjs",
+    "strict": true,
+    "outDir": "./build-test",
+    "esModuleInterop": true,
+    "types": ["node"]
+  },
+  "include": ["src/board.ts", "test/**/*.ts"]
+}

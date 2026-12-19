@@ -1,0 +1,10 @@
+node_modules/
+server/build/
+server/build-test/
+.DS_Store
+# Flutter
+client/.dart_tool/
+client/build/
+client/.flutter-plugins*
+client/.packages
+client/pubspec.lock
