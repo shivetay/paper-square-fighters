@@ -1,0 +1,32 @@
+---
+description: Zasady projektu Paper Square Fighters, bezpieczeństwo meczu online i review (wspólne z Claude Code)
+alwaysApply: true
+---
+
+# Paper Square Fighters: zasady dla agenta Cursor
+
+Zasady projektu są w `CLAUDE.md` w katalogu głównym. Przeczytaj go na początku pracy i stosuj tak,
+jak gdyby był napisany dla Ciebie. W razie sprzeczności z tym plikiem wygrywa `CLAUDE.md`.
+
+## Bezpieczeństwo (zawsze)
+
+Mecz liczy serwer Nakama, a klient (telefon gracza) nie jest zaufany. Przed pracą, której to dotyczy,
+przeczytaj odpowiedni skill z `.claude/skills/`:
+
+- `pvp-anti-cheat/SKILL.md`: tapy, ocena, wynik meczu, ranking, matchmaking, bot;
+- `user-data-privacy/SKILL.md`: konta, dane graczy, logi, usługi zewnętrzne, sekrety;
+- `security-review/SKILL.md`: każde review i sprawdzenie własnej zmiany przed zgłoszeniem.
+
+Twarde zasady: klient wysyła tylko `{momentId, at}`; serwer waliduje każdą wiadomość i sam zapisuje
+ranking; w kliencie tylko publiczny klucz serwera; bez sekretów w repo i bez danych osobowych w logach.
+
+## Przepływ pracy
+
+Przed pracą nad ticketem albo niejasną prośbą przeczytaj i stosuj `.claude/skills/grilling/SKILL.md`
+(pytania w rundach z rekomendacją, kod dopiero po potwierdzeniu), a decyzje zapisuj według
+`.claude/skills/adr/SKILL.md`. Mapa skilli: `docs/PRACA-Z-AI.md`.
+
+## Review
+
+Review zaczyna się od bezpieczeństwa według `.claude/skills/security-review/SKILL.md`, z wagami
+🔴 krytyczne / 🟠 ważne / 🟡 drobne. Szczegóły dla Bugbota są w `.cursor/BUGBOT.md`.
