@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Paper Square Fighters: prototyp</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; background: #fdfbf3; color: #222; font: 18px system-ui, sans-serif;
+    user-select: none; -webkit-user-select: none; touch-action: none; overflow: hidden; }
+  #app { position: relative; height: 100%; max-width: 480px; margin: auto; padding: 10px; display: flex; flex-direction: column; }
+  #top { display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; padding: 0 8px 8px; }
+  .a { color: #1e4fd8; } .b { color: #d62828; }
+  #board { flex: 1; min-height: 0; width: 100%; }
+  #bottom { display: flex; height: 170px; align-items: center; justify-content: space-between; }
+  #msg { flex: 1; font-size: 18px; } #msg b { display: block; font-size: 26px; }
+  #tap { width: 170px; height: 170px; touch-action: none; cursor: pointer; }
+  #menu { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center;
+    justify-content: center; text-align: center; background: #fdfbf3e0; padding: 24px; }
+  #menu[hidden] { display: none; }
+  h1 { margin: 0; } p { margin: 0 0 8px; max-width: 320px; }
+  button { width: 200px; padding: 12px; font: inherit; font-weight: 700; color: #fff; background: #1e4fd8; border: 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><span class="a">Ty <span id="sa">1</span></span><span id="clock"></span><span class="b"><span id="sb">1</span> Bot</span></div>
+  <canvas id="board"></canvas>
+  <div id="bottom"><div id="msg"></div><canvas id="tap"></canvas></div>
+  <div id="menu">
+    <h1 id="title">Paper Square Fighters</h1>
+    <p id="info">Teren rośnie sam. Gdy okrąg zaciska się na przycisku, tapnij raz, dokładnie gdy go dotknie. Na komputerze: spacja.</p>
+    <button data-bot="easy">Łatwy bot</button>
+    <button data-bot="normal">Normalny bot</button>
+    <button data-bot="hard">Trudny bot</button>
+  </div>
+</div>
+<script>
+// Czysta logika planszy. Bez zależności od Nakamy, żeby dało się ją testować.
+// Zasady: docs/01-koncepcja.md
+
+const EMPTY = 0;
+const PLAYER_A = 1; // baza na dole
+const PLAYER_B = 2; // baza na górze
+
+
+                                     // [x, y]
+
+
+
+
+
+
+
+
+
+const DIRS         = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+
+// 13 × 18: blisko proporcji A4 (1 : 1,385 przy 1 : 1,414); nieparzysta szerokość, żeby bazy stały na środku.
+function createBoard(w = 13, h = 18)        {
+  const mid = Math.floor(w / 2);
+  const b        = {
+    w,
+    h,
+    cells: new Array(w * h).fill(EMPTY),
+    bases: { [PLAYER_A]: [mid, h - 1], [PLAYER_B]: [mid, 0] },
+  };
+  set(b, b.bases[PLAYER_A], PLAYER_A);
+  set(b, b.bases[PLAYER_B], PLAYER_B);
+  return b;
+}
+
+function get(b       , [x, y]      )        {
+  return b.cells[y * b.w + x];
+}
+
+function set(b       , [x, y]      , o       ) {
+  b.cells[y * b.w + x] = o;
+}
+
+function inside(b       , [x, y]      ) {
+  return x >= 0 && y >= 0 && x < b.w && y < b.h;
+}
+
+function neighbours(b       , [x, y]      )         {
+  return DIRS.map(([dx, dy]) => [x + dx, y + dy]        ).filter((c) => inside(b, c));
+}
+
+const opponent = (p       )        => (p === PLAYER_A ? PLAYER_B : PLAYER_A);
+
+const isBase = (b       , [x, y]      ) =>
+  [b.bases[PLAYER_A], b.bases[PLAYER_B]].some(([bx, by]) => bx === x && by === y);
+
+/**
+ * Wybiera kratkę, którą zajmie gracz p, albo null.
+ * attack=true: kratki przeciwnika mają pierwszeństwo (wygrany Moment, tryb Szał).
+ * attack=false: tylko puste kratki (wzrost automatyczny w trybie Moment).
+ */
+function pickTarget(b       , p       , attack = true)              {
+  const opp = opponent(p);
+  const [ox, oy] = b.bases[opp];
+  const mid = Math.floor(b.w / 2);
+  // Strona "lewa" z perspektywy gracza: dla B (patrzy z góry) lustrzanie.
+  const leftFirst = (x        ) => (p === PLAYER_A ? x : b.w - 1 - x);
+
+  let best              = null;
+  let bestKey                  = null;
+  for (let y = 0; y < b.h; y++) {
+    for (let x = 0; x < b.w; x++) {
+      const c       = [x, y];
+      const owner = get(b, c);
+      if (owner === p || isBase(b, c)) continue;
+      if (!attack && owner !== EMPTY) continue;
+      if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
+      const [px, py] = b.bases[p];
+      const key = attack
+        ? [
+            owner === opp ? 0 : 1, // 1. kratka przeciwnika ma pierwszeństwo
+            Math.abs(x - ox) + Math.abs(y - oy), // 2. najbliżej bazy przeciwnika
+            Math.abs(x - mid), // 3. bliżej środka
+            leftFirst(x), // 4. stała kolejność
+          ]
+        : [
+            Math.abs(x - px) + Math.abs(y - py), // wzrost: najbliżej własnej bazy (zwarta plama)
+            Math.abs(x - mid),
+            leftFirst(x),
+          ];
+      if (!bestKey || lexLess(key, bestKey)) {
+        best = c;
+        bestKey = key;
+      }
+    }
+  }
+  return best;
+}
+
+function lexLess(a          , b          ) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
+  return false;
+}
+
+/** Gracz p zajmuje jedną kratkę według reguły wyboru. Zwraca listę zmienionych kratek. */
+function claim(b       , p       , attack = true)           {
+  const target = pickTarget(b, p, attack);
+  if (!target) return [];
+  const opp = opponent(p);
+  const wasOpp = get(b, target) === opp;
+  set(b, target, p);
+  const changes           = [[target[0], target[1], p]];
+  if (wasOpp) {
+    for (const c of cutOff(b, opp)) {
+      set(b, c, EMPTY);
+      changes.push([c[0], c[1], EMPTY]);
+    }
+  }
+  return changes;
+}
+
+/** Wzrost automatyczny (tryb Moment): jedna pusta kratka. */
+const grow = (b       , p       )           => claim(b, p, false);
+
+/** Gracz p zajmuje n kratek po kolei, atakując front. */
+function claimMany(b       , p       , n        )           {
+  const out           = [];
+  for (let i = 0; i < n; i++) out.push(...claim(b, p));
+  return out;
+}
+
+/** Tryb Szał: jeden tap = jedna kratka. */
+const applyTap = claim;
+
+/** Kratki gracza p, które straciły połączenie z jego bazą. */
+function cutOff(b       , p       )         {
+  const seen = new Set        ();
+  const stack         = [b.bases[p]];
+  seen.add(b.bases[p][1] * b.w + b.bases[p][0]);
+  while (stack.length) {
+    const c = stack.pop() ;
+    for (const n of neighbours(b, c)) {
+      const i = n[1] * b.w + n[0];
+      if (!seen.has(i) && get(b, n) === p) {
+        seen.add(i);
+        stack.push(n);
+      }
+    }
+  }
+  const lost         = [];
+  b.cells.forEach((o, i) => {
+    if (o === p && !seen.has(i)) lost.push([i % b.w, Math.floor(i / b.w)]);
+  });
+  return lost;
+}
+
+/** Nokaut: wszyscy sąsiedzi bazy p należą do przeciwnika. */
+function isKnockedOut(b       , p       )          {
+  const opp = opponent(p);
+  return neighbours(b, b.bases[p]).every((n) => get(b, n) === opp);
+}
+
+function score(b       , p       )         {
+  return b.cells.filter((o) => o === p).length;
+}
+
+// Tryb Moment: ocena pojedynczego tapu i rozstrzyganie Momentu.
+// Czysta logika, bez Nakamy. Zasady: docs/01-koncepcja.md#moment
+
+
+
+const GRADE_WINDOWS = { perfect: 40, good: 100, ok: 200 }         ;
+const POWER                           = { perfect: 5, good: 3, ok: 2, miss: 0, falstart: 0 };
+const RANK                           = { perfect: 4, good: 3, ok: 2, miss: 1, falstart: 0 };
+/** Tap wcześniej niż tyle ms przed idealną chwilą to falstart. */
+const FALSTART_MS = 400;
+const FALSTART_BONUS = 1;
+
+
+
+                                                                
+                                
+                                            
+
+
+
+
+
+
+
+/** Ocena tapu. `at` = czas tapu w zegarze meczu albo null (brak tapu). */
+function gradeTap(m            , at               )            {
+  if (at === null) return { grade: 'miss', offset: null };
+  const signed = at - m.perfectAt;
+  if (at < m.startAt || signed < -FALSTART_MS) return { grade: 'falstart', offset: Math.abs(signed) };
+  const offset = Math.abs(signed);
+  if (offset <= GRADE_WINDOWS.perfect) return { grade: 'perfect', offset };
+  if (offset <= GRADE_WINDOWS.good) return { grade: 'good', offset };
+  if (offset <= GRADE_WINDOWS.ok) return { grade: 'ok', offset };
+  return { grade: 'miss', offset };
+}
+
+
+
+                                             
+
+
+
+/** Rozstrzyga Moment na podstawie ocen obu graczy. */
+function resolveMoment(m            , a           , b           )                {
+  const bonus                   = [
+    b.grade === 'falstart' ? FALSTART_BONUS : 0,
+    a.grade === 'falstart' ? FALSTART_BONUS : 0,
+  ];
+  const ra = RANK[a.grade];
+  const rb = RANK[b.grade];
+  const scoring = (r           ) => POWER[r.grade] > 0;
+  if (!scoring(a) && !scoring(b)) return { winner: null, cells: 0, bonus };
+
+  let winner       ;
+  let sameGrade = false;
+  if (ra !== rb) winner = ra > rb ? 0 : 1;
+  else {
+    sameGrade = true;
+    if (a.offset === b.offset) return { winner: null, cells: 0, bonus };
+    winner = (a.offset ?? Infinity) < (b.offset ?? Infinity) ? 0 : 1;
+  }
+  const grade = winner === 0 ? a.grade : b.grade;
+  const base = POWER[grade] - (sameGrade ? 1 : 0);
+  return { winner, cells: Math.max(0, base) * m.multiplier, bonus };
+}
+
+/** Deterministyczny generator liczb (mulberry32), żeby harmonogram dało się odtworzyć z ziarna. */
+function rng(seed        ) {
+  let t = seed >>> 0;
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+
+                             
+                                                                
+
+                                                
+
+                                                            
+
+
+const DEFAULT_SCHEDULE                  = {
+  fightMs: 30_000,
+  gapMinMs: 2_500,
+  gapMaxMs: 4_000,
+  durationMinMs: 1_200,
+  durationMaxMs: 1_200, // prototyp: stała; wariant 1000–1500 do sprawdzenia
+  firstAfterMs: 2_500,
+};
+
+/** Harmonogram Momentów walki. Ostatni Moment jest Finałowy (podwójna siła). */
+function schedule(seed        , o                  = DEFAULT_SCHEDULE)               {
+  const r = rng(seed);
+  const between = (lo        , hi        ) => Math.round(lo + (hi - lo) * r());
+  const out               = [];
+  let t = o.firstAfterMs;
+  for (let id = 1; ; id++) {
+    const duration = between(o.durationMinMs, o.durationMaxMs);
+    const perfectAt = t + duration;
+    if (perfectAt + GRADE_WINDOWS.ok > o.fightMs) break;
+    out.push({ id, startAt: t, perfectAt, multiplier: 1 });
+    t = perfectAt + between(o.gapMinMs, o.gapMaxMs);
+  }
+  if (out.length) out[out.length - 1].multiplier = 2;
+  return out;
+}
+
+// Przebieg meczu gracz (A) vs bot (B). Bez DOM, żeby dało się to testować.
+// Zasady planszy i Momentu pochodzą wprost z serwera, nie są tu powielone.
+
+
+
+const COUNTDOWN_MS = 3000;
+const FIGHT_MS = 30000;
+const GROWTH_EVERY_MS = 600;
+const ANNOUNCE_MS = 500;
+/** Odchylenie standardowe tapu bota w ms: mniej = lepszy bot. */
+const BOTS = { easy: 140, normal: 70, hard: 35 };
+
+// Czas t to ms od startu walki (ujemny w trakcie odliczania).
+class Match {
+  constructor({ seed, sigma, random = Math.random }) {
+    this.board = createBoard();
+    this.moments = schedule(seed);
+    this.sigma = sigma;
+    this.random = random;
+    this.phase = 'countdown'; // countdown | fight | finale | end
+    this.next = 0; // indeks pierwszego nierozstrzygniętego Momentu
+    this.lastGrowth = 0;
+    this.playerTap = null; // tap w bieżącym Momencie
+    this.stats = { won: 0, lost: 0, perfect: 0 };
+    this.result = null; // { winner: 0 | 1 | null, reason: 'ko' | 'points' | 'finale' }
+  }
+
+  /** Moment, w którym tap się teraz liczy, albo null. */
+  current(t) {
+    const m = this.moments[this.next];
+    return m && t >= m.startAt - ANNOUNCE_MS && t <= m.perfectAt + GRADE_WINDOWS.ok ? m : null;
+  }
+
+  /** Tap gracza. Zwraca ocenę albo null, gdy tap się nie liczy. */
+  tap(t) {
+    const m = this.current(t);
+    if (!m || this.playerTap !== null || this.phase === 'end' || t < 0) return null;
+    this.playerTap = t;
+    return gradeTap(m, t);
+  }
+
+  /** Przesuwa mecz do chwili t. Zwraca zdarzenia do pokazania na ekranie. */
+  tick(t) {
+    const events = [];
+    if (this.phase === 'end' || t < 0) return events;
+    if (this.phase === 'countdown') this.phase = 'fight';
+
+    const m = this.moments[this.next];
+    if (m && t > m.perfectAt + GRADE_WINDOWS.ok) {
+      this.resolve(m, events);
+      this.lastGrowth = t;
+    } else if (m && t >= m.startAt) {
+      this.lastGrowth = t; // wzrost stoi, gdy okrąg się zaciska
+    } else if (this.phase === 'fight') {
+      while (t - this.lastGrowth >= GROWTH_EVERY_MS) {
+        this.lastGrowth += GROWTH_EVERY_MS;
+        events.push({ type: 'cells', changes: [...grow(this.board, PLAYER_A), ...grow(this.board, PLAYER_B)] });
+      }
+    }
+    if (this.phase !== 'end') this.checkEnd(t);
+    return events;
+  }
+
+  resolve(m, events) {
+    const a = gradeTap(m, this.playerTap);
+    const b = gradeTap(m, m.perfectAt + Math.round(this.gauss() * this.sigma));
+    const out = resolveMoment(m, a, b);
+    this.next++;
+    this.playerTap = null;
+    if (out.winner === 0) this.stats.won++;
+    if (out.winner === 1) this.stats.lost++;
+    if (a.grade === 'perfect') this.stats.perfect++;
+
+    const gainA = (out.winner === 0 ? out.cells : 0) + out.bonus[0];
+    const gainB = (out.winner === 1 ? out.cells : 0) + out.bonus[1];
+    const changes = [...claimMany(this.board, PLAYER_A, gainA), ...claimMany(this.board, PLAYER_B, gainB)];
+    events.push({ type: 'moment', a, b, winner: out.winner, gainA, gainB, changes });
+    if (this.phase === 'finale') this.end(out.winner, 'finale');
+  }
+
+  checkEnd(t) {
+    if (isKnockedOut(this.board, PLAYER_B)) return this.end(0, 'ko');
+    if (isKnockedOut(this.board, PLAYER_A)) return this.end(1, 'ko');
+    if (this.phase !== 'fight' || t < FIGHT_MS || this.next < this.moments.length) return;
+    const a = score(this.board, PLAYER_A);
+    const b = score(this.board, PLAYER_B);
+    if (a !== b) return this.end(a > b ? 0 : 1, 'points');
+    this.phase = 'finale'; // remis w kratkach: rozstrzyga jeden Moment
+    const startAt = t + ANNOUNCE_MS;
+    this.moments.push({ id: 1000, startAt, perfectAt: startAt + 1200, multiplier: 1 });
+  }
+
+  end(winner, reason) {
+    this.phase = 'end';
+    this.result = { winner, reason };
+  }
+
+  gauss() {
+    return Math.sqrt(-2 * Math.log(1 - this.random())) * Math.cos(2 * Math.PI * this.random());
+  }
+}
+
+
+const $ = (id) => document.getElementById(id);
+const INK = { 1: '#1e4fd8', 2: '#d62828' };
+const LABEL = { perfect: 'PERFEKT!', good: 'DOBRZE', ok: 'OK', miss: 'PUDŁO', falstart: 'FALSTART' };
+const PAINT_MS = 90; // odstęp między zamalowywaniem kolejnych kratek
+
+let match = null;
+let startedAt = 0; // performance.now() w chwili startu walki
+let shown = []; // kratki na ekranie; doganiają match.board w miarę malowania
+let queue = []; // { at, changes, flash }
+let flashes = new Map();
+let menuAt = null;
+let hiddenAt = null;
+
+function start(bot) {
+  match = new Match({ seed: (Math.random() * 2 ** 32) >>> 0, sigma: BOTS[bot] });
+  startedAt = performance.now() + COUNTDOWN_MS;
+  shown = [...match.board.cells];
+  queue = [];
+  flashes.clear();
+  menuAt = null;
+  say('', '');
+  $('menu').hidden = true;
+}
+
+function say(big, small, cls = '') {
+  const b = document.createElement('b');
+  b.className = cls;
+  b.textContent = big;
+  $('msg').replaceChildren(b, small);
+}
+
+const ms = (r) => (r.offset === null ? 'brak tapu' : `${LABEL[r.grade]} (${Math.round(r.offset)} ms)`);
+
+function onTap(e) {
+  if (!match) return;
+  e.preventDefault();
+  // timeStamp to chwila dotknięcia, a nie obsługi zdarzenia: dokładniejsza ocena
+  const r = match.tap(e.timeStamp - startedAt);
+  if (!r) return;
+  navigator.vibrate?.(15);
+  say(LABEL[r.grade], `${Math.round(r.offset)} ms`, 'a');
+}
+
+function handle(ev, now) {
+  let at = now;
+  if (ev.type === 'cells') {
+    queue.push({ at, changes: ev.changes });
+    return;
+  }
+  for (const c of ev.changes) {
+    queue.push({ at, changes: [c], flash: true });
+    if (c[2] !== EMPTY) at += PAINT_MS;
+  }
+  const gain = [ev.gainA && `Ty +${ev.gainA}`, ev.gainB && `Bot +${ev.gainB}`].filter(Boolean).join(', ') || 'Nikt nic nie zyskuje';
+  say(gain, `Ty: ${ms(ev.a)}. Bot: ${ms(ev.b)}`, ev.gainA > ev.gainB ? 'a' : ev.gainB > ev.gainA ? 'b' : '');
+}
+
+function showEnd() {
+  const { winner, reason } = match.result;
+  const how = { ko: 'przez nokaut', points: 'na kratki', finale: 'w Finale' }[reason];
+  const s = match.stats;
+  $('title').textContent = winner === null ? 'Remis' : `${winner === 0 ? 'Wygrywasz' : 'Przegrywasz'} ${how}`;
+  $('title').className = winner === 0 ? 'a' : winner === 1 ? 'b' : '';
+  $('info').textContent = `Kratki ${score(match.board, PLAYER_A)}:${score(match.board, PLAYER_B)}. ` +
+    `Momenty ${s.won}:${s.lost}. Twoje PERFEKTY: ${s.perfect}. Rewanż?`;
+  $('menu').hidden = false;
+  match = null;
+}
+
+function frame() {
+  requestAnimationFrame(frame);
+  const now = performance.now();
+  const t = now - startedAt;
+  if (match) {
+    for (const ev of match.tick(t)) handle(ev, now);
+    if (match.phase === 'end') {
+      menuAt ??= Math.max(now, ...queue.map((q) => q.at)) + 1200;
+      if (now >= menuAt) showEnd();
+    }
+  }
+  while (queue.length && queue[0].at <= now) {
+    const q = queue.shift();
+    for (const [x, y, o] of q.changes) {
+      shown[y * idle.w + x] = o;
+      if (q.flash) flashes.set(y * idle.w + x, now);
+    }
+  }
+  draw(now, t);
+}
+
+function canvas(id) {
+  const c = $(id);
+  const d = devicePixelRatio || 1;
+  const w = c.clientWidth;
+  const h = c.clientHeight;
+  if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) {
+    c.width = Math.round(w * d);
+    c.height = Math.round(h * d);
+  }
+  const g = c.getContext('2d');
+  g.setTransform(d, 0, 0, d, 0, 0);
+  g.clearRect(0, 0, w, h);
+  return { g, w, h };
+}
+
+const idle = createBoard();
+
+function draw(now, t) {
+  const m = match && match.phase !== 'end' ? match.current(t) : null;
+  const cells = shown.length ? shown : idle.cells;
+  const count = (p) => cells.filter((o) => o === p).length;
+  $('sa').textContent = count(PLAYER_A);
+  $('sb').textContent = count(PLAYER_B);
+  $('clock').textContent = !match ? '' : match.phase === 'end' ? 'KONIEC' : match.phase === 'finale' ? 'FINAŁ'
+    : t < 0 ? '' : `0:${String(Math.max(0, Math.ceil((FIGHT_MS - t) / 1000))).padStart(2, '0')}`;
+
+  // Plansza
+  const { g, w, h } = canvas('board');
+  const s = Math.min((w - 2) / idle.w, (h - 2) / idle.h);
+  g.translate((w - s * idle.w) / 2, (h - s * idle.h) / 2);
+  g.globalAlpha = m && t >= m.startAt ? 0.6 : 1;
+  cells.forEach((o, i) => {
+    if (o === EMPTY) return;
+    const x = i % idle.w;
+    const y = Math.floor(i / idle.w);
+    const base = Object.values(idle.bases).some(([bx, by]) => bx === x && by === y);
+    g.fillStyle = INK[o];
+    g.fillRect(x * s + 2, y * s + 2, s - 4, s - 4);
+    if (base) {
+      g.fillStyle = '#fff';
+      g.fillRect(x * s + s * 0.35, y * s + s * 0.35, s * 0.3, s * 0.3);
+    }
+  });
+  for (const [i, at] of flashes) {
+    const k = 1 - (now - at) / 400;
+    if (k <= 0) { flashes.delete(i); continue; }
+    g.fillStyle = `rgba(255,220,0,${k})`;
+    g.fillRect((i % idle.w) * s, Math.floor(i / idle.w) * s, s, s);
+  }
+  g.strokeStyle = '#9cc3e6';
+  g.beginPath();
+  for (let x = 0; x <= idle.w; x++) { g.moveTo(x * s, 0); g.lineTo(x * s, idle.h * s); }
+  for (let y = 0; y <= idle.h; y++) { g.moveTo(0, y * s); g.lineTo(idle.w * s, y * s); }
+  g.stroke();
+  if (match && t < 0) {
+    g.fillStyle = '#222';
+    g.font = `bold ${s * 4}px system-ui`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(Math.ceil(-t / 1000), (idle.w * s) / 2, (idle.h * s) / 2);
+  }
+
+  // Przycisk i okrąg: idealna chwila, gdy okrąg dotyka obwódki
+  const { g: r, w: size } = canvas('tap');
+  const c = size / 2;
+  const R = 46;
+  const tapped = match && match.playerTap !== null;
+  r.fillStyle = m && !tapped ? INK[1] : '#8fa3cf';
+  r.beginPath(); r.arc(c, c, R, 0, 7); r.fill();
+  r.strokeStyle = '#222'; r.lineWidth = 3; r.stroke();
+  r.fillStyle = '#fff'; r.font = 'bold 24px system-ui'; r.textAlign = 'center'; r.textBaseline = 'middle';
+  r.fillText(m?.multiplier > 1 ? 'TAP ×2' : 'TAP', c, c);
+  if (m && !tapped) {
+    const p = Math.max(0, (t - m.startAt) / (m.perfectAt - m.startAt));
+    const max = c - 4;
+    r.globalAlpha = t < m.startAt ? 0.3 : 1; // blady okrąg = zapowiedź
+    r.strokeStyle = m.multiplier > 1 ? '#c98a00' : '#222';
+    r.lineWidth = 4;
+    r.beginPath(); r.arc(c, c, max - (max - R) * p, 0, 7); r.stroke();
+  }
+}
+
+$('tap').addEventListener('pointerdown', onTap);
+addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) onTap(e); });
+for (const b of document.querySelectorAll('[data-bot]')) {
+  b.addEventListener('click', () => { b.blur(); start(b.dataset.bot); });
+}
+// Ukryta karta wstrzymuje mecz
+document.addEventListener('visibilitychange', () => {
+  const now = performance.now();
+  if (document.hidden) hiddenAt = now;
+  else if (hiddenAt !== null) { startedAt += now - hiddenAt; hiddenAt = null; }
+});
+frame();
+</script>
+</body>
+</html>
