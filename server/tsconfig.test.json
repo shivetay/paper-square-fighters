@@ -7,5 +7,5 @@
     "esModuleInterop": true,
     "types": ["node"]
   },
-  "include": ["src/board.ts", "src/moment.ts", "test/**/*.ts"]
+  "include": ["src/board.ts", "src/moment.ts", "src/tap.ts", "test/**/*.ts"]
 }

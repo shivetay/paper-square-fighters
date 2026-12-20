@@ -15,6 +15,7 @@ import {
   score,
 } from './board';
 import { GRADE_WINDOWS, gradeTap, MomentSpec, resolveMoment, schedule } from './moment';
+import { allowMessage, rttEstimate, validTap } from './tap';
 
 export const TICK_RATE = 10;
 const TICK_MS = 1000 / TICK_RATE;
@@ -41,6 +42,8 @@ export const OP = {
   SYNC: 6,
   MOMENT: 7,
   MOMENT_RESULT: 8,
+  PING: 9, // serwer → klient {s}: pomiar RTT po stronie serwera
+  PONG: 10, // klient → serwer {s}: odpowiedź od razu po PING
 } as const;
 
 type Mode = 'moment' | 'frenzy';
@@ -55,6 +58,10 @@ interface PlayerSlot {
   // Szał
   tapTimes: number[];
   pending: number;
+  // Limit wiadomości i pomiar RTT (server/src/tap.ts)
+  msgTimes: number[];
+  rttSamples: number[];
+  pingSentAt: number | null;
 }
 
 interface State {
@@ -71,6 +78,8 @@ interface State {
   players: { [userId: string]: PlayerSlot };
   private: boolean;
   botSigmaMs: number | null; // mecz z botem: odchylenie tapu bota w ms
+  openMomentId: number | null; // ogłoszony, jeszcze nierozstrzygnięty Moment: tylko dla niego tap się liczy
+  allowed: string[]; // userId, które mogą dołączyć (matchmaker, twórca meczu z botem); pusta = każdy (wyzwanie)
 }
 
 /** Identyfikator bota w state.players i w RESULT.winner. */
@@ -86,7 +95,7 @@ const send = (d: Disp, op: number, data: unknown, to?: Pres[]) =>
   d.broadcastMessage(op, JSON.stringify(data), to ?? null);
 
 const newSlot = (presence: Pres | null, side: Owner): PlayerSlot =>
-  ({ presence, side, disconnectedAtTick: null, tapAt: {}, tapTimes: [], pending: 0 });
+  ({ presence, side, disconnectedAtTick: null, tapAt: {}, tapTimes: [], pending: 0, msgTimes: [], rttSamples: [], pingSentAt: null });
 
 // Nakama (JS) wymaga, by handlery były nazwanymi funkcjami najwyższego poziomu.
 export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: string]: string }) {
@@ -107,6 +116,8 @@ export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: stri
     players: {},
     private: params?.private === 'true',
     botSigmaMs: mode === 'moment' && sigma > 0 ? sigma : null,
+    openMomentId: null,
+    allowed: parseAllowed(params?.players),
   };
   // Bot zajmuje górę planszy (B), człowiek dołącza jako A.
   if (state.botSigmaMs) state.players[BOT_ID] = newSlot(null, PLAYER_B);
@@ -114,10 +125,23 @@ export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: stri
   return { state, tickRate: TICK_RATE, label: JSON.stringify({ mode, kind }) };
 }
 
+function parseAllowed(players: string | undefined): string[] {
+  try {
+    const ids = JSON.parse(players || '[]');
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+  } catch (e) {
+    return [];
+  }
+}
+
 export function matchJoinAttempt(_ctx: Ctx, _logger: Log, _nk: Nk, _d: Disp, _tick: number, state: State, presence: Pres) {
   const known = state.players[presence.userId];
+  if (known) return { state, accept: true }; // powrót po rozłączeniu
+  if (state.allowed.length && state.allowed.indexOf(presence.userId) < 0) {
+    return { state, accept: false, rejectMessage: 'mecz dla innych graczy' };
+  }
   const full = Object.keys(state.players).length >= 2;
-  return { state, accept: !!known || !full };
+  return { state, accept: !full };
 }
 
 export function matchJoin(_ctx: Ctx, _logger: Log, _nk: Nk, d: Disp, tick: number, state: State, presences: Pres[]) {
@@ -160,16 +184,29 @@ export function matchLoop(_ctx: Ctx, _logger: Log, nk: Nk, d: Disp, tick: number
 
   for (const m of messages) {
     const s = state.players[m.sender.userId];
-    if (!s) continue;
+    if (!s || s.disconnectedAtTick !== null) continue;
+    // Limit liczby i rozmiaru wiadomości od gracza; nadmiar jest po cichu odrzucany.
+    const limit = allowMessage(s.msgTimes, now, m.data.byteLength);
+    s.msgTimes = limit.times;
+    if (!limit.ok) continue;
     if (m.opCode === OP.SYNC) {
       // Synchronizacja zegara (NTP): odsyłamy czas klienta i czas serwera.
-      const body = parse(nk, m.data);
-      send(d, OP.SYNC, { c: body?.c, s: now }, [m.sender]);
-    } else if (m.opCode === OP.TAP && s.disconnectedAtTick === null) {
+      const c = parse(nk, m.data)?.c;
+      if (typeof c === 'number' && isFinite(c)) send(d, OP.SYNC, { c, s: now }, [m.sender]);
+    } else if (m.opCode === OP.PONG) {
+      // RTT mierzy serwer: liczy się tylko odpowiedź na ostatni PING.
+      if (s.pingSentAt !== null && parse(nk, m.data)?.s === s.pingSentAt) {
+        s.rttSamples = s.rttSamples.concat(now - s.pingSentAt).slice(-10);
+        s.pingSentAt = null;
+      }
+    } else if (m.opCode === OP.TAP) {
       if (state.mode === 'moment') acceptMomentTap(state, s, parse(nk, m.data), now);
       else acceptFrenzyTap(s, tick);
     }
   }
+
+  // Ping co sekundę do pomiaru RTT, od którego zależy okno przyjęcia tapu.
+  if (state.phase !== 'end' && tick % TICK_RATE === 0) sendPing(d, state, now);
 
   if (state.phase === 'countdown' && elapsedS >= COUNTDOWN_S) {
     setPhase(d, tick, state, 'fight');
@@ -187,14 +224,20 @@ function abs(state: State, m: MomentSpec) {
   return { startAt: state.fightStartMs + m.startAt, perfectAt: state.fightStartMs + m.perfectAt };
 }
 
-function acceptMomentTap(state: State, s: PlayerSlot, body: any, now: number) {
-  const id = Number(body?.momentId);
-  const at = Number(body?.at);
-  if (!id || !isFinite(at) || s.tapAt[id] !== undefined) return; // jeden tap na Moment
-  // Wiarygodność: tap nie z przyszłości i nie starszy niż 1 s.
-  // TODO etap 2: zawęzić do zmierzonego RTT gracza (docs/02-architektura.md#moment-w-sieci).
-  if (at > now + 50 || at < now - 1000) return;
-  s.tapAt[id] = at;
+function acceptMomentTap(state: State, s: PlayerSlot, body: unknown, now: number) {
+  const id = state.openMomentId;
+  const at = validTap(body, id, id !== null && s.tapAt[id] !== undefined, now, rttEstimate(s.rttSamples));
+  if (id !== null && at !== null) s.tapAt[id] = at;
+}
+
+function sendPing(d: Disp, state: State, now: number) {
+  const to: Pres[] = [];
+  for (const s of Object.values(state.players)) {
+    if (!s.presence || s.disconnectedAtTick !== null) continue;
+    s.pingSentAt = now;
+    to.push(s.presence);
+  }
+  if (to.length) send(d, OP.PING, { s: now }, to);
 }
 
 function loopMoment(d: nkruntime.MatchDispatcher, tick: number, state: State, now: number) {
@@ -252,12 +295,14 @@ function announce(d: nkruntime.MatchDispatcher, state: State, m: MomentSpec) {
   const a = abs(state, m);
   const bot = state.players[BOT_ID];
   if (bot && state.botSigmaMs) bot.tapAt[m.id] = a.perfectAt + Math.round(gauss() * state.botSigmaMs);
+  state.openMomentId = m.id;
   send(d, OP.MOMENT, { id: m.id, startAt: a.startAt, perfectAt: a.perfectAt, durationMs: m.perfectAt - m.startAt, power: m.multiplier });
 }
 
 /** Ocenia tapy, stosuje wynik na planszy, rozsyła MOMENT_RESULT. Zwraca stronę zwycięzcy albo 0. */
 function resolveAndApply(d: nkruntime.MatchDispatcher, state: State, m: MomentSpec, changes: Change[]): Owner {
   const spec = { ...m, ...abs(state, m) };
+  state.openMomentId = null; // od teraz tapy do tego Momentu są odrzucane
   const bySide = (side: Owner) => Object.values(state.players).find((s) => s.side === side)!;
   const a = gradeTap(spec, bySide(PLAYER_A)?.tapAt[m.id] ?? null);
   const b = gradeTap(spec, bySide(PLAYER_B)?.tapAt[m.id] ?? null);

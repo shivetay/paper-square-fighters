@@ -30,9 +30,11 @@ sprawdza.
 4. **Wiarygodność czasu tapu.** `at` nie może być w przyszłości względem czasu odbioru ani starsze
    niż czas odbioru minus zmierzony RTT gracza minus margines (150 ms według
    `docs/02-architektura.md#moment-w-sieci`). Tap poza oknem liczy się jako PUDŁO. RTT mierzy
-   serwer z wymian `SYNC`, nie bierze go od klienta. Dopóki okno nie jest zawężone do RTT
-   (TODO w `acceptMomentTap`), każda zmiana tej funkcji ma test na tap z przyszłości i tap
-   „cofnięty w czasie”.
+   serwer własnym pingiem (`PING` → `PONG`), nie bierze go od klienta, i ogranicza je z góry
+   (`RTT_MAX_MS`), żeby opóźnianie odpowiedzi nie poszerzało okna. Reguły są w `server/src/tap.ts`
+   (`validTap`, `rttEstimate`, `allowMessage`); każda ich zmiana ma test w `server/test/tap.test.ts`
+   na tap z przyszłości i tap „cofnięty w czasie”, a `client/tool/online_smoke.dart` sprawdza
+   na żywym serwerze, że tap z cofniętym czasem jest odrzucany.
 5. **Harmonogram i ziarno należą do serwera.** Ziarno meczu losuje serwer; klient nie wybiera
    ziarna, prędkości okręgu ani chwili Momentu. Zapowiedź `MOMENT` przychodzi z wyprzedzeniem,
    więc znajomość `perfectAt` jest jawna z założenia: ochroną przed botem tapującym w `perfectAt`

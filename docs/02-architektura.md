@@ -37,7 +37,8 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 2. **Zapowiedź z wyprzedzeniem.** Serwer ogłasza Moment (`MOMENT`, opcode 7) co najmniej **500 ms przed** startem okręgu: `{id, startAt, perfectAt, durationMs}` w czasie serwera. Klient animuje okrąg według swojego zsynchronizowanego zegara, więc obaj gracze widzą to samo w tej samej chwili, niezależnie od pingu.
 3. **Tap ze znacznikiem czasu.** Klient wysyła `TAP {momentId, at}`, gdzie `at` to czas tapu w zegarze serwera (z dokładnością do ramki ekranu, mierzony w `onTapDown`).
 4. **Okno odbioru.** Serwer czeka na tapy do `perfectAt + 200 ms + 250 ms` (margines na transport), potem rozstrzyga i rozsyła `MOMENT_RESULT` (opcode 8).
-5. **Weryfikacja wiarygodności.** Serwer odrzuca `at`, które jest w przyszłości względem czasu odbioru albo starsze niż czas odbioru minus zmierzony RTT minus 150 ms. Taki tap liczy się jako PUDŁO.
+5. **Weryfikacja wiarygodności.** Serwer odrzuca `at`, które jest w przyszłości względem czasu odbioru (tolerancja 25 ms na błąd synchronizacji) albo starsze niż czas odbioru minus zmierzony RTT minus 150 ms. Taki tap liczy się jako PUDŁO. RTT mierzy serwer pingiem co sekundę (`PING` → `PONG`), mediana z 5 ostatnich próbek, najwyżej 300 ms. Tap liczy się tylko dla ogłoszonego, jeszcze nierozstrzygniętego Momentu. Od jednego gracza serwer przyjmuje najwyżej 8 wiadomości na sekundę po 128 bajtów. Reguły: `server/src/tap.ts`.
+6. **Kto wchodzi do meczu.** Mecz z matchmakera wpuszcza tylko sparowanych graczy, a mecz z botem tylko swojego twórcę. Wyzwanie z linku wpuszcza każdego, kto zna identyfikator, dopóki jest wolne miejsce.
 
 ### Opcodes
 
@@ -51,6 +52,8 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 | 6 `SYNC` | klient ↔ serwer | `{c}` → `{c, s}` (czas klienta, czas serwera) |
 | 7 `MOMENT` | serwer → klienci | `{id, startAt, perfectAt, durationMs, power}` |
 | 8 `MOMENT_RESULT` | serwer → klienci | `{id, grades:{A,B}, offsets:{A,B}, winner, cells}` |
+| 9 `PING` | serwer → klient | `{s}`: pomiar RTT po stronie serwera |
+| 10 `PONG` | klient → serwer | `{s}` odesłane od razu |
 
 ### Rozłączenie
 

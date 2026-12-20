@@ -29,7 +29,9 @@ function onMatchmakerMatched(
   _c: nkruntime.Context, _l: nkruntime.Logger, n: nkruntime.Nakama, entries: nkruntime.MatchmakerResult[],
 ): string {
   const mode = entries[0]?.properties?.mode === 'frenzy' ? 'frenzy' : 'moment';
-  return n.matchCreate(MATCH_NAME, { private: 'false', mode });
+  // Do meczu wejdą tylko sparowani gracze.
+  const players = JSON.stringify(entries.map((e) => e.presence.userId));
+  return n.matchCreate(MATCH_NAME, { private: 'false', mode, players });
 }
 
 // Wyzwanie znajomego: prywatny mecz, klient dostaje matchId do linku.
@@ -39,7 +41,8 @@ function rpcCreateChallenge(_c: nkruntime.Context, _l: nkruntime.Logger, n: nkru
 
 // Mecz z botem na serwerze (trening albo brak przeciwnika w kolejce). Nie wpływa na ranking.
 // payload: {"level": "easy" | "normal" | "hard"}
-function rpcCreateBotMatch(_c: nkruntime.Context, _l: nkruntime.Logger, n: nkruntime.Nakama, payload: string): string {
+function rpcCreateBotMatch(c: nkruntime.Context, _l: nkruntime.Logger, n: nkruntime.Nakama, payload: string): string {
+  if (!c.userId) throw Error('wymagane zalogowanie');
   let level = 'normal';
   try {
     const l = JSON.parse(payload || '{}').level;
@@ -47,7 +50,12 @@ function rpcCreateBotMatch(_c: nkruntime.Context, _l: nkruntime.Logger, n: nkrun
   } catch (e) {
     // domyślny poziom
   }
-  const matchId = n.matchCreate(MATCH_NAME, { private: 'true', mode: 'moment', botSigmaMs: String(BOT_SIGMA_MS[level]) });
+  const matchId = n.matchCreate(MATCH_NAME, {
+    private: 'true',
+    mode: 'moment',
+    botSigmaMs: String(BOT_SIGMA_MS[level]),
+    players: JSON.stringify([c.userId]), // do meczu z botem wejdzie tylko twórca
+  });
   return JSON.stringify({ matchId });
 }
 
