@@ -8,3 +8,6 @@ client/build/
 client/.flutter-plugins*
 client/.packages
 client/pubspec.lock
+
+# Lokalny serwer bez Dockera (server/run-local.ps1)
+.local/
