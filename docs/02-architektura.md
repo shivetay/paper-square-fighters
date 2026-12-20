@@ -19,36 +19,50 @@ Alternatywa rozważona: **Supabase** (Realtime + Edge Functions). Prostsze, ale 
 ## Model meczu: autorytatywny serwer
 
 ```
-Klient A ──tap──▶ ┐                    ┌──▶ stan planszy ──▶ Klient A
-                  ├─ Nakama match loop ─┤
-Klient B ──tap──▶ ┘   (10 ticków/s)     └──▶ stan planszy ──▶ Klient B
+Klient A ──tap(t)──▶ ┐                    ┌──▶ stan planszy, Momenty ──▶ Klient A
+                     ├─ Nakama match loop ─┤
+Klient B ──tap(t)──▶ ┘   (10 ticków/s)     └──▶ stan planszy, Momenty ──▶ Klient B
 ```
 
-- Klient wysyła tylko zdarzenie „tap” (opcode `1`). Nie wysyła, którą kratkę zamalować.
-- Serwer w pętli meczu (`matchLoop`, 10 Hz) zbiera tapy z ostatniego ticka, stosuje limit tempa, rozstrzyga je według [zasady tapu](01-koncepcja.md#zasada-tapu) i rozsyła różnicę stanu (opcode `2`).
-- Kolejność tapów obu graczy w jednym ticku: przeplatane naprzemiennie, zaczynając od gracza z mniejszą liczbą tapów w tym ticku (losowo przy remisie). Uczciwe i deterministyczne.
-- Klient od razu pokazuje animację tapu (przycisk, wibracja, dźwięk), ale kolor kratki pochodzi z serwera. Przy 100 ms ticku i typowym pingu 30–80 ms opóźnienie jest niezauważalne.
+- Serwer prowadzi zegar meczu: wzrost automatyczny (1 kratka co 0,6 s dla każdego gracza) i harmonogram Momentów (losowany z ziarna meczu, ten sam dla obu).
+- Klient wysyła tylko zdarzenie „tap” z czasem tapu w zegarze serwera. Nie wysyła, którą kratkę zamalować.
+- Serwer ocenia tap (PERFEKT/DOBRZE/OK/PUDŁO/FALSTART), rozstrzyga Moment po zamknięciu okna i rozsyła różnicę stanu.
+- Klient od razu pokazuje animację tapu (wibracja, dźwięk), ale ocena i kolor kratek przychodzą z serwera.
+
+### Moment w sieci
+
+Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
+
+1. **Synchronizacja zegara.** Po wejściu do meczu klient wysyła kilka pingów (`SYNC`, opcode 6) i wylicza przesunięcie zegara względem serwera metodą NTP (mediana z 5–8 próbek, korekta co kilka sekund).
+2. **Zapowiedź z wyprzedzeniem.** Serwer ogłasza Moment (`MOMENT`, opcode 7) co najmniej **500 ms przed** startem okręgu: `{id, startAt, perfectAt, durationMs}` w czasie serwera. Klient animuje okrąg według swojego zsynchronizowanego zegara, więc obaj gracze widzą to samo w tej samej chwili, niezależnie od pingu.
+3. **Tap ze znacznikiem czasu.** Klient wysyła `TAP {momentId, at}`, gdzie `at` to czas tapu w zegarze serwera (z dokładnością do ramki ekranu, mierzony w `onTapDown`).
+4. **Okno odbioru.** Serwer czeka na tapy do `perfectAt + 200 ms + 250 ms` (margines na transport), potem rozstrzyga i rozsyła `MOMENT_RESULT` (opcode 8).
+5. **Weryfikacja wiarygodności.** Serwer odrzuca `at`, które jest w przyszłości względem czasu odbioru albo starsze niż czas odbioru minus zmierzony RTT minus 150 ms. Taki tap liczy się jako PUDŁO.
 
 ### Opcodes
 
 | Kod | Kierunek | Treść |
 |---|---|---|
-| 1 `TAP` | klient → serwer | pusta lub `{n}` (liczba tapów z ostatnich ~50 ms, batching) |
+| 1 `TAP` | klient → serwer | `{momentId, at}`; w trybie Szał `{n}` (liczba tapów, batching) |
 | 2 `STATE_DELTA` | serwer → klienci | `{t, changes:[[x,y,owner]], scores:[a,b]}` |
-| 3 `PHASE` | serwer → klienci | `countdown` / `fight` / `overtime` / `end` + czas |
-| 4 `RESULT` | serwer → klienci | zwycięzca, powód (`ko`/`cells`/`draw`/`forfeit`), zmiana rankingu |
+| 3 `PHASE` | serwer → klienci | `countdown` / `fight` / `final` / `end` + czas |
+| 4 `RESULT` | serwer → klienci | zwycięzca, powód (`ko`/`cells`/`final`/`draw`/`forfeit`), zmiana rankingu |
 | 5 `REMATCH` | klient ↔ serwer | prośba o rewanż |
+| 6 `SYNC` | klient ↔ serwer | `{c}` → `{c, s}` (czas klienta, czas serwera) |
+| 7 `MOMENT` | serwer → klienci | `{id, startAt, perfectAt, durationMs, power}` |
+| 8 `MOMENT_RESULT` | serwer → klienci | `{id, grades:{A,B}, offsets:{A,B}, winner, cells}` |
 
 ### Rozłączenie
 
-- Do 5 s przerwy: mecz trwa, tapy rozłączonego się nie liczą.
+- Do 5 s przerwy: mecz trwa, Momenty rozłączonego liczą się jako PUDŁO.
 - Powyżej 5 s lub opuszczenie meczu: walkower dla przeciwnika.
 
 ## Antycheat
 
-- Logika wyłącznie na serwerze; klient nie może „wysłać planszy”.
-- Limit 15 tapów/s (okno przesuwne 1 s) na gracza.
-- Statystyka podejrzanych wzorców: zbyt równe odstępy między tapami (odchylenie standardowe < 3 ms przez cały mecz) oznacza flagę do przeglądu, nie automatyczny ban.
+- Logika wyłącznie na serwerze; klient nie może „wysłać planszy” ani wybrać kratki.
+- Moment: jeden tap na Moment (kolejne ignorowane), kontrola wiarygodności znacznika czasu względem RTT.
+- Statystyka podejrzanych wzorców: np. PERFEKT z odchyleniem < 5 ms w większości Momentów przez wiele meczów oznacza flagę do przeglądu, nie automatyczny ban.
+- Tryb Szał: limit 15 tapów/s (okno przesuwne 1 s) i flaga przy zbyt równych odstępach między tapami.
 - Walidacja zakupów po stronie serwera.
 
 ## Ranking
@@ -60,6 +74,7 @@ Klient B ──tap──▶ ┘   (10 ticków/s)     └──▶ stan planszy �
   - `season_<n>` — resetowany co sezon (cron w definicji leaderboardu).
   - Opcjonalnie `country_<kod>` — ranking krajowy.
 - Matchmaking: zapytanie z zakresem ratingu ±100, poszerzane co 3 s, po 10 s bot.
+- Tryb Szał (później) ma osobne leaderboardy (`frenzy_rating`, `frenzy_season_<n>`).
 
 ## Znajomi i wyzwania
 
@@ -80,17 +95,19 @@ Klient B ──tap──▶ ┘   (10 ticków/s)     └──▶ stan planszy �
 client/
   lib/
     main.dart            punkt wejścia, ekran gry (szkielet)
-    game/board.dart      model planszy (współdzielona logika do prototypu offline i bota)
+    game/board.dart      model planszy (logika do treningu offline i bota)
+    game/moment.dart     ocena tapu i rozstrzyganie Momentu
   pubspec.yaml
 server/
   src/main.ts            rejestracja modułu, RPC, leaderboardy
-  src/match.ts           pętla meczu (autorytatywna)
+  src/match.ts           pętla meczu (autorytatywna): wzrost, Momenty, fazy
+  src/moment.ts          ocena tapu i rozstrzyganie Momentu (czysta logika)
   src/board.ts           zasady planszy (czysta logika, testowalna)
   package.json, tsconfig.json
 docker-compose.yml       Nakama + PostgreSQL lokalnie
 ```
 
-Logika planszy istnieje w dwóch językach (TS na serwerze, Dart w kliencie dla trybu treningowego offline). Obie implementacje testujemy tym samym zestawem przypadków w JSON (`/shared/board-cases.json`, etap 1).
+Logika planszy i Momentu istnieje w dwóch językach (TS na serwerze, Dart w kliencie dla trybu treningowego offline). Obie implementacje testujemy tym samym zestawem przypadków w JSON (`/shared/board-cases.json`, etap 1).
 
 ## Koszty startowe (szacunek)
 

@@ -2,21 +2,29 @@
 
 ## Jednym zdaniem
 
-Pojedynek 1v1 na kartce w kratkę: tapujesz jeden przycisk, twoje kratki rosną w stronę przeciwnika, a kto pierwszy zaleje bazę rywala, wygrywa.
+Pojedynek 1v1 na kartce w kratkę: twoje kratki same rosną w stronę przeciwnika, a ty w kluczowych momentach oddajesz **jeden precyzyjny tap**. Kto trafi lepiej, ten wypycha front i w końcu zalewa bazę rywala.
+
+## Tryby gry
+
+| Tryb | Opis | Kiedy |
+|---|---|---|
+| **Moment** (tryb główny) | Pojedyncze tapy w kluczowych momentach. Liczy się wyczucie czasu, nie szybkość palca | Wersja 1 |
+| **Szał** (tryb alternatywny) | Ciągłe tapowanie: każdy tap zamalowuje kratkę, wygrywa szybszy palec | Później, osobna kolejka i ranking |
+
+Dalej opisany jest tryb Moment. Zasady Szału są na końcu dokumentu.
 
 ## Filary
 
-1. **Jeden przycisk.** Cała gra to tapowanie. Zero menu w trakcie walki, zero decyzji poza tempem.
-2. **Krótko.** 30–45 sekund na mecz. Od otwarcia aplikacji do pierwszego tapu poniżej 10 sekund.
-3. **Uczciwie.** Brak ulepszeń, brak power-upów, brak przewagi za pieniądze. Wynik zależy tylko od palca.
+1. **Jeden przycisk, jeden tap.** Gracz nie spamuje. Każdy tap ma znaczenie i gracz widzi jego skutek.
+2. **Krótko.** 30–40 sekund na mecz. Od otwarcia aplikacji do pierwszego tapu poniżej 10 sekund.
+3. **Uczciwie.** Brak ulepszeń, brak power-upów, brak przewagi za pieniądze. Wynik zależy tylko od wyczucia.
 4. **Rywalizacja.** Globalny ranking i wyzwania znajomych dają powód, żeby wrócić.
 5. **Estetyka zeszytu.** Kratka, długopis, ołówek, bazgroły na marginesie.
 
 ## Plansza
 
 - Siatka **9 × 15** kratek (pionowo, pod telefon). Rozmiar do strojenia w prototypie.
-- Gracz A ma bazę na środku dolnego rzędu: kolumna 4, rząd 14.
-- Gracz B ma bazę na środku górnego rzędu: kolumna 4, rząd 0.
+- Gracz A ma bazę na środku dolnego rzędu, gracz B na środku górnego.
 - Każdy widzi planszę ze swojej perspektywy: swoja baza zawsze na dole.
 - Przycisk TAP w prawym dolnym rogu (dla leworęcznych lustrzanie, opcja w ustawieniach).
 
@@ -25,64 +33,109 @@ Pojedynek 1v1 na kartce w kratkę: tapujesz jeden przycisk, twoje kratki rosną 
 | Faza | Czas | Co się dzieje |
 |---|---|---|
 | Lobby | 0–5 s | Przeciwnicy widzą nazwy, awatary i ranking |
-| Odliczanie | 3 s | 3, 2, 1, TAP! Tapy przed „TAP!” są ignorowane (falstart nie karze, po prostu nie liczy) |
-| Walka | 30 s | Normalne zasady |
-| Dogrywka | do 15 s | Tylko gdy brak nokautu. Każdy tap zamalowuje 2 kratki |
-| Koniec | | Nokaut albo więcej kratek. Remis przy równej liczbie |
+| Odliczanie | 3 s | 3, 2, 1, START! |
+| Walka | 30 s | Teren rośnie sam, co kilka sekund przychodzi Moment |
+| Finał | 1 Moment | Tylko przy remisie w kratkach: jeden Moment, kto wygra, wygrywa mecz |
+| Koniec | | Nokaut albo więcej kratek |
 
-Mecz trwa więc 30–45 sekund walki.
+## Wzrost automatyczny
 
-## Zasada tapu
+- Teren obu graczy rośnie sam, **1 kratka co 0,6 s**, w tym samym rytmie dla obu.
+- Kratka wybierana jest według [reguły wyboru kratki](#reguła-wyboru-kratki).
+- Przy równym wzroście fronty spotykają się mniej więcej na środku i tam stają. Ruszyć je mogą tylko Momenty.
 
-Jeden tap zamalowuje jedną kratkę. Gracz nie wybiera, którą. Wybiera ją serwer według stałej reguły, dzięki czemu gra jest deterministyczna i odporna na oszustwa.
+## Moment
 
-**Granica** to kratki sąsiadujące (4-sąsiedztwo: góra, dół, lewo, prawo) z terenem gracza, które do niego nie należą.
+Moment to kluczowa chwila, w której gracz oddaje jeden tap.
 
-Kolejność wyboru kratki z granicy:
+1. **Zapowiedź.** Co 2,5–4 s po poprzednim Momencie (losowo, ale tak samo dla obu graczy) wokół przycisku TAP pojawia się okrąg narysowany ołówkiem i zaczyna się zaciskać. Trwa to **1,2 s**. Wzrost automatyczny na ten czas się zatrzymuje, plansza lekko przygasa.
+2. **Tap.** Gracz ma jeden tap. Celem jest trafić w chwili, gdy okrąg dotknie obwódki przycisku.
+3. **Ocena** według odchylenia od idealnej chwili:
 
-1. **Kratka przeciwnika** ma pierwszeństwo przed pustą, jeśli jest na granicy. Tak toczy się walka na linii frontu.
-2. Spośród kandydatów wybierz tę **najbliżej bazy przeciwnika** (odległość Manhattan).
-3. Remis rozstrzyga **odległość od środkowej kolumny** (preferuj środek, potem szerzej).
-4. Dalszy remis rozstrzyga stała kolejność: najpierw lewa, potem prawa strona (z perspektywy gracza), żeby obaj gracze mieli symetryczne zasady.
+| Ocena | Odchylenie | Siła |
+|---|---|---|
+| PERFEKT | ≤ 40 ms | 5 kratek |
+| DOBRZE | ≤ 100 ms | 3 kratki |
+| OK | ≤ 200 ms | 2 kratki |
+| PUDŁO | > 200 ms albo brak tapu | 0 |
+| FALSTART | tap przed pojawieniem się okręgu lub więcej niż 400 ms za wcześnie | 0, a przeciwnik dostaje +1 kratkę |
 
-Efekt: teren rośnie „klinem” w stronę rywala, a gdy kliny się spotkają, zaczyna się przeciąganie liny na froncie.
+4. **Rozstrzygnięcie.** Moment wygrywa gracz z lepszą oceną, a przy tej samej ocenie ten z mniejszym odchyleniem. Zwycięzca dostaje tyle kratek, ile wynosi siła jego oceny. Przy tej samej ocenie siła spada o 1, bo to wyrównany pojedynek. Przegrany nie dostaje nic. Gdy obaj spudłują, nikt nic nie dostaje.
+5. **Efekt.** Wygrane kratki zamalowują się jedna po drugiej z animacją pociągnięcia długopisem i dźwiękiem, żeby było widać, że to „mój tap”.
+
+Każdy tap poza Momentem jest ignorowany, bez kary. Kara grozi tylko za falstart w trakcie zapowiedzi, żeby nie opłacało się tapać na ślepo.
+
+W 30-sekundowej walce wypada **6–7 Momentów**. Ostatni Moment przed końcem walki to **Moment Finałowy** z podwójną siłą: daje szansę na odwrócenie wyniku.
+
+### Wariacje do sprawdzenia w prototypie
+
+- Okrąg zaciska się z różną prędkością (1,0–1,5 s), żeby nie dało się wyuczyć jednego rytmu.
+- „Zmyłka”: okrąg zwalnia w połowie. Wymaga patrzenia, nie liczenia w głowie.
+- Siła zależna od różnicy ocen zamiast stałej tabeli.
+
+## Reguła wyboru kratki
+
+Ani wzrost automatyczny, ani wygrany Moment nie pozwalają wybrać kratki. Wybiera ją serwer według stałej reguły, dzięki czemu gra jest deterministyczna i odporna na oszustwa.
+
+**Granica** to kratki sąsiadujące (góra, dół, lewo, prawo) z terenem gracza, które do niego nie należą.
+
+**Wzrost automatyczny** zajmuje tylko puste kratki z granicy:
+
+1. Najbliżej **własnej bazy** (odległość Manhattan), więc teren rośnie zwartą plamą, a nie cienkim klinem.
+2. Remis: bliżej środkowej kolumny.
+3. Dalszy remis: najpierw lewa, potem prawa strona (z perspektywy gracza).
+
+Gdy pustych kratek na granicy brak, wzrost stoi. Front przesuwają tylko Momenty.
+
+**Atak** (kratki z wygranego Momentu, bonus za falstart, każdy tap w trybie Szał):
+
+1. **Kratka przeciwnika** ma pierwszeństwo przed pustą.
+2. Spośród kandydatów ta **najbliżej bazy przeciwnika**.
+3. Remis: bliżej środka, potem lewa przed prawą.
+
+Symulacja na szkielecie pokazuje, że przy wyrównanych Momentach wynik zostaje bliski (np. 45:35 po 30 s), a gracz wygrywający większość Momentów dochodzi do nokautu w 12–30 s, zależnie od jakości trafień.
 
 ### Kratka przejęta
 
-Kratka zabrana przeciwnikowi zmienia kolor od razu. Jeśli przez to fragment terenu przeciwnika traci połączenie z jego bazą, **odcięte kratki stają się puste** (nie przechodzą na ciebie). Daje to fajne momenty, gdy jeden tap rozcina linię rywala.
+Kratka zabrana przeciwnikowi zmienia kolor od razu. Jeśli przez to fragment terenu przeciwnika traci połączenie z jego bazą, **odcięte kratki stają się puste**.
 
-### Baza
+### Baza i nokaut
 
-- Baza nie może zostać zamalowana zwykłym tapem.
-- **Nokaut:** baza leży przy krawędzi, więc ma 3 sąsiadów (lewo, prawo, w głąb planszy). Gdy wszystkie 3 należą do przeciwnika, baza pada i mecz kończy się natychmiast.
+- Bazy nie da się zamalować.
+- Baza leży przy krawędzi, więc ma 3 sąsiadów. Gdy wszystkie 3 należą do przeciwnika, następuje **nokaut** i mecz kończy się natychmiast.
 
 ## Warunki zwycięstwa
 
-1. Nokaut (otoczenie bazy) w dowolnym momencie.
-2. Po walce i dogrywce: więcej kratek.
-3. Równa liczba kratek: remis (ranking zmienia się minimalnie).
-
-## Limit tempa
-
-Człowiek tapuje zwykle 6–10 razy na sekundę, rekordziści do ok. 14–16. Serwer przyjmuje maksymalnie **15 tapów na sekundę** na gracza (okno przesuwne). Nadmiar jest odrzucany po cichu. Chroni to przed autoklikerami, nie karząc szybkich ludzi.
+1. Nokaut w dowolnym momencie.
+2. Po 30 s walki: więcej kratek.
+3. Równa liczba kratek: Finał, czyli jeden Moment, który rozstrzyga mecz. Jeśli obaj spudłują, jest remis.
 
 ## Odczucia (game feel)
 
-- Każdy tap: krótka wibracja (haptics light), dźwięk skrobnięcia długopisu, mikroanimacja kratki „zamalowywanej” kreskami.
-- Front: kratki na styku drżą.
+- Zapowiedź Momentu: plansza przygasa, okrąg ołówkiem, narastający szelest.
+- Tap: wibracja, ocena wypisana odręcznie nad przyciskiem („PERFEKT!”).
+- Wygrany Moment: kratki zamalowują się seriami pociągnięć, front drży.
 - Ostatnie 5 sekund: tykanie zegara, czerwony margines.
 - Nokaut: kartka „gnie się”, stempel „KO!” w kolorze zwycięzcy.
-- Ekran końca: wynik, zmiana rankingu, przyciski „Rewanż” i „Wyzwij znajomego”.
+- Ekran końca: wynik, statystyka Momentów (np. 5/7 wygranych, 2× PERFEKT), zmiana rankingu, „Rewanż”, „Wyzwij znajomego”.
 
-## Tryby
+## Tryby rozgrywki
 
 | Tryb | Opis | Ranking |
 |---|---|---|
 | Szybki mecz | Matchmaking z graczem o podobnym rankingu | Tak |
 | Wyzwanie | Prywatny mecz przez link lub z listy znajomych | Nie (osobny bilans z każdym znajomym) |
-| Trening | Bot o regulowanym tempie, offline | Nie |
+| Trening | Bot o regulowanej precyzji, offline | Nie |
 
-Gdy w kolejce nikogo nie ma przez 10 s, gracz dostaje bota o tempie dopasowanym do jego rankingu, wyraźnie oznaczonego jako bot. Mecze z botem nie wpływają na ranking.
+Gdy w kolejce nikogo nie ma przez 10 s, gracz dostaje bota o precyzji dopasowanej do jego rankingu, wyraźnie oznaczonego jako bot. Mecze z botem nie wpływają na ranking.
+
+## Tryb Szał (później)
+
+Alternatywny tryb z ciągłym tapowaniem, z osobną kolejką i rankingiem:
+
+- Brak wzrostu automatycznego i Momentów. Każdy tap zamalowuje jedną kratkę według tej samej reguły wyboru.
+- Walka trwa 30 s, a bez nokautu jest do 15 s dogrywki, w której tap daje 2 kratki.
+- Serwer przyjmuje maksymalnie 15 tapów/s na gracza (ochrona przed autoklikerami).
 
 ## Czego świadomie nie robimy
 
@@ -92,4 +145,6 @@ Gdy w kolejce nikogo nie ma przez 10 s, gracz dostaje bota o tempie dopasowanym 
 
 ## Ryzyko projektowe
 
-Samo tapowanie szybko się nudzi. Odpowiedzi w projekcie: krótkie mecze, wyraźny ranking z ligami (Ołówek, Długopis, Flamaster, Marker, Złote Pióro), sezony co 4–6 tygodni, bilans z każdym znajomym i kosmetyki do pokazywania się. Pierwszy test prototypu ma zweryfikować, czy 10 meczów pod rząd nadal bawi.
+- **Za mało do roboty:** między Momentami gracz tylko patrzy. Odpowiedź: Momenty co 2,5–4 s, krótki mecz, wyraźny efekt każdego tapu. Prototyp sprawdzi, czy rytm nie jest za wolny.
+- **Opóźnienie sieci:** ocena tapu liczona jest względem zegara zsynchronizowanego z serwerem (szczegóły w [architekturze](02-architektura.md#moment-w-sieci)), więc ping nie powinien decydować o wyniku.
+- **Powtarzalność:** zmienna prędkość okręgu i zmyłki, ligi, sezony, bilans ze znajomymi, kosmetyki.

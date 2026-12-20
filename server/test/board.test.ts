@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyTap, createBoard, get, isKnockedOut, PLAYER_A, PLAYER_B, score } from '../src/board';
+import { claim as applyTap, createBoard, get, grow, isKnockedOut, PLAYER_A, PLAYER_B, score } from '../src/board';
 
 test('pierwszy tap A idzie prosto w stronę bazy B', () => {
   const b = createBoard();
@@ -27,4 +27,15 @@ test('przy równym tempie żaden gracz nie dostaje KO', () => {
   }
   assert.ok(!isKnockedOut(b, PLAYER_A) && !isKnockedOut(b, PLAYER_B));
   assert.ok(Math.abs(score(b, PLAYER_A) - score(b, PLAYER_B)) <= 2);
+});
+
+test('wzrost automatyczny nie zajmuje kratek przeciwnika i staje na froncie', () => {
+  const b = createBoard();
+  for (let i = 0; i < 200; i++) {
+    grow(b, PLAYER_A);
+    grow(b, PLAYER_B);
+  }
+  assert.equal(score(b, PLAYER_A) + score(b, PLAYER_B), b.w * b.h);
+  assert.ok(Math.abs(score(b, PLAYER_A) - score(b, PLAYER_B)) <= b.w);
+  assert.ok(!isKnockedOut(b, PLAYER_A) && !isKnockedOut(b, PLAYER_B));
 });

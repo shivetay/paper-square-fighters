@@ -7,14 +7,15 @@
 
 ## Etap 1. Prototyp: czy to bawi? (1–2 tygodnie)
 
-- Logika planszy w Dart i TS + wspólne przypadki testowe.
-- Tryb lokalny: dwóch graczy na jednym telefonie (góra/dół) i gracz vs bot.
-- Haptics, dźwięk, animacja zamalowywania.
-- **Test:** 5–10 osób gra po 10 meczów. Pytanie: chcesz jeszcze? Strojenie rozmiaru planszy, czasu, limitu tapów.
+- Tryb Moment: wzrost automatyczny, zaciskający się okrąg, ocena tapu, rozstrzyganie Momentu.
+- Logika planszy i Momentu w Dart i TS + wspólne przypadki testowe.
+- Tryb lokalny: dwóch graczy na jednym telefonie (góra/dół) i gracz vs bot o regulowanej precyzji.
+- Haptics, dźwięk, animacja zamalowywania i oceny.
+- **Test:** 5–10 osób gra po 10 meczów. Pytanie: chcesz jeszcze? Strojenie: tempo wzrostu, częstotliwość Momentów, progi ocen, siła, prędkość okręgu.
 
 ## Etap 2. Online (2–3 tygodnie)
 
-- Nakama na VPS, mecz autorytatywny, matchmaking, bot przy braku przeciwnika.
+- Nakama na VPS, mecz autorytatywny, synchronizacja zegara pod Momenty, matchmaking, bot przy braku przeciwnika.
 - Konto urządzenia, nick.
 - Glicko-2 i ranking globalny.
 - Rewanż.
@@ -43,8 +44,15 @@
 - Rankingi krajowe.
 - Mediacja reklam, karnet sezonowy.
 
+## Później. Tryb Szał (ciągłe tapowanie)
+
+- Alternatywny tryb: każdy tap zamalowuje kratkę, limit 15 tapów/s, dogrywka.
+- Osobna kolejka i ranking.
+- Logika jest już w szkielecie serwera (`mode: frenzy`), do dopracowania po wydaniu trybu Moment.
+
 ## Otwarte pytania
 
 - Ostateczna nazwa i domena pod linki wyzwań.
-- Rozmiar planszy (9×15 czy większa) i czas walki — rozstrzygnie prototyp.
+- Rozmiar planszy (9×15 czy większa), tempo wzrostu i rytm Momentów — rozstrzygnie prototyp.
+- Czy Momenty mają mieć zmyłki (okrąg zwalnia) już w wersji 1.
 - Czy dodać tryb 2v2 w przyszłości (wymaga przemyślenia zasad).

@@ -2,7 +2,7 @@
 
 ## Zasada nadrzędna
 
-**Za pieniądze kupujesz wygląd, nigdy przewagę.** Gra obiecuje uczciwy pojedynek palców. Każdy zakup wpływający na wynik zabija ranking, a ranking to główny powód, żeby grać.
+**Za pieniądze kupujesz wygląd, nigdy przewagę.** Gra obiecuje uczciwy pojedynek wyczucia. Każdy zakup wpływający na wynik zabija ranking, a ranking to główny powód, żeby grać.
 
 ## Rekomendowany model: hybryda kosmetyki + reklamy nagradzane
 
@@ -18,7 +18,7 @@
 ### Dlaczego nie banery
 
 1. Ekran walki to cała kartka plus przycisk w rogu. Baner zabiera miejsce.
-2. Przy szybkim tapowaniu w okolicy przycisku będą przypadkowe kliknięcia w reklamę. Google AdMob traktuje to jako nieprawidłowy ruch i może zablokować konto wydawcy.
+2. Przy tapowaniu w okolicy przycisku (a w trybie Szał przy szybkim tapowaniu) będą przypadkowe kliknięcia w reklamę. Google AdMob traktuje to jako nieprawidłowy ruch i może zablokować konto wydawcy.
 3. Banery w grach mają najniższe stawki (eCPM) ze wszystkich formatów.
 
 ## Kosmetyki: co sprzedawać
@@ -28,6 +28,7 @@ To jest naturalne miejsce na pomysł „płatnego edytora kolorów”. Proponuj�
 | Kategoria | Przykłady | Darmowe | Płatne |
 |---|---|---|---|
 | **Kolor** | Niebieski długopis, czerwony, zielony, czarny | 4 podstawowe | Edytor kolorów (dowolny odcień), gradienty, neon |
+| **Okrąg Momentu** | Ołówek, kredka, tusz, iskry | Ołówek | Pozostałe (zawsze tak samo czytelne) |
 | **Wzór wypełnienia** | Pełne, kreski ukośne, kratka, kropki, zygzak, zamalówka „na odwal” | Pełne, kreski | Pozostałe |
 | **Narzędzie** | Długopis, ołówek (szary, delikatny), flamaster, zakreślacz (półprzezroczysty), kredka (tekstura), tusz | Długopis | Pozostałe; każde ma własny dźwięk i animację |
 | **Stempel KO** | „KO!”, czaszka, buźka, piorun, własny podpis | „KO!” | Pozostałe |

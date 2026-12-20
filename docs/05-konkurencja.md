@@ -10,11 +10,12 @@
 
 ## Nasze wyróżniki
 
-1. Teren rośnie kratka po kratce i można przeciwnika odciąć lub otoczyć (nokaut), więc jest dramaturgia, a nie tylko pasek.
-2. Estetyka zeszytu, rozpoznawalna od pierwszego zrzutu ekranu.
-3. Zero pay-to-win, deklarowane wprost w opisie sklepu.
-4. Mecz krótszy niż minuta.
+1. Zamiast spamowania palcem: pojedyncze, precyzyjne tapy w kluczowych momentach. Każdy tap ma widoczny skutek.
+2. Teren rośnie kratka po kratce i można przeciwnika odciąć lub otoczyć (nokaut), więc jest dramaturgia, a nie tylko pasek.
+3. Estetyka zeszytu, rozpoznawalna od pierwszego zrzutu ekranu.
+4. Zero pay-to-win, deklarowane wprost w opisie sklepu.
+5. Mecz krótszy niż minuta.
 
 ## Ryzyko
 
-Samo tapowanie męczy palec i się nudzi. Rozwiązania w [koncepcji](01-koncepcja.md#ryzyko-projektowe).
+Między Momentami gracz głównie patrzy, więc rytm musi być żywy. Ciągłe tapowanie (tryb Szał) męczy palec i szybko się nudzi, dlatego jest tylko trybem alternatywnym. Rozwiązania w [koncepcji](01-koncepcja.md#ryzyko-projektowe).

@@ -52,8 +52,12 @@ export const opponent = (p: Owner): Owner => (p === PLAYER_A ? PLAYER_B : PLAYER
 const isBase = (b: Board, [x, y]: Cell) =>
   [b.bases[PLAYER_A], b.bases[PLAYER_B]].some(([bx, by]) => bx === x && by === y);
 
-/** Wybiera kratkę, którą zamaluje następny tap gracza p, albo null. */
-export function pickTarget(b: Board, p: Owner): Cell | null {
+/**
+ * Wybiera kratkę, którą zajmie gracz p, albo null.
+ * attack=true: kratki przeciwnika mają pierwszeństwo (wygrany Moment, tryb Szał).
+ * attack=false: tylko puste kratki (wzrost automatyczny w trybie Moment).
+ */
+export function pickTarget(b: Board, p: Owner, attack = true): Cell | null {
   const opp = opponent(p);
   const [ox, oy] = b.bases[opp];
   const mid = Math.floor(b.w / 2);
@@ -67,13 +71,21 @@ export function pickTarget(b: Board, p: Owner): Cell | null {
       const c: Cell = [x, y];
       const owner = get(b, c);
       if (owner === p || isBase(b, c)) continue;
+      if (!attack && owner !== EMPTY) continue;
       if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
-      const key = [
-        owner === opp ? 0 : 1, // 1. kratka przeciwnika ma pierwszeństwo
-        Math.abs(x - ox) + Math.abs(y - oy), // 2. najbliżej bazy przeciwnika
-        Math.abs(x - mid), // 3. bliżej środka
-        leftFirst(x), // 4. stała kolejność
-      ];
+      const [px, py] = b.bases[p];
+      const key = attack
+        ? [
+            owner === opp ? 0 : 1, // 1. kratka przeciwnika ma pierwszeństwo
+            Math.abs(x - ox) + Math.abs(y - oy), // 2. najbliżej bazy przeciwnika
+            Math.abs(x - mid), // 3. bliżej środka
+            leftFirst(x), // 4. stała kolejność
+          ]
+        : [
+            Math.abs(x - px) + Math.abs(y - py), // wzrost: najbliżej własnej bazy (zwarta plama)
+            Math.abs(x - mid),
+            leftFirst(x),
+          ];
       if (!bestKey || lexLess(key, bestKey)) {
         best = c;
         bestKey = key;
@@ -88,9 +100,9 @@ function lexLess(a: number[], b: number[]) {
   return false;
 }
 
-/** Stosuje jeden tap gracza p. Zwraca listę zmienionych kratek. */
-export function applyTap(b: Board, p: Owner): Change[] {
-  const target = pickTarget(b, p);
+/** Gracz p zajmuje jedną kratkę według reguły wyboru. Zwraca listę zmienionych kratek. */
+export function claim(b: Board, p: Owner, attack = true): Change[] {
+  const target = pickTarget(b, p, attack);
   if (!target) return [];
   const opp = opponent(p);
   const wasOpp = get(b, target) === opp;
@@ -104,6 +116,19 @@ export function applyTap(b: Board, p: Owner): Change[] {
   }
   return changes;
 }
+
+/** Wzrost automatyczny (tryb Moment): jedna pusta kratka. */
+export const grow = (b: Board, p: Owner): Change[] => claim(b, p, false);
+
+/** Gracz p zajmuje n kratek po kolei, atakując front. */
+export function claimMany(b: Board, p: Owner, n: number): Change[] {
+  const out: Change[] = [];
+  for (let i = 0; i < n; i++) out.push(...claim(b, p));
+  return out;
+}
+
+/** Tryb Szał: jeden tap = jedna kratka. */
+export const applyTap = claim;
 
 /** Kratki gracza p, które straciły połączenie z jego bazą. */
 function cutOff(b: Board, p: Owner): Cell[] {

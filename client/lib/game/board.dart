@@ -31,7 +31,9 @@ class Board {
       _dirs.map((d) => Point(c.x + d.x, c.y + d.y)).where(_inside);
   bool _isBase(Point<int> c) => bases.values.contains(c);
 
-  Point<int>? pickTarget(int p) {
+  /// [attack] = true: kratki przeciwnika mają pierwszeństwo (wygrany Moment, Szał).
+  /// [attack] = false: tylko puste kratki, najbliżej własnej bazy (wzrost automatyczny).
+  Point<int>? pickTarget(int p, {bool attack = true}) {
     final opp = opponentOf(p);
     final ob = bases[opp]!;
     final mid = w ~/ 2;
@@ -42,13 +44,13 @@ class Board {
         final c = Point(x, y);
         final owner = get(c);
         if (owner == p || _isBase(c)) continue;
+        if (!attack && owner != empty) continue;
         if (!_neighbours(c).any((n) => get(n) == p)) continue;
-        final key = [
-          owner == opp ? 0 : 1,
-          (x - ob.x).abs() + (y - ob.y).abs(),
-          (x - mid).abs(),
-          p == playerA ? x : w - 1 - x,
-        ];
+        final pb = bases[p]!;
+        final side = p == playerA ? x : w - 1 - x;
+        final key = attack
+            ? [owner == opp ? 0 : 1, (x - ob.x).abs() + (y - ob.y).abs(), (x - mid).abs(), side]
+            : [(x - pb.x).abs() + (y - pb.y).abs(), (x - mid).abs(), side];
         if (bestKey == null || _lexLess(key, bestKey)) {
           best = c;
           bestKey = key;
@@ -65,9 +67,19 @@ class Board {
     return false;
   }
 
-  /// Jeden tap gracza [p]. Zwraca true, jeśli coś się zmieniło.
-  bool applyTap(int p) {
-    final t = pickTarget(p);
+  /// Wzrost automatyczny (tryb Moment): jedna pusta kratka.
+  bool grow(int p) => claim(p, attack: false);
+
+  /// Gracz [p] zajmuje [n] kratek, atakując front.
+  void claimMany(int p, int n) {
+    for (var i = 0; i < n; i++) {
+      claim(p);
+    }
+  }
+
+  /// Gracz [p] zajmuje jedną kratkę. Zwraca true, jeśli coś się zmieniło.
+  bool claim(int p, {bool attack = true}) {
+    final t = pickTarget(p, attack: attack);
     if (t == null) return false;
     final opp = opponentOf(p);
     final wasOpp = get(t) == opp;

@@ -28,12 +28,22 @@ function InitModule(
   });
 
   // Matchmaker sparował dwóch graczy: tworzymy autorytatywny mecz.
-  initializer.registerMatchmakerMatched((_c, _l, n, _entries) => n.matchCreate(MATCH_NAME, { private: 'false' }));
+  // Tryb z właściwości zgłoszenia (string property "mode"): "moment" (domyślnie) albo "frenzy".
+  initializer.registerMatchmakerMatched((_c, _l, n, entries) => {
+    const mode = entries[0]?.properties?.mode === 'frenzy' ? 'frenzy' : 'moment';
+    return n.matchCreate(MATCH_NAME, { private: 'false', mode });
+  });
 
   // Wyzwanie znajomego: prywatny mecz, klient dostaje matchId do linku.
-  initializer.registerRpc('create_challenge', (_c, _l, n) =>
-    JSON.stringify({ matchId: n.matchCreate(MATCH_NAME, { private: 'true' }) }),
-  );
+  initializer.registerRpc('create_challenge', (_c, _l, n, payload) => {
+    let mode = 'moment';
+    try {
+      if (JSON.parse(payload || '{}').mode === 'frenzy') mode = 'frenzy';
+    } catch (e) {
+      // domyślny tryb
+    }
+    return JSON.stringify({ matchId: n.matchCreate(MATCH_NAME, { private: 'true', mode }) });
+  });
 
   // Ranking globalny (rating Glicko-2, nadpisywany).
   try {

@@ -1,8 +1,10 @@
 # Paper Square Fighters
 
-Mobilna gra 1v1 na iOS i Androida. Kartka w kratkę, dwóch graczy, jeden przycisk. Kto szybciej tapie, ten zalewa kartkę swoimi kratkami i przejmuje bazę przeciwnika. Walka trwa 30–45 sekund.
+Mobilna gra 1v1 na iOS i Androida. Kartka w kratkę, dwóch graczy, jeden przycisk. Kratki same rosną w stronę przeciwnika, a w kluczowych momentach każdy gracz oddaje **jeden precyzyjny tap**. Kto trafi lepiej, ten wypycha front i zalewa bazę rywala. Mecz trwa 30–40 sekund.
 
-Bez ulepszeń, bez power-upów, bez pay-to-win. Liczy się tylko tapowanie.
+Bez ulepszeń, bez power-upów, bez pay-to-win. Liczy się tylko wyczucie chwili.
+
+Ciągłe tapowanie (kto szybciej tapie, ten wygrywa) zostanie później dodane jako alternatywny tryb **Szał**.
 
 ## Jak to wygląda
 
@@ -15,18 +17,18 @@ Bez ulepszeń, bez power-upów, bez pay-to-win. Liczy się tylko tapowanie.
 │ · · · · █ · · · · │
 │ · · · █ █ █ · · · │
 │ · · · · A · · · · │  ← baza gracza A (dół)
-│               [TAP]│ ← przycisk w prawym dolnym rogu
+│              (◯TAP)│ ← okrąg zaciska się na przycisku: tapnij w punkt
 └───────────────────┘
 ```
 
-Odliczanie 3, 2, 1, TAP! Każdy tap zamalowuje jedną kratkę na granicy twojego terenu. Gdy twoje kratki dotrą do bazy przeciwnika i ją otoczą, wygrywasz przez nokaut.
+Odliczanie 3, 2, 1, START! Teren obu graczy rośnie sam. Co kilka sekund przychodzi **Moment**: wokół przycisku zaciska się okrąg i trzeba tapnąć dokładnie wtedy, gdy dotknie przycisku. Lepsze trafienie (PERFEKT, DOBRZE, OK) wygrywa Moment i zamalowuje kilka kratek naraz. Gdy twoje kratki otoczą bazę przeciwnika, wygrywasz przez nokaut.
 
 ## Dokumentacja
 
 | Dokument | Zawartość |
 |---|---|
-| [01 Koncepcja i zasady](docs/01-koncepcja.md) | Pętla gry, plansza, zasady tapowania, warunki zwycięstwa, czas walki |
-| [02 Architektura](docs/02-architektura.md) | Flutter + Nakama, mecz liczony na serwerze, antycheat, ranking, wyzwania znajomych |
+| [01 Koncepcja i zasady](docs/01-koncepcja.md) | Tryb Moment (v1) i Szał (później), plansza, ocena tapu, warunki zwycięstwa |
+| [02 Architektura](docs/02-architektura.md) | Flutter + Nakama, mecz liczony na serwerze, synchronizacja zegara, antycheat, ranking, wyzwania |
 | [03 Monetyzacja](docs/03-monetyzacja.md) | Kosmetyki, edytor kolorów, awatary, jakie reklamy i gdzie, ceny |
 | [04 Roadmapa](docs/04-roadmapa.md) | Etapy od prototypu do wydania w sklepach |
 | [05 Konkurencja](docs/05-konkurencja.md) | Podobne gry i czym się różnimy |
