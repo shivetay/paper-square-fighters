@@ -5,7 +5,7 @@ import { claim as applyTap, createBoard, get, grow, isKnockedOut, PLAYER_A, PLAY
 test('pierwszy tap A idzie prosto w stronę bazy B', () => {
   const b = createBoard();
   applyTap(b, PLAYER_A);
-  assert.equal(get(b, [4, 13]), PLAYER_A);
+  assert.equal(get(b, [b.bases[PLAYER_A][0], b.h - 2]), PLAYER_A);
 });
 
 test('A tapujący sam dochodzi do nokautu B', () => {

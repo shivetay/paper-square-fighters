@@ -23,7 +23,7 @@ Dalej opisany jest tryb Moment. Zasady Szału są na końcu dokumentu.
 
 ## Plansza
 
-- Siatka **9 × 15** kratek (pionowo, pod telefon). Rozmiar do strojenia w prototypie.
+- Siatka **13 × 18** kratek: blisko proporcji kartki A4, pionowo, pod telefon. Szerokość nieparzysta, żeby bazy stały na środku.
 - Gracz A ma bazę na środku dolnego rzędu, gracz B na środku górnego.
 - Każdy widzi planszę ze swojej perspektywy: swoja baza zawsze na dole.
 - Przycisk TAP w prawym dolnym rogu (dla leworęcznych lustrzanie, opcja w ustawieniach).

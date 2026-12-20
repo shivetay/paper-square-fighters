@@ -18,7 +18,8 @@ export interface Board {
 
 const DIRS: Cell[] = [[0, -1], [0, 1], [-1, 0], [1, 0]];
 
-export function createBoard(w = 9, h = 15): Board {
+// 13 × 18: blisko proporcji A4 (1 : 1,385 przy 1 : 1,414); nieparzysta szerokość, żeby bazy stały na środku.
+export function createBoard(w = 13, h = 18): Board {
   const mid = Math.floor(w / 2);
   const b: Board = {
     w,
