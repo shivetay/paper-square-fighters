@@ -1,0 +1,156 @@
+// Połączenie z Nakamą: logowanie, kolejka, mecz z botem, synchronizacja zegara, wiadomości meczu.
+// Protokół (opcodes) opisany w docs/02-architektura.md i server/src/match.ts.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:nakama/nakama.dart';
+
+class Op {
+  static const tap = 1;
+  static const stateDelta = 2;
+  static const phase = 3;
+  static const result = 4;
+  static const sync = 6;
+  static const moment = 7;
+  static const momentResult = 8;
+}
+
+/// Wiadomość meczu z serwera: opcode + JSON.
+class MatchMessage {
+  const MatchMessage(this.op, this.body);
+
+  final int op;
+  final Map<String, dynamic> body;
+}
+
+class NakamaService {
+  NakamaService(this.host);
+
+  final String host;
+  static const serverKey = 'defaultkey'; // domyślny klucz serwera lokalnego
+
+  late final NakamaBaseClient _client;
+  late final NakamaWebsocketClient _socket;
+  late final Session session;
+  String? matchId;
+
+  /// Przesunięcie zegara: czas serwera = czas lokalny + offset.
+  int clockOffsetMs = 0;
+
+  final _messages = StreamController<MatchMessage>.broadcast();
+  Stream<MatchMessage> get messages => _messages.stream;
+  final List<_SyncSample> _sync = [];
+  final List<StreamSubscription<dynamic>> _subs = [];
+
+  String get userId => session.userId;
+  int get serverNow => DateTime.now().millisecondsSinceEpoch + clockOffsetMs;
+
+  Future<void> connect() async {
+    _client = getNakamaClient(host: host, ssl: false, serverKey: serverKey);
+    // Prototyp: nowe konto przy każdym uruchomieniu, żeby dwie karty przeglądarki były dwoma graczami.
+    // Etap 2: trwały identyfikator urządzenia.
+    final deviceId = 'dev-${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
+    session = await _client.authenticateDevice(deviceId: deviceId, create: true);
+    _socket = NakamaWebsocketClient.init(
+      key: deviceId, // osobne gniazdo na sesję
+      host: host,
+      ssl: false,
+      token: session.token,
+    );
+    _subs.add(_socket.onMatchData.listen((d) {
+      if (d.matchId != matchId) return;
+      final body = jsonDecode(utf8.decode(d.data ?? const [])) as Map<String, dynamic>;
+      if (d.opCode == Op.sync) return _onSync(body);
+      _messages.add(MatchMessage(d.opCode, body));
+    }));
+  }
+
+  /// Szybki mecz: kolejka, a bez przeciwnika po [wait] mecz z botem na serwerze.
+  Future<bool> findMatch({Duration wait = const Duration(seconds: 10)}) async {
+    final matched = Completer<String>();
+    final sub = _socket.onMatchmakerMatched.listen((m) {
+      if (!matched.isCompleted && m.matchId != null) matched.complete(m.matchId);
+    });
+    final ticket = await _socket.addMatchmaker(minCount: 2, maxCount: 2, query: '*', stringProperties: {'mode': 'moment'});
+    String id;
+    var vsBot = false;
+    try {
+      id = await matched.future.timeout(wait);
+    } on TimeoutException {
+      await _socket.removeMatchmaker(ticket.ticket);
+      id = await _createBotMatch('normal');
+      vsBot = true;
+    } finally {
+      await sub.cancel();
+    }
+    await _join(id);
+    return vsBot;
+  }
+
+  Future<void> playBot(String level) async => _join(await _createBotMatch(level));
+
+  Future<String> _createBotMatch(String level) async {
+    final res = await _socket.rpc(id: 'create_bot_match', payload: jsonEncode({'level': level}));
+    return (jsonDecode(res.payload) as Map<String, dynamic>)['matchId'] as String;
+  }
+
+  Future<void> _join(String id) async {
+    matchId = id;
+    await _socket.joinMatch(id);
+    await syncClock();
+  }
+
+  /// Synchronizacja zegara jak w NTP: kilka pingów, mediana przesunięcia z próbek o najkrótszym RTT.
+  Future<void> syncClock({int samples = 6}) async {
+    _sync.clear();
+    for (var i = 0; i < samples; i++) {
+      _send(Op.sync, {'c': DateTime.now().millisecondsSinceEpoch});
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (_sync.isEmpty) return;
+    _sync.sort((a, b) => a.rtt.compareTo(b.rtt));
+    final best = _sync.take(max(1, _sync.length ~/ 2)).map((s) => s.offset).toList()..sort();
+    clockOffsetMs = best[best.length ~/ 2];
+  }
+
+  void _onSync(Map<String, dynamic> body) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final c = (body['c'] as num).toInt();
+    final s = (body['s'] as num).toInt();
+    final rtt = now - c;
+    _sync.add(_SyncSample(rtt, s - (c + rtt ~/ 2)));
+  }
+
+  /// Tap w Momencie: czas tapu w zegarze serwera (serwer sam ocenia).
+  void tap(int momentId, int localMs) => _send(Op.tap, {'momentId': momentId, 'at': localMs + clockOffsetMs});
+
+  void _send(int op, Map<String, dynamic> body) {
+    final id = matchId;
+    if (id == null) return;
+    _socket.sendMatchData(matchId: id, opCode: op, data: utf8.encode(jsonEncode(body)));
+  }
+
+  Future<void> leave() async {
+    final id = matchId;
+    matchId = null;
+    if (id != null) await _socket.leaveMatch(id);
+  }
+
+  Future<void> close() async {
+    for (final s in _subs) {
+      await s.cancel();
+    }
+    await _socket.close();
+    await _messages.close();
+  }
+}
+
+class _SyncSample {
+  const _SyncSample(this.rtt, this.offset);
+
+  final int rtt;
+  final int offset;
+}

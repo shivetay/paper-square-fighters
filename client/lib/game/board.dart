@@ -10,7 +10,8 @@ const int playerB = 2; // baza na górze
 int opponentOf(int p) => p == playerA ? playerB : playerA;
 
 class Board {
-  Board({this.w = 9, this.h = 15}) : cells = List.filled(w * h, empty) {
+  // 13 × 18: blisko proporcji A4 (1 : 1,385 przy 1 : 1,414); nieparzysta szerokość, żeby bazy stały na środku.
+  Board({this.w = 13, this.h = 18}) : cells = List.filled(w * h, empty) {
     final mid = w ~/ 2;
     bases = {playerA: Point(mid, h - 1), playerB: Point(mid, 0)};
     _set(bases[playerA]!, playerA);
@@ -30,6 +31,9 @@ class Board {
   Iterable<Point<int>> _neighbours(Point<int> c) =>
       _dirs.map((d) => Point(c.x + d.x, c.y + d.y)).where(_inside);
   bool _isBase(Point<int> c) => bases.values.contains(c);
+
+  /// Ustawia kratkę wprost: klient online odtwarza planszę z różnic przysłanych przez serwer.
+  void setCell(int x, int y, int owner) => _set(Point(x, y), owner);
 
   /// [attack] = true: kratki przeciwnika mają pierwszeństwo (wygrany Moment, Szał).
   /// [attack] = false: tylko puste kratki, najbliżej własnej bazy (wzrost automatyczny).
