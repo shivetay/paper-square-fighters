@@ -15,6 +15,8 @@ class Op {
   static const sync = 6;
   static const moment = 7;
   static const momentResult = 8;
+  static const ping = 9; // serwer mierzy RTT; klient odpowiada od razu
+  static const pong = 10;
 }
 
 /// Wiadomość meczu z serwera: opcode + JSON.
@@ -63,6 +65,7 @@ class NakamaService {
       if (d.matchId != matchId) return;
       final body = jsonDecode(utf8.decode(d.data ?? const [])) as Map<String, dynamic>;
       if (d.opCode == Op.sync) return _onSync(body);
+      if (d.opCode == Op.ping) return _send(Op.pong, {'s': body['s']});
       _messages.add(MatchMessage(d.opCode, body));
     }));
   }
@@ -80,7 +83,7 @@ class NakamaService {
       id = await matched.future.timeout(wait);
     } on TimeoutException {
       await _socket.removeMatchmaker(ticket.ticket);
-      id = await _createBotMatch('normal');
+      id = await createBotMatch('normal');
       vsBot = true;
     } finally {
       await sub.cancel();
@@ -89,16 +92,22 @@ class NakamaService {
     return vsBot;
   }
 
-  Future<void> playBot(String level) async => _join(await _createBotMatch(level));
+  Future<void> playBot(String level) async => _join(await createBotMatch(level));
 
-  Future<String> _createBotMatch(String level) async {
+  /// Tworzy mecz z botem na serwerze; wejść do niego może tylko ten gracz.
+  Future<String> createBotMatch(String level) async {
     final res = await _socket.rpc(id: 'create_bot_match', payload: jsonEncode({'level': level}));
     return (jsonDecode(res.payload) as Map<String, dynamic>)['matchId'] as String;
   }
 
+  /// Wejście do istniejącego meczu po identyfikatorze (wyzwanie z linku). Serwer może odmówić.
+  Future<void> joinExisting(String id) => _join(id);
+
   Future<void> _join(String id) async {
+    // Biblioteka nie zgłasza błędu, gdy serwer odmówi wejścia: zwraca wtedy pusty mecz.
+    final match = await _socket.joinMatch(id);
+    if (match.matchId.isEmpty) throw StateError('serwer nie wpuścił do meczu');
     matchId = id;
-    await _socket.joinMatch(id);
     await syncClock();
   }
 
