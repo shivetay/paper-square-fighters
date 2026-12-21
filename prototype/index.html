@@ -140,8 +140,8 @@ function lexLess(a          , b          ) {
 }
 
 /**
- * Następna kratka grotu wokół [tip]: najbliżej grotu, w tej samej odległości najpierw kratka przeciwnika,
- * potem bliżej rzędu własnej bazy (grot poszerza się na boki i do tyłu, nie wbija się dalej), potem bliżej środka.
+ * Kratka poszerzająca front wokół czubka [tip]: najbliżej czubka, w tej samej odległości najpierw kratka
+ * przeciwnika, potem bliżej rzędu własnej bazy (front poszerza się na boki i do tyłu), potem bliżej środka.
  */
 function pickNear(b       , p       , tip      )              {
   const opp = opponent(p);
