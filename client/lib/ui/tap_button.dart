@@ -1,0 +1,158 @@
+// Przycisk TAP narysowany długopisem, z zaciskającym się okręgiem Momentu.
+// Kolor przycisku przechodzi płynnie razem z okręgiem: niebieski, żółty, a w idealnej chwili zielony.
+// Przejście jest płynne, a nie zapalane na okno oceny: ma pomagać przewidzieć chwilę, nie dawać sygnału „klikaj”.
+
+import 'package:flutter/material.dart';
+
+import 'notebook.dart';
+import 'painters.dart';
+
+const tapYellow = Color(0xFFF2C230);
+const tapGreen = Color(0xFF2E9E4F);
+const tapIdle = Color(0xFF8FA3CF); // poza Momentem albo po tapie
+
+/// Promień samego przycisku; okrąg Momentu zaciska się od krawędzi pola do tego promienia.
+const tapButtonRadius = 45.0;
+
+/// Wypełnienie przycisku: kolor [base], na który od dołu „zakreślaczem” wchodzi [top] do wysokości [level] (0–1).
+typedef TapFill = ({Color base, Color top, double level});
+
+/// Wypełnienie przycisku. [ring]: postęp zaciskania okręgu, 1 = idealna chwila; null przed startem okręgu.
+/// Kolory nie mieszają się (mieszanka niebieskiego z żółtym byłaby szarobura): kolejny wypełnia przycisk od dołu.
+TapFill tapFill({required bool active, double? ring}) {
+  final p = ring;
+  if (!active) return (base: tapIdle, top: tapIdle, level: 0);
+  if (p == null || p <= 0) return (base: inkA, top: inkA, level: 0);
+  if (p <= 0.6) return (base: inkA, top: tapYellow, level: p / 0.6);
+  if (p <= 1) return (base: tapYellow, top: tapGreen, level: (p - 0.6) / 0.4);
+  final faded = Color.lerp(tapGreen, tapIdle, ((p - 1) / 0.3).clamp(0.0, 1.0))!;
+  return (base: faded, top: faded, level: 0);
+}
+
+/// Pole TAP o boku [size]. Tap łapie [Listener.onPointerDown], bez czekania na rozstrzygnięcie gestu.
+class DoodleTapButton extends StatelessWidget {
+  const DoodleTapButton({
+    super.key,
+    required this.size,
+    required this.onTap,
+    required this.active,
+    this.ring,
+    this.power = 1,
+    this.faint = false,
+  });
+
+  final double size;
+  final VoidCallback onTap;
+
+  /// Trwa Moment, w którym tap gracza jeszcze się liczy.
+  final bool active;
+  final double? ring;
+  final int power;
+
+  /// Zapowiedź Momentu: blady okrąg, jeszcze się nie zaciska.
+  final bool faint;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = tapFill(active: active, ring: ring);
+    final shown = fill.level > 0.5 ? fill.top : fill.base;
+    final text = shown.computeLuminance() > 0.35 ? Colors.black87 : Colors.white;
+    return Semantics(
+      button: true,
+      label: 'TAP',
+      excludeSemantics: true,
+      child: Listener(
+        onPointerDown: (_) => onTap(),
+        child: SizedBox.square(
+          dimension: size,
+          child: CustomPaint(
+            painter: _TapPainter(ring: ring, power: power, faint: faint, fill: fill),
+            child: Center(
+              child: Text(
+                power > 1 ? 'TAP ×2' : 'TAP',
+                // Biały napis z cieniem czyta się też na żółtym wchodzącym od dołu.
+                style: hand(power > 1 ? 28 : 34, color: text).copyWith(
+                  shadows: text == Colors.white ? const [Shadow(color: Colors.black54, blurRadius: 3)] : null,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TapPainter extends CustomPainter {
+  const _TapPainter({required this.ring, required this.power, required this.faint, required this.fill});
+
+  final double? ring;
+  final int power;
+  final bool faint;
+  final TapFill fill;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    const r = tapButtonRadius;
+
+    // Przycisk: kolorowe koło obrysowane dwa razy, jak poprawiane długopisem, z odblaskiem.
+    canvas.drawCircle(c, r, Paint()..color = fill.base);
+    if (fill.level > 0) {
+      // Kolejny kolor wchodzi od dołu, z falistą górną krawędzią jak pociągnięcia zakreślacza.
+      final y = c.dy + r - 2 * r * fill.level;
+      final wave = Path()..moveTo(c.dx - r, y);
+      for (var i = 1; i <= 6; i++) {
+        final x = c.dx - r + 2 * r * i / 6;
+        wave.quadraticBezierTo(x - r / 6, y + (i.isEven ? 4 : -4), x, y);
+      }
+      wave
+        ..lineTo(c.dx + r, c.dy + r)
+        ..lineTo(c.dx - r, c.dy + r)
+        ..close();
+      canvas.save();
+      canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
+      canvas.drawPath(wave, Paint()..color = fill.top);
+      canvas.restore();
+    }
+    canvas.drawArc(
+        Rect.fromCircle(center: c, radius: tapButtonRadius - 10),
+        3.5,
+        1.0,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round
+          ..color = Colors.white.withValues(alpha: 0.4));
+    final pen = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(
+        wobblyOval(Rect.fromCircle(center: c, radius: tapButtonRadius), 11),
+        pen
+          ..strokeWidth = 2.8
+          ..color = Colors.black87);
+    canvas.drawPath(
+        wobblyOval(Rect.fromCircle(center: c, radius: tapButtonRadius + 3), 12),
+        pen
+          ..strokeWidth = 1.4
+          ..color = Colors.black45);
+
+    // Okrąg Momentu „ołówkiem”. Idealny tap: gdy dotknie obwódki przycisku.
+    final p = ring;
+    if (p == null) return;
+    final maxR = size.width / 2 - 2;
+    final ringR = maxR - (maxR - r) * p;
+    canvas.drawPath(
+        wobblyOval(Rect.fromCircle(center: c, radius: ringR), 3),
+        pen
+          ..strokeWidth = power > 1 ? 5 : 3
+          ..color = (power > 1 ? const Color(0xFFB8860B) : Colors.black54).withValues(alpha: faint ? 0.3 : 1));
+  }
+
+  @override
+  bool shouldRepaint(_TapPainter old) =>
+      old.ring != ring || old.power != power || old.faint != faint || old.fill != fill;
+}

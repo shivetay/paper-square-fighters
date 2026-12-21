@@ -17,6 +17,7 @@ class Op {
   static const momentResult = 8;
   static const ping = 9; // serwer mierzy RTT; klient odpowiada od razu
   static const pong = 10;
+  static const ready = 11; // „Gotowy!” przed meczem z matchmakera; serwer odsyła {ready: userId[]}
 }
 
 /// Wiadomość meczu z serwera: opcode + JSON.
@@ -102,10 +103,15 @@ class NakamaService {
   Future<void> joinExisting(String id) => _join(id);
 
   Future<void> _join(String id) async {
+    // matchId przed wejściem: serwer rozsyła fazę (np. `ready`) już w trakcie wejścia,
+    // a wiadomości z innym matchId są odrzucane.
+    matchId = id;
     // Biblioteka nie zgłasza błędu, gdy serwer odmówi wejścia: zwraca wtedy pusty mecz.
     final match = await _socket.joinMatch(id);
-    if (match.matchId.isEmpty) throw StateError('serwer nie wpuścił do meczu');
-    matchId = id;
+    if (match.matchId.isEmpty) {
+      matchId = null;
+      throw StateError('serwer nie wpuścił do meczu');
+    }
     await syncClock();
   }
 
@@ -130,6 +136,9 @@ class NakamaService {
     final rtt = now - c;
     _sync.add(_SyncSample(rtt, s - (c + rtt ~/ 2)));
   }
+
+  /// „Gotowy!” w fazie potwierdzania. Serwer liczy je raz i tylko w tej fazie.
+  void ready() => _send(Op.ready, {});
 
   /// Tap w Momencie: czas tapu w zegarze serwera (serwer sam ocenia).
   void tap(int momentId, int localMs) => _send(Op.tap, {'momentId': momentId, 'at': localMs + clockOffsetMs});

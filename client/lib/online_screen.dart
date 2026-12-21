@@ -11,9 +11,12 @@ import 'game/board.dart';
 import 'game/moment.dart' show Grade, gradeLabel;
 import 'net/nakama_service.dart';
 import 'ui/avatars.dart';
+import 'ui/countdown.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
+import 'ui/lobby_cards.dart';
+import 'ui/tap_button.dart';
 
 /// Szybki mecz: kolejka, a bez przeciwnika mecz z botem na serwerze.
 class OnlineScreen extends StatefulWidget {
@@ -43,8 +46,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   StreamSubscription<MatchMessage>? _sub;
 
   final board = Board();
-  String status = 'Łączę z serwerem...';
+  String status = 'Łączę z serwerem';
   String phase = 'lobby';
+  int phaseStartedAt = 0; // czas serwera początku bieżącej fazy
   int phaseEndsAt = 0; // czas serwera końca odliczania lub walki
   int me = playerA;
   bool vsBot = false;
@@ -53,7 +57,11 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   List<int> scores = [1, 1];
   String? lastResult;
   Color lastResultColor = inkA;
-  String? endText;
+  MatchOutcome? outcome;
+  Timer? _resultCard;
+  int readyTotalMs = 5000;
+  Set<String> readyIds = {}; // kto potwierdził gotowość według serwera
+  bool _readySent = false;
 
   // Wiadomości widzi na razie tylko gracz: wysyłanie do rywala wymaga opcode'u na serwerze (osobna zmiana).
   final _myChat = ChatController();
@@ -69,9 +77,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     try {
       await net.connect();
       _sub = net.messages.listen(_onMessage);
-      setState(() => status = 'Szukam przeciwnika (10 s, potem bot)...');
-      await net.findMatch();
-      if (mounted && phase == 'lobby') setState(() => status = 'Czekam na start...');
+      await _search('10 s, potem gra z botem');
     } catch (e) {
       // Graczowi bez adresu serwera i treści wyjątku; szczegóły tylko w konsoli buildu debug.
       if (kDebugMode) debugPrint('Nakama: $e');
@@ -82,13 +88,58 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     }
   }
 
+  Future<void> _search(String text) async {
+    setState(() => status = text);
+    await net.findMatch();
+    if (mounted && phase == 'lobby') setState(() => status = 'Rywal znaleziony, zaraz start');
+  }
+
+  void _onReady() {
+    HapticFeedback.lightImpact();
+    net.ready();
+    setState(() => _readySent = true);
+  }
+
+  /// Mecz przepadł przed startem (ADR 0006): kto potwierdził, szuka dalej, reszta wraca do menu.
+  Future<void> _onDropped(List<String> requeue) async {
+    setState(() {
+      phase = 'dropped'; // karta gotowości znika
+      readyIds = {};
+      _readySent = false;
+    });
+    if (requeue.contains(net.userId)) {
+      phase = 'lobby';
+      try {
+        await _search('Rywal nie potwierdził, szukam dalej');
+      } catch (e) {
+        if (kDebugMode) debugPrint('Nakama: $e');
+        if (mounted) Navigator.pop(context);
+      }
+      return;
+    }
+    await showTornNote(context, title: 'Mecz przepadł', message: 'Gotowość nie została potwierdzona na czas.');
+    if (mounted) Navigator.pop(context);
+  }
+
   void _onMessage(MatchMessage m) {
     final b = m.body;
+    if (m.op == Op.phase && b['phase'] == 'dropped') {
+      _onDropped(((b['requeue'] as List?) ?? const []).cast<String>());
+      return;
+    }
     setState(() {
       switch (m.op) {
+        case Op.ready:
+          readyIds = ((b['ready'] as List?) ?? const []).cast<String>().toSet();
         case Op.phase:
           phase = b['phase'] as String;
-          phaseEndsAt = net.serverNow + ((b['seconds'] as num?) ?? 0).toInt() * 1000;
+          phaseStartedAt = net.serverNow;
+          phaseEndsAt = phaseStartedAt + ((b['seconds'] as num?) ?? 0).toInt() * 1000;
+          if (phase == 'fight') HapticFeedback.mediumImpact(); // START!
+          if (phase == 'ready') {
+            HapticFeedback.heavyImpact(); // rywal znaleziony: trzeba potwierdzić
+            readyTotalMs = phaseEndsAt - phaseStartedAt;
+          }
           final sides = (b['sides'] as Map?)?.cast<String, dynamic>() ?? {};
           if (sides.containsKey(net.userId)) me = (sides[net.userId] as num).toInt();
           vsBot = sides.containsKey('bot');
@@ -108,12 +159,44 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
         case Op.result:
           final winner = b['winner'] as String?;
           final reason = b['reason'] as String;
-          final how = {'ko': 'przez nokaut', 'cells': 'na kratki', 'final': 'w Finale', 'forfeit': 'walkowerem'}[reason] ?? '';
-          endText = winner == null ? 'Remis' : winner == net.userId ? 'Wygrywasz $how!' : 'Przegrywasz $how';
+          final result = winner == null
+              ? MatchOutcome.draw
+              : winner == net.userId
+                  ? MatchOutcome.win
+                  : MatchOutcome.loss;
+          outcome = result;
           phase = 'end';
           moment = null;
+          // Kartka z wynikiem chwilę po końcu, żeby było widać ostatni stan planszy.
+          _resultCard = Timer(const Duration(milliseconds: 800), () => _showResult(result, reason));
       }
     });
+  }
+
+  /// Awatar rywala. Etap 2: awatar z jego profilu w Nakamie. Do tego czasu rywal ma domyślny,
+  /// a bot z serwera neutralną twarz (serwer nie podaje poziomu bota).
+  Widget _rivalAvatar(double size) =>
+      vsBot ? BotAvatar(face: BotFace.neutral, size: size) : DoodleAvatar(index: 0, size: size, ink: inkB);
+
+  Future<void> _showResult(MatchOutcome result, String reason) async {
+    if (!mounted) return;
+    final choice = await showMatchResult(
+      context,
+      outcome: result,
+      how: matchHowText[reason] ?? '',
+      myScore: scores[me == playerA ? 0 : 1],
+      theirScore: scores[me == playerA ? 1 : 0],
+      myAvatar: DoodleAvatar(index: widget.avatar, size: 44),
+      rivalAvatar: _rivalAvatar(44),
+    );
+    if (!mounted) return;
+    if (choice == AfterMatch.next) {
+      // „Następny mecz” online: nowe wyszukiwanie w kolejce. Rewanż z tym samym rywalem to etap 2.
+      Navigator.pushReplacement(
+          context, MaterialPageRoute<void>(builder: (_) => OnlineScreen(host: widget.host, avatar: widget.avatar)));
+    } else {
+      Navigator.pop(context);
+    }
   }
 
   void _showMomentResult(Map<String, dynamic> b) {
@@ -144,6 +227,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   @override
   void dispose() {
     _ticker.dispose();
+    _resultCard?.cancel();
     _myChat.dispose();
     _sub?.cancel();
     net.leave().whenComplete(net.close).ignore();
@@ -161,7 +245,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
             : ((now - m.startAt) / (m.perfectAt - m.startAt)).clamp(0.0, 1.3).toDouble();
     final secs = ((phaseEndsAt - now) / 1000).ceil().clamp(0, 99);
     final label = switch (phase) {
-      'countdown' => '$secs',
+      'countdown' => '', // cyfry odliczania są na planszy
       'fight' => '0:${secs.toString().padLeft(2, '0')}',
       'final' => 'FINAŁ',
       'end' => 'KONIEC',
@@ -169,69 +253,74 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     };
     final mine = scores[me == playerA ? 0 : 1];
     final theirs = scores[me == playerA ? 1 : 0];
-    final end = endText;
+    final end = outcome == null ? null : matchOutcomeTitle[outcome]!;
     return Scaffold(
       backgroundColor: paper,
-      body: SafeArea(
-        child: MatchLayout(
-          top: MatchTopBar(
-            myScore: mine,
-            theirScore: theirs,
-            label: label,
-            // Etap 2: awatar rywala z jego profilu w Nakamie. Do tego czasu rywal ma domyślny,
-            // a bot z serwera neutralną twarz (serwer nie podaje poziomu bota).
-            rivalAvatar: vsBot
-                ? const BotAvatar(face: BotFace.neutral, size: 52)
-                : const DoodleAvatar(index: 0, size: 52, ink: inkB),
-            rivalName: vsBot ? 'Bot' : 'Rywal',
-          ),
-          board: AspectRatio(
-            aspectRatio: board.w / board.h,
-            child: Opacity(
-              opacity: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
-              child: CustomPaint(painter: BoardPainter(board, me: me)),
+      body: Stack(children: [
+        SafeArea(
+          child: MatchLayout(
+            top: MatchTopBar(
+              myScore: mine,
+              theirScore: theirs,
+              label: label,
+              rivalAvatar: _rivalAvatar(52),
+              rivalName: vsBot ? 'Bot' : 'Rywal',
             ),
-          ),
-          bottomHeight: 170 + 8 + 48,
-          bottom: MatchBottomBar(
-            result: Center(
-              child: Text(end ?? (status.isNotEmpty ? status : lastResult ?? ''),
-                  textAlign: TextAlign.center,
-                  style: hand(end != null ? 28 : 19, color: end != null ? Colors.black87 : lastResultColor)),
+            board: AspectRatio(
+              aspectRatio: board.w / board.h,
+              child: Opacity(
+                opacity: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
+                child: CustomPaint(painter: BoardPainter(board, me: me)),
+              ),
             ),
-            avatar: widget.avatar,
-            chat: _myChat,
-            actionSize: 170,
-            action: phase == 'end'
-                ? InkButton(label: 'Menu', primary: true, width: 140, seed: 37, onPressed: () => Navigator.pop(context))
-                // Listener zamiast GestureDetector: tap liczy się w chwili dotknięcia, bez czekania na gest.
-                : Listener(
-                    onPointerDown: (_) => _onTap(),
-                    child: SizedBox(
-                      width: 170,
-                      height: 170,
-                      child: CustomPaint(
-                        painter: MomentRingPainter(progress: ring, power: m?.power ?? 1, faint: m != null && now < m.startAt),
-                        child: Center(
-                          child: Container(
-                            width: 90,
-                            height: 90,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: m != null && !tapped ? inkA : const Color(0xFF8FA3CF),
-                              border: Border.all(color: Colors.black87, width: 2),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text((m?.power ?? 1) > 1 ? 'TAP ×2' : 'TAP',
-                                style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+            overlay: DoodleCountdown(
+              leftMs: phase == 'countdown' ? phaseEndsAt - now : null,
+              sinceStartMs: phase == 'fight' ? now - phaseStartedAt : null,
+            ),
+            bottomHeight: 170 + 8 + 48,
+            bottom: MatchBottomBar(
+              result: Center(
+                child: Text(end?.$1 ?? (status.isNotEmpty ? status : lastResult ?? ''),
+                    textAlign: TextAlign.center, style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
+              ),
+              avatar: widget.avatar,
+              chat: _myChat,
+              actionSize: 170,
+              action: DoodleTapButton(
+                size: 170,
+                onTap: _onTap,
+                active: m != null && !tapped,
+                ring: ring,
+                power: m?.power ?? 1,
+                faint: m != null && now < m.startAt,
+              ),
+            ),
           ),
         ),
-      ),
+        // Szukanie rywala: kartka z bazgranymi kształtami, dopóki serwer nie zacznie meczu.
+        if (phase == 'lobby' && status.isNotEmpty)
+          Positioned.fill(
+            child: SearchCard(
+              timeMs: DateTime.now().millisecondsSinceEpoch,
+              status: status,
+              onCancel: () => Navigator.pop(context),
+            ),
+          ),
+        // Potwierdzenie gotowości (mecz z matchmakera, ADR 0006).
+        if (phase == 'ready')
+          Positioned.fill(
+            child: ReadyCard(
+              leftMs: phaseEndsAt - now,
+              totalMs: readyTotalMs,
+              myAvatar: DoodleAvatar(index: widget.avatar, size: 56),
+              rivalAvatar: _rivalAvatar(56),
+              meReady: readyIds.contains(net.userId),
+              rivalReady: readyIds.any((id) => id != net.userId),
+              sent: _readySent,
+              onReady: _onReady,
+            ),
+          ),
+      ]),
     );
   }
 }

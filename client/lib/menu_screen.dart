@@ -92,7 +92,7 @@ class _MenuScreenState extends State<MenuScreen> {
                                 botFace: botFaceForLevel[_botLevel]!,
                                 avatar: _avatar)),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 14),
                           CircledChoice<String>(
                             options: const [('easy', 'łatwy'), ('normal', 'normalny'), ('hard', 'trudny')],
                             value: _botLevel,
