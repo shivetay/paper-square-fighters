@@ -56,7 +56,8 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   List<int> scores = [1, 1];
   String? lastResult;
   Color lastResultColor = inkA;
-  String? endText;
+  MatchOutcome? outcome;
+  Timer? _resultCard;
 
   // Wiadomości widzi na razie tylko gracz: wysyłanie do rywala wymaga opcode'u na serwerze (osobna zmiana).
   final _myChat = ChatController();
@@ -113,12 +114,44 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
         case Op.result:
           final winner = b['winner'] as String?;
           final reason = b['reason'] as String;
-          final how = {'ko': 'przez nokaut', 'cells': 'na kratki', 'final': 'w Finale', 'forfeit': 'walkowerem'}[reason] ?? '';
-          endText = winner == null ? 'Remis' : winner == net.userId ? 'Wygrywasz $how!' : 'Przegrywasz $how';
+          final result = winner == null
+              ? MatchOutcome.draw
+              : winner == net.userId
+                  ? MatchOutcome.win
+                  : MatchOutcome.loss;
+          outcome = result;
           phase = 'end';
           moment = null;
+          // Kartka z wynikiem chwilę po końcu, żeby było widać ostatni stan planszy.
+          _resultCard = Timer(const Duration(milliseconds: 800), () => _showResult(result, reason));
       }
     });
+  }
+
+  /// Awatar rywala. Etap 2: awatar z jego profilu w Nakamie. Do tego czasu rywal ma domyślny,
+  /// a bot z serwera neutralną twarz (serwer nie podaje poziomu bota).
+  Widget _rivalAvatar(double size) =>
+      vsBot ? BotAvatar(face: BotFace.neutral, size: size) : DoodleAvatar(index: 0, size: size, ink: inkB);
+
+  Future<void> _showResult(MatchOutcome result, String reason) async {
+    if (!mounted) return;
+    final choice = await showMatchResult(
+      context,
+      outcome: result,
+      how: matchHowText[reason] ?? '',
+      myScore: scores[me == playerA ? 0 : 1],
+      theirScore: scores[me == playerA ? 1 : 0],
+      myAvatar: DoodleAvatar(index: widget.avatar, size: 44),
+      rivalAvatar: _rivalAvatar(44),
+    );
+    if (!mounted) return;
+    if (choice == AfterMatch.next) {
+      // „Następny mecz” online: nowe wyszukiwanie w kolejce. Rewanż z tym samym rywalem to etap 2.
+      Navigator.pushReplacement(
+          context, MaterialPageRoute<void>(builder: (_) => OnlineScreen(host: widget.host, avatar: widget.avatar)));
+    } else {
+      Navigator.pop(context);
+    }
   }
 
   void _showMomentResult(Map<String, dynamic> b) {
@@ -149,6 +182,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   @override
   void dispose() {
     _ticker.dispose();
+    _resultCard?.cancel();
     _myChat.dispose();
     _sub?.cancel();
     net.leave().whenComplete(net.close).ignore();
@@ -174,7 +208,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     };
     final mine = scores[me == playerA ? 0 : 1];
     final theirs = scores[me == playerA ? 1 : 0];
-    final end = endText;
+    final end = outcome == null ? null : matchOutcomeTitle[outcome]!;
     return Scaffold(
       backgroundColor: paper,
       body: SafeArea(
@@ -183,11 +217,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
             myScore: mine,
             theirScore: theirs,
             label: label,
-            // Etap 2: awatar rywala z jego profilu w Nakamie. Do tego czasu rywal ma domyślny,
-            // a bot z serwera neutralną twarz (serwer nie podaje poziomu bota).
-            rivalAvatar: vsBot
-                ? const BotAvatar(face: BotFace.neutral, size: 52)
-                : const DoodleAvatar(index: 0, size: 52, ink: inkB),
+            rivalAvatar: _rivalAvatar(52),
             rivalName: vsBot ? 'Bot' : 'Rywal',
           ),
           board: AspectRatio(
@@ -204,23 +234,20 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
           bottomHeight: 170 + 8 + 48,
           bottom: MatchBottomBar(
             result: Center(
-              child: Text(end ?? (status.isNotEmpty ? status : lastResult ?? ''),
-                  textAlign: TextAlign.center,
-                  style: hand(end != null ? 28 : 19, color: end != null ? Colors.black87 : lastResultColor)),
+              child: Text(end?.$1 ?? (status.isNotEmpty ? status : lastResult ?? ''),
+                  textAlign: TextAlign.center, style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
             ),
             avatar: widget.avatar,
             chat: _myChat,
             actionSize: 170,
-            action: phase == 'end'
-                ? InkButton(label: 'Menu', primary: true, width: 140, seed: 37, onPressed: () => Navigator.pop(context))
-                : DoodleTapButton(
-                    size: 170,
-                    onTap: _onTap,
-                    active: m != null && !tapped,
-                    ring: ring,
-                    power: m?.power ?? 1,
-                    faint: m != null && now < m.startAt,
-                  ),
+            action: DoodleTapButton(
+              size: 170,
+              onTap: _onTap,
+              active: m != null && !tapped,
+              ring: ring,
+              power: m?.power ?? 1,
+              faint: m != null && now < m.startAt,
+            ),
           ),
         ),
       ),

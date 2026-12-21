@@ -364,4 +364,104 @@ void main() {
       expect(taps, 1);
     });
   });
+
+  group('kartka po meczu', () {
+    // Mecz z botem toczy się w szybkich krokach czasu, aż pojawi się kartka z wynikiem.
+    Future<void> playToEnd(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 3)); // odliczanie
+      for (var i = 0; i < 60 && find.text('Następny mecz').evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.text('Następny mecz'), findsOneWidget);
+    }
+
+    Future<void> openBotMatch(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const PaperSquareFightersApp());
+      await tester.tap(find.text('Gra z botem'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    testWidgets('po meczu z botem kartka z wynikiem, a „Następny mecz” zaczyna nowy', (tester) async {
+      await openBotMatch(tester);
+      await playToEnd(tester);
+      final title = ['Wygrana!', 'Przegrana', 'Remis'].where((t) => find.text(t).evaluate().isNotEmpty);
+      expect(title, isNotEmpty, reason: 'tytuł wyniku na kartce');
+      expect(find.text('Menu'), findsOneWidget);
+
+      // Cofnięcie nie zamyka kartki: gracz wybiera jeden z dwóch przycisków.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.text('Następny mecz'), findsOneWidget);
+
+      await tester.tap(find.text('Następny mecz'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Następny mecz'), findsNothing);
+      expect(find.descendant(of: find.byType(DoodleCountdown), matching: find.bySemanticsLabel('3')), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('„Menu” na kartce po meczu wraca do menu', (tester) async {
+      await openBotMatch(tester);
+      await playToEnd(tester);
+      await tester.tap(find.text('Menu'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Szybki mecz'), findsOneWidget);
+      expect(find.byType(TrainingScreen), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    for (final (size, scale) in [
+      (const Size(320, 568), 1.3),
+      (const Size(375, 812), 1.0),
+      (const Size(568, 320), 1.3),
+      (const Size(812, 300), 1.3),
+    ]) {
+      testWidgets('kartka po meczu mieści przyciski na ${size.width.toInt()}×${size.height.toInt()} przy skali $scale',
+          (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showMatchResult(context,
+                  outcome: MatchOutcome.win,
+                  how: matchHowText['cells']!,
+                  myScore: 42,
+                  theirScore: 31,
+                  myAvatar: const DoodleAvatar(index: 0, size: 44),
+                  rivalAvatar: const BotAvatar(face: BotFace.terminator, size: 44)),
+              child: const Text('pokaż'),
+            ),
+          ),
+        ));
+        await tester.tap(find.text('pokaż'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Wygrana!'), findsOneWidget);
+        expect(find.text('na kratki'), findsOneWidget);
+        for (final label in ['Menu', 'Następny mecz']) {
+          final r = tester.getRect(find.bySemanticsLabel(label));
+          expect(r.top >= 0 && r.bottom <= size.height && r.left >= 0 && r.right <= size.width, isTrue,
+              reason: '$label poza ekranem: $r');
+          expect(r.width >= 48 && r.height >= 48, isTrue);
+          // Napis mieści się w ramce przycisku, w jednej linii.
+          final text = tester.getRect(find.text(label));
+          expect(r.inflate(1).contains(text.topLeft) && r.inflate(1).contains(text.bottomRight), isTrue,
+              reason: '$label: napis $text, przycisk $r');
+          expect(text.height < 50, isTrue, reason: '$label w więcej niż jednej linii: $text');
+        }
+      });
+    }
+  });
 }

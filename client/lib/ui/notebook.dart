@@ -179,8 +179,15 @@ class _InkButtonState extends State<InkButton> {
                 ink: inkA,
                 shadow: _down ? 1 : shadow,
               ),
-              child: Center(
-                child: Text(widget.label, style: hand(widget.primary ? 32 : 26, color: inkA)),
+              // Napis zawsze w jednej linii: gdy się nie mieści (wąski przycisk, duży tekst), zmniejsza się.
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(widget.label, maxLines: 1, style: hand(widget.primary ? 32 : 26, color: inkA)),
+                  ),
+                ),
               ),
             ),
           ),
@@ -300,54 +307,69 @@ class _UnderlinePainter extends CustomPainter {
 }
 
 /// Komunikat na kartce wydartej z zeszytu. Zamyka się przyciskiem [button].
+Future<void> showTornNote(BuildContext context,
+        {required String title, required String message, String button = 'OK'}) =>
+    showTornPage<void>(
+      context,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: hand(30, color: inkB)),
+          const SizedBox(height: 8),
+          Text(message, style: hand(22, color: inkA)),
+        ],
+      ),
+      buttons: [
+        Builder(
+          builder: (context) => InkButton(label: button, width: 120, seed: 19, onPressed: () => Navigator.pop(context)),
+        ),
+      ],
+    );
+
+/// Okno na kartce wydartej z zeszytu, lekko przekrzywionej. Zamyka się przyciskiem z [buttons]
+/// (np. `Navigator.pop(context, wynik)`), nie dotknięciem obok. Z [allowBack] = false także nie cofnięciem.
 /// Kartka mieści się w ekranie: przy niskim ekranie albo dużym tekście treść się przewija,
-/// a przycisk zostaje na dole kartki, zawsze widoczny.
-Future<void> showTornNote(BuildContext context, {required String title, required String message, String button = 'OK'}) =>
-    showDialog<void>(
+/// a przyciski zostają na dole kartki, zawsze widoczne.
+Future<T?> showTornPage<T>(BuildContext context,
+        {required Widget content, required List<Widget> buttons, double maxWidth = 300, bool allowBack = true}) =>
+    showDialog<T>(
       context: context,
       barrierDismissible: false,
       barrierColor: Colors.black38,
-      builder: (context) => SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) => Center(
-            child: Transform.rotate(
-              angle: -0.03,
-              child: ConstrainedBox(
-                // Zapas na cień i obrót kartki.
-                constraints: BoxConstraints(maxWidth: min(300, box.maxWidth - 24), maxHeight: box.maxHeight - 24),
-                child: CustomPaint(
-                  painter: const TornPagePainter(seed: 5),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(marginX + 12, 30, 20, 14),
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Flexible(
-                            child: SingleChildScrollView(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(title, style: hand(30, color: inkB)),
-                                  const SizedBox(height: 8),
-                                  Text(message, style: hand(22, color: inkA)),
-                                ],
+      builder: (context) => PopScope(
+        canPop: allowBack,
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, box) => Center(
+              child: Transform.rotate(
+                angle: -0.03,
+                child: ConstrainedBox(
+                  // Zapas na cień i obrót kartki.
+                  constraints:
+                      BoxConstraints(maxWidth: min(maxWidth, box.maxWidth - 24), maxHeight: box.maxHeight - 24),
+                  child: CustomPaint(
+                    painter: const TornPagePainter(seed: 5),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(marginX + 12, 30, 20, 14),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Flexible(child: SingleChildScrollView(child: content)),
+                            const SizedBox(height: 14),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Wrap(
+                                alignment: WrapAlignment.end,
+                                spacing: 10,
+                                runSpacing: 10,
+                                children: buttons,
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: InkButton(
-                              label: button,
-                              width: 120,
-                              seed: 19,
-                              onPressed: () => Navigator.pop(context),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

@@ -52,7 +52,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   final Map<int, int> _botTap = {};
   String? lastResult; // np. "PERFEKT! +5"
   Color lastResultColor = inkA;
-  String? endText;
+  MatchOutcome? _outcome;
+  Timer? _resultCard;
 
   final _myChat = ChatController();
   final _botChat = ChatController();
@@ -74,7 +75,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     _playerTap.clear();
     _botTap.clear();
     lastResult = null;
-    endText = null;
+    _outcome = null;
+    _resultCard?.cancel();
     _botReply?.cancel(); // spóźniona odpowiedź bota nie wchodzi w rewanż
     if (_ticker.isActive) _ticker.stop();
     _ticker.start();
@@ -135,17 +137,23 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       lastResult = '${gradeLabel[a.grade]}  ${out.winner == 0 ? '+${out.cells}' : ''}';
       lastResultColor = out.winner == 1 ? inkB : inkA;
       if (phase == Phase.finale) {
-        _finish(out.winner == null ? 'Remis' : out.winner == 0 ? 'Wygrywasz Finał!' : 'Przegrywasz Finał');
+        _finish(
+            out.winner == null
+                ? MatchOutcome.draw
+                : out.winner == 0
+                    ? MatchOutcome.win
+                    : MatchOutcome.loss,
+            'final');
         return;
       }
     }
 
-    if (board.isKnockedOut(playerB)) return _finish('KO! Wygrywasz');
-    if (board.isKnockedOut(playerA)) return _finish('KO! Przegrywasz');
+    if (board.isKnockedOut(playerB)) return _finish(MatchOutcome.win, 'ko');
+    if (board.isKnockedOut(playerA)) return _finish(MatchOutcome.loss, 'ko');
 
     if (phase == Phase.fight && _t >= fightMs && _nextResolve >= moments.length) {
       final a = board.score(playerA), b = board.score(playerB);
-      if (a != b) return _finish(a > b ? 'Wygrana na punkty!' : 'Przegrana na punkty');
+      if (a != b) return _finish(a > b ? MatchOutcome.win : MatchOutcome.loss, 'cells');
       // Remis w kratkach: jeden Moment Finałowy rozstrzyga mecz.
       phase = Phase.finale;
       final start = _t + announceAheadMs;
@@ -174,15 +182,38 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
         () => _botChat.say(replies[_rng.nextInt(replies.length)]));
   }
 
-  void _finish(String text) {
+  void _finish(MatchOutcome outcome, String how) {
     phase = Phase.end;
-    endText = text;
+    _outcome = outcome;
     _ticker.stop();
+    // Kartka z wynikiem chwilę po końcu, żeby było widać ostatni stan planszy.
+    _resultCard = Timer(const Duration(milliseconds: 800), () => _showResult(outcome, how));
+  }
+
+  Future<void> _showResult(MatchOutcome outcome, String how) async {
+    if (!mounted) return;
+    final choice = await showMatchResult(
+      context,
+      outcome: outcome,
+      how: matchHowText[how] ?? '',
+      myScore: board.score(playerA),
+      theirScore: board.score(playerB),
+      myAvatar: DoodleAvatar(index: widget.avatar, size: 44),
+      rivalAvatar: BotAvatar(face: widget.botFace, size: 44),
+    );
+    if (!mounted) return;
+    // „Następny mecz” offline: nowy mecz z tym samym poziomem bota.
+    if (choice == AfterMatch.next) {
+      setState(_start);
+    } else {
+      Navigator.pop(context);
+    }
   }
 
   @override
   void dispose() {
     _ticker.dispose();
+    _resultCard?.cancel();
     _botReply?.cancel();
     _myChat.dispose();
     _botChat.dispose();
@@ -201,7 +232,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       Phase.finale => 'FINAŁ',
       Phase.end => 'KONIEC',
     };
-    final end = endText;
+    final end = _outcome == null ? null : matchOutcomeTitle[_outcome]!;
     return Scaffold(
       backgroundColor: paper,
       body: SafeArea(
@@ -228,22 +259,20 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
           bottomHeight: 150 + 8 + 40,
           bottom: MatchBottomBar(
             result: Center(
-              child: Text(end ?? lastResult ?? '',
-                  style: hand(end != null ? 28 : 26, color: end != null ? Colors.black87 : lastResultColor)),
+              child: Text(end?.$1 ?? lastResult ?? '',
+                  style: hand(end != null ? 28 : 26, color: end?.$2 ?? lastResultColor)),
             ),
             avatar: widget.avatar,
             chat: _myChat,
             onSend: _onSend,
             actionSize: 150,
-            action: phase == Phase.end
-                ? InkButton(label: 'Rewanż', primary: true, width: 140, seed: 31, onPressed: _start)
-                : DoodleTapButton(
-                    size: 150,
-                    onTap: _onTap,
-                    active: m != null && !_playerTap.containsKey(m.id),
-                    ring: ring,
-                    power: m?.multiplier ?? 1,
-                  ),
+            action: DoodleTapButton(
+              size: 150,
+              onTap: _onTap,
+              active: phase != Phase.end && m != null && !_playerTap.containsKey(m.id),
+              ring: phase == Phase.end ? null : ring,
+              power: m?.multiplier ?? 1,
+            ),
           ),
         ),
       ),
