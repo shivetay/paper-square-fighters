@@ -13,11 +13,11 @@ import 'painters.dart';
 enum QuickMessage { hello, niceMove, oops, haha, fast, gg }
 
 const quickMessageText = {
-  QuickMessage.hello: 'Cześć!',
-  QuickMessage.niceMove: 'Dobry ruch!',
-  QuickMessage.oops: 'Ups!',
+  QuickMessage.hello: 'Hi!',
+  QuickMessage.niceMove: 'Nice move!',
+  QuickMessage.oops: 'Oops!',
   QuickMessage.haha: 'Ha ha!',
-  QuickMessage.fast: 'Szybki jesteś!',
+  QuickMessage.fast: 'You are fast!',
   QuickMessage.gg: 'GG',
 };
 
@@ -272,7 +272,7 @@ class _QuickChatButtonState extends State<QuickChatButton> {
               return Semantics(
                 button: true,
                 enabled: ready,
-                label: 'Szybkie wiadomości',
+                label: 'Quick messages',
                 excludeSemantics: true,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -336,7 +336,7 @@ class _QuickChatSheet extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(left: 6, bottom: 2),
-                    child: Text('Wiadomości', style: hand(24, color: inkB)),
+                    child: Text('Messages', style: hand(24, color: inkB)),
                   ),
                   Flexible(
                     child: SingleChildScrollView(
@@ -533,7 +533,7 @@ class MatchTopBar extends StatelessWidget {
         child: Row(
           children: [
             Semantics(
-              label: 'Wynik: ty $myScore, $rivalName $theirScore',
+              label: 'Score: you $myScore, $rivalName $theirScore',
               excludeSemantics: true,
               child: Text.rich(TextSpan(style: hand(30), children: [
                 TextSpan(text: '$myScore', style: const TextStyle(color: inkA)),
@@ -548,7 +548,7 @@ class MatchTopBar extends StatelessWidget {
             PlayerBadge(
               avatar: rivalAvatar,
               ink: inkB,
-              label: 'Przeciwnik: $rivalName',
+              label: 'Opponent: $rivalName',
               chat: rivalChat,
               bubbleBelow: true,
             ),
@@ -613,7 +613,7 @@ class _MatchBottomBarState extends State<MatchBottomBar> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 4, 18),
-                child: PlayerBadge(avatar: DoodleAvatar(index: avatar, size: 52), ink: inkA, label: 'Ty', chat: chat),
+                child: PlayerBadge(avatar: DoodleAvatar(index: avatar, size: 52), ink: inkA, label: 'You', chat: chat),
               ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 20),
@@ -635,13 +635,13 @@ class _MatchBottomBarState extends State<MatchBottomBar> {
 enum MatchOutcome { win, loss, draw }
 
 /// Jak skończył się mecz, z kodu `reason` serwera.
-const matchHowText = {'ko': 'przez nokaut', 'cells': 'na kratki', 'final': 'w Finale', 'forfeit': 'walkowerem'};
+const matchHowText = {'ko': 'by knockout', 'cells': 'on squares', 'final': 'in the Final', 'forfeit': 'by forfeit'};
 
 /// Tytuł wyniku i kolor długopisu, którym jest napisany.
 const matchOutcomeTitle = {
-  MatchOutcome.win: ('Wygrana!', inkA),
-  MatchOutcome.loss: ('Przegrana', inkB),
-  MatchOutcome.draw: ('Remis', Colors.black87),
+  MatchOutcome.win: ('Victory!', inkA),
+  MatchOutcome.loss: ('Defeat', inkB),
+  MatchOutcome.draw: ('Draw', Colors.black87),
 };
 
 /// Co gracz wybrał na kartce po meczu.
@@ -670,7 +670,7 @@ Future<AfterMatch?> showMatchResult(
         if (how.isNotEmpty) Text(how, style: hand(22, color: pencil)),
         const SizedBox(height: 10),
         Semantics(
-          label: 'Kratki: ty $myScore, rywal $theirScore',
+          label: 'Squares: you $myScore, opponent $theirScore',
           excludeSemantics: true,
           child: Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -695,7 +695,7 @@ Future<AfterMatch?> showMatchResult(
       ),
       Builder(
         builder: (context) => InkButton(
-            label: 'Następny mecz',
+            label: 'Next match',
             primary: true,
             width: 190,
             seed: 47,

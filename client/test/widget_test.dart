@@ -27,19 +27,19 @@ void main() {
 
   testWidgets('menu pokazuje tryby gry i pasek gracza', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());
-    expect(find.text('Szybki mecz'), findsOneWidget);
-    expect(find.text('Gra z botem'), findsOneWidget);
+    expect(find.text('Quick match'), findsOneWidget);
+    expect(find.text('Play vs bot'), findsOneWidget);
     expect(find.text('Ranking'), findsOneWidget);
-    expect(find.byTooltip('Ustawienia'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
   });
 
   testWidgets('wybór awatara zmienia awatar w pasku', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());
-    await tester.tap(find.bySemanticsLabel('Profil: zmień awatar'));
+    await tester.tap(find.bySemanticsLabel('Profile: change avatar'));
     await tester.pumpAndSettle();
-    expect(find.text('Twój awatar'), findsOneWidget);
+    expect(find.text('Your avatar'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Awatar: robot'));
+    await tester.tap(find.bySemanticsLabel('Avatar: robot'));
     await tester.pumpAndSettle();
     final bar = tester.widget<DoodleAvatar>(find.byType(DoodleAvatar));
     expect(bar.index, avatarNames.indexOf('robot'));
@@ -51,10 +51,10 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const PaperSquareFightersApp());
-    await tester.tap(find.bySemanticsLabel('Profil: zmień awatar'));
+    await tester.tap(find.bySemanticsLabel('Profile: change avatar'));
     await tester.pumpAndSettle();
 
-    final last = find.bySemanticsLabel('Awatar: ${avatarNames.last}');
+    final last = find.bySemanticsLabel('Avatar: ${avatarNames.last}');
     await tester.ensureVisible(last);
     await tester.pumpAndSettle();
     await tester.tap(last);
@@ -65,12 +65,12 @@ void main() {
 
   testWidgets('poziom bota trafia do gry offline z botem', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());
-    await tester.tap(find.bySemanticsLabel('trudny'));
+    await tester.tap(find.bySemanticsLabel('hard'));
     await tester.pump();
-    expect(tester.getSemantics(find.bySemanticsLabel('trudny')), isSemantics(isSelected: true));
-    expect(tester.getSemantics(find.bySemanticsLabel('normalny')), isSemantics(isSelected: false));
+    expect(tester.getSemantics(find.bySemanticsLabel('hard')), isSemantics(isSelected: true));
+    expect(tester.getSemantics(find.bySemanticsLabel('normal')), isSemantics(isSelected: false));
 
-    await tester.tap(find.text('Gra z botem'));
+    await tester.tap(find.text('Play vs bot'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     final screen = tester.widget<TrainingScreen>(find.byType(TrainingScreen));
@@ -80,14 +80,14 @@ void main() {
 
   testWidgets('poziomy bota to same twarze, wybrany na czerwono i zakreślony', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());
-    for (final label in ['łatwy', 'normalny', 'trudny']) {
+    for (final label in ['easy', 'normal', 'hard']) {
       expect(find.text(label), findsNothing);
     }
     final faces = tester.widgetList<BotAvatar>(find.byType(BotAvatar)).toList();
     expect(faces.map((f) => f.face), [BotFace.friendly, BotFace.neutral, BotFace.terminator]);
     expect(faces.map((f) => f.ink), [pencil, inkB, pencil]);
 
-    await tester.tap(find.bySemanticsLabel('trudny'));
+    await tester.tap(find.bySemanticsLabel('hard'));
     await tester.pump();
     expect(tester.widgetList<BotAvatar>(find.byType(BotAvatar)).map((f) => f.ink), [pencil, pencil, inkB]);
   });
@@ -101,7 +101,7 @@ void main() {
 
     await tester.pumpWidget(const PaperSquareFightersApp());
     expect(tester.takeException(), isNull);
-    expect(find.bySemanticsLabel('trudny'), findsOneWidget);
+    expect(find.bySemanticsLabel('hard'), findsOneWidget);
   });
 
   testWidgets('cele dotyku w menu mają co najmniej 48×48', (tester) async {
@@ -111,22 +111,22 @@ void main() {
 
   testWidgets('cele dotyku w arkuszu awatarów i ustawieniach mają co najmniej 48×48', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());
-    await tester.tap(find.bySemanticsLabel('Profil: zmień awatar'));
+    await tester.tap(find.bySemanticsLabel('Profile: change avatar'));
     await tester.pumpAndSettle();
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
     await tester.tapAt(const Offset(10, 10)); // zamknij arkusz
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Ustawienia'));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('ustawienia pokazują licencje, a font Patrick Hand ma swoją', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());
-    await tester.tap(find.byTooltip('Ustawienia'));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('Licencje'), findsOneWidget);
+    expect(find.text('Licenses'), findsOneWidget);
 
     final licenses = await tester.runAsync(() => LicenseRegistry.licenses.toList());
     final patrick = licenses!.where((l) => l.packages.contains('Patrick Hand'));
@@ -143,7 +143,7 @@ void main() {
     (const Size(812, 375), 2.0),
   ]) {
     testWidgets(
-        'kartka „Brak połączenia” mieści OK na ekranie ${size.width.toInt()}×${size.height.toInt()} '
+        'kartka „No connection” mieści OK na ekranie ${size.width.toInt()}×${size.height.toInt()} '
         'przy skali tekstu $scale', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -155,15 +155,15 @@ void main() {
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () => showTornNote(context,
-                title: 'Brak połączenia', message: 'Nie udało się połączyć z serwerem. Spróbuj za chwilę.'),
-            child: const Text('pokaż'),
+                title: 'No connection', message: 'Could not connect to the server. Try again in a moment.'),
+            child: const Text('show'),
           ),
         ),
       ));
-      await tester.tap(find.text('pokaż'));
+      await tester.tap(find.text('show'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull); // bez przepełnienia układu
-      expect(find.text('Brak połączenia'), findsOneWidget);
+      expect(find.text('No connection'), findsOneWidget);
 
       final ok = tester.getRect(find.bySemanticsLabel('OK'));
       expect(ok.top >= 0 && ok.bottom <= size.height && ok.left >= 0 && ok.right <= size.width, isTrue,
@@ -172,7 +172,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('OK'));
       await tester.pumpAndSettle();
-      expect(find.text('Brak połączenia'), findsNothing);
+      expect(find.text('No connection'), findsNothing);
     });
   }
 
@@ -193,8 +193,8 @@ void main() {
 
     testWidgets('awatar gracza w lewym dolnym rogu, bot w prawym górnym', (tester) async {
       await openMatch(tester);
-      final me = find.bySemanticsLabel('Ty');
-      final bot = find.bySemanticsLabel('Przeciwnik: Bot');
+      final me = find.bySemanticsLabel('You');
+      final bot = find.bySemanticsLabel('Opponent: Bot');
       expect(tester.widget<DoodleAvatar>(find.descendant(of: me, matching: find.byType(DoodleAvatar))).index, 4);
       expect(
           tester.widget<BotAvatar>(find.descendant(of: bot, matching: find.byType(BotAvatar))).face, BotFace.neutral);
@@ -239,7 +239,7 @@ void main() {
 
     testWidgets('wiadomość z listy pokazuje dymek nad awatarem i blokuje kolejną na chwilę', (tester) async {
       await openMatch(tester);
-      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+      await tester.tap(find.bySemanticsLabel('Quick messages'));
       await tester.pump();
       for (final text in quickMessageText.values) {
         expect(find.bySemanticsLabel(text), findsOneWidget);
@@ -247,31 +247,31 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('GG'));
       await tester.pump();
-      expect(find.text('Szybki jesteś!'), findsNothing, reason: 'lista zamknięta po wyborze');
+      expect(find.text('You are fast!'), findsNothing, reason: 'lista zamknięta po wyborze');
       final bubble = find.byType(SpeechBubble);
       expect(bubble, findsOneWidget);
-      expect(tester.getRect(bubble).bottom <= tester.getRect(find.bySemanticsLabel('Ty')).top, isTrue);
+      expect(tester.getRect(bubble).bottom <= tester.getRect(find.bySemanticsLabel('You')).top, isTrue);
 
       // W czasie odstępu przycisk nie otwiera listy.
-      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+      await tester.tap(find.bySemanticsLabel('Quick messages'));
       await tester.pump();
-      expect(find.text('Szybki jesteś!'), findsNothing);
+      expect(find.text('You are fast!'), findsNothing);
 
       // Po odstępie (2 s) można wysłać kolejną, a dymek znika po 2,5 s.
       await tester.pump(const Duration(milliseconds: 2100));
-      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+      await tester.tap(find.bySemanticsLabel('Quick messages'));
       await tester.pump();
-      expect(find.text('Szybki jesteś!'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości')); // zamyka listę
+      expect(find.text('You are fast!'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Quick messages')); // zamyka listę
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.descendant(of: find.bySemanticsLabel('Ty'), matching: find.byType(SpeechBubble)), findsNothing);
+      expect(find.descendant(of: find.bySemanticsLabel('You'), matching: find.byType(SpeechBubble)), findsNothing);
       await leave(tester);
     });
 
     testWidgets('cele dotyku na ekranie meczu mają co najmniej 48×48', (tester) async {
       await openMatch(tester);
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+      await tester.tap(find.bySemanticsLabel('Quick messages'));
       await tester.pump();
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await leave(tester);
@@ -320,7 +320,7 @@ void main() {
             ),
           ),
         ));
-        await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+        await tester.tap(find.bySemanticsLabel('Quick messages'));
         await tester.pump();
         expect(tester.takeException(), isNull); // bez przepełnienia układu
 
@@ -374,10 +374,10 @@ void main() {
     // Mecz z botem toczy się w szybkich krokach czasu, aż pojawi się kartka z wynikiem.
     Future<void> playToEnd(WidgetTester tester) async {
       await tester.pump(const Duration(seconds: 3)); // odliczanie
-      for (var i = 0; i < 60 && find.text('Następny mecz').evaluate().isEmpty; i++) {
+      for (var i = 0; i < 60 && find.text('Next match').evaluate().isEmpty; i++) {
         await tester.pump(const Duration(seconds: 1));
       }
-      expect(find.text('Następny mecz'), findsOneWidget);
+      expect(find.text('Next match'), findsOneWidget);
     }
 
     Future<void> openBotMatch(WidgetTester tester) async {
@@ -385,7 +385,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(const PaperSquareFightersApp());
-      await tester.tap(find.text('Gra z botem'));
+      await tester.tap(find.text('Play vs bot'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
     }
@@ -393,19 +393,19 @@ void main() {
     testWidgets('po meczu z botem kartka z wynikiem, a „Następny mecz” zaczyna nowy', (tester) async {
       await openBotMatch(tester);
       await playToEnd(tester);
-      final title = ['Wygrana!', 'Przegrana', 'Remis'].where((t) => find.text(t).evaluate().isNotEmpty);
+      final title = ['Victory!', 'Defeat', 'Draw'].where((t) => find.text(t).evaluate().isNotEmpty);
       expect(title, isNotEmpty, reason: 'tytuł wyniku na kartce');
       expect(find.text('Menu'), findsOneWidget);
 
       // Cofnięcie nie zamyka kartki: gracz wybiera jeden z dwóch przycisków.
       await tester.binding.handlePopRoute();
       await tester.pump();
-      expect(find.text('Następny mecz'), findsOneWidget);
+      expect(find.text('Next match'), findsOneWidget);
 
-      await tester.tap(find.text('Następny mecz'));
+      await tester.tap(find.text('Next match'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Następny mecz'), findsNothing);
+      expect(find.text('Next match'), findsNothing);
       expect(find.descendant(of: find.byType(DoodleCountdown), matching: find.bySemanticsLabel('3')), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
@@ -418,7 +418,7 @@ void main() {
       await tester.tap(find.text('Menu'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Szybki mecz'), findsOneWidget);
+      expect(find.text('Quick match'), findsOneWidget);
       expect(find.byType(TrainingScreen), findsNothing);
       await tester.pump(const Duration(seconds: 3));
     });
@@ -446,16 +446,16 @@ void main() {
                   theirScore: 31,
                   myAvatar: const DoodleAvatar(index: 0, size: 44),
                   rivalAvatar: const BotAvatar(face: BotFace.terminator, size: 44)),
-              child: const Text('pokaż'),
+              child: const Text('show'),
             ),
           ),
         ));
-        await tester.tap(find.text('pokaż'));
+        await tester.tap(find.text('show'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('Wygrana!'), findsOneWidget);
-        expect(find.text('na kratki'), findsOneWidget);
-        for (final label in ['Menu', 'Następny mecz']) {
+        expect(find.text('Victory!'), findsOneWidget);
+        expect(find.text('on squares'), findsOneWidget);
+        for (final label in ['Menu', 'Next match']) {
           final r = tester.getRect(find.bySemanticsLabel(label));
           expect(r.top >= 0 && r.bottom <= size.height && r.left >= 0 && r.right <= size.width, isTrue,
               reason: '$label poza ekranem: $r');
@@ -503,21 +503,21 @@ void main() {
 
     testWidgets('„Gotowy!” wysyła potwierdzenie, ptaszki pokazują, kto potwierdził', (tester) async {
       final taps = await show(tester, rivalReady: true);
-      expect(find.text('Rywal znaleziony!'), findsOneWidget);
-      expect(find.bySemanticsLabel('Ty: czeka'), findsOneWidget);
-      expect(find.bySemanticsLabel('Rywal: gotowy'), findsOneWidget);
-      expect(find.bySemanticsLabel('Zostało 4 s'), findsOneWidget);
-      await tester.tap(find.text('Gotowy!'));
+      expect(find.text('Opponent found!'), findsOneWidget);
+      expect(find.bySemanticsLabel('You: waiting'), findsOneWidget);
+      expect(find.bySemanticsLabel('Opponent: ready'), findsOneWidget);
+      expect(find.bySemanticsLabel('4 s left'), findsOneWidget);
+      await tester.tap(find.text('Ready!'));
       expect(taps, ['gotowy']);
     });
 
     testWidgets('po kliknięciu zamiast przycisku „Czekam na rywala…”', (tester) async {
       await show(tester, sent: true);
-      expect(find.text('Gotowy!'), findsNothing);
-      expect(find.text('Czekam na rywala…'), findsOneWidget);
+      expect(find.text('Ready!'), findsNothing);
+      expect(find.text('Waiting for opponent…'), findsOneWidget);
       await show(tester, meReady: true);
-      expect(find.bySemanticsLabel('Ty: gotowy'), findsOneWidget);
-      expect(find.text('Gotowy!'), findsNothing);
+      expect(find.bySemanticsLabel('You: ready'), findsOneWidget);
+      expect(find.text('Ready!'), findsNothing);
     });
 
     for (final (size, scale) in [
@@ -529,7 +529,7 @@ void main() {
       testWidgets('„Gotowy!” da się kliknąć na ${size.width.toInt()}×${size.height.toInt()} przy skali $scale',
           (tester) async {
         final taps = await show(tester, size: size, scale: scale);
-        final button = find.bySemanticsLabel('Gotowy!');
+        final button = find.bySemanticsLabel('Ready!');
         await tester.ensureVisible(button);
         await tester.pump();
         final r = tester.getRect(button);
@@ -559,13 +559,13 @@ void main() {
         var cancelled = 0;
         await tester.pumpWidget(MaterialApp(
           home: Scaffold(
-            body: SearchCard(timeMs: 1234, status: '10 s, potem gra z botem', onCancel: () => cancelled++),
+            body: SearchCard(timeMs: 1234, status: '10 s, then a bot match', onCancel: () => cancelled++),
           ),
         ));
         expect(tester.takeException(), isNull);
-        expect(find.text('Szukam rywala…'), findsOneWidget);
-        expect(find.text('10 s, potem gra z botem'), findsOneWidget);
-        final button = find.bySemanticsLabel('Anuluj');
+        expect(find.text('Looking for an opponent…'), findsOneWidget);
+        expect(find.text('10 s, then a bot match'), findsOneWidget);
+        final button = find.bySemanticsLabel('Cancel');
         await tester.ensureVisible(button);
         await tester.pump();
         final r = tester.getRect(button);
@@ -688,7 +688,7 @@ void main() {
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           final chat = ChatController();
           addTearDown(chat.dispose);
-          const text = 'Bot +4\nTy: PERFEKT! (22 ms). Bot: PERFEKT! (9 ms)';
+          const text = 'Bot +4\nYou: PERFECT! (22 ms). Bot: PERFECT! (9 ms)';
           await tester.pumpWidget(MaterialApp(
             home: Scaffold(
               body: MatchLayout(

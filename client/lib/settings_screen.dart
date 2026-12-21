@@ -22,11 +22,11 @@ class SettingsScreen extends StatelessWidget {
                 Row(
                   children: [
                     IconButton(
-                      tooltip: 'Wróć',
+                      tooltip: 'Back',
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.arrow_back, color: inkA),
                     ),
-                    Text('Ustawienia', style: hand(34, color: inkA)),
+                    Text('Settings', style: hand(34, color: inkA)),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -34,17 +34,17 @@ class SettingsScreen extends StatelessWidget {
                   TextField(
                     controller: host,
                     style: hand(22),
-                    decoration: InputDecoration(labelText: 'Serwer Nakama (debug)', labelStyle: hand(20, color: pencil)),
+                    decoration: InputDecoration(labelText: 'Nakama server (debug)', labelStyle: hand(20, color: pencil)),
                   )
                 else
-                  Text('Dźwięk, wibracje i tryb dla leworęcznych pojawią się tu wkrótce.', style: hand(22, color: pencil)),
+                  Text('Sound, vibration and left-handed mode are coming soon.', style: hand(22, color: pencil)),
                 const SizedBox(height: 24),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
                     style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                     onPressed: () => showLicensePage(context: context, applicationName: 'Paper Square Fighters'),
-                    child: Text('Licencje', style: hand(22, color: inkA)),
+                    child: Text('Licenses', style: hand(22, color: inkA)),
                   ),
                 ),
               ],

@@ -13,15 +13,15 @@ void main() {
     expect(out.winner, 1);
     expect(out.cells, 4, reason: 'ta sama ocena: siła o 1 mniejsza');
     expect(describeMoment(mine: me, theirs: bot, iWon: false, cells: out.cells, who: 'Bot'),
-        'Bot +4\nTy: PERFEKT! (22 ms). Bot: PERFEKT! (9 ms)');
+        'Bot +4\nYou: PERFECT! (22 ms). Bot: PERFECT! (9 ms)');
   });
 
   test('wygrany Moment i brak tapu rywala', () {
     final me = gradeTap(m, 1200), bot = gradeTap(m, null);
     final out = resolveMoment(m, me, bot);
     expect(describeMoment(mine: me, theirs: bot, iWon: true, cells: out.cells, who: 'Bot'),
-        'Ty +5\nTy: PERFEKT! (0 ms). Bot: brak tapu');
-    expect(describeMoment(mine: bot, theirs: bot, iWon: null, cells: 0, who: 'Rywal'),
-        'Nikt nic nie zyskuje\nTy: brak tapu. Rywal: brak tapu');
+        'You +5\nYou: PERFECT! (0 ms). Bot: no tap');
+    expect(describeMoment(mine: bot, theirs: bot, iWon: null, cells: 0, who: 'Opponent'),
+        'Nobody gains\nYou: no tap. Opponent: no tap');
   });
 }

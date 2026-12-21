@@ -137,7 +137,7 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
     final label = _t < 0
         ? '' // cyfry odliczania są na planszy
         : match.result != null
-            ? 'KONIEC'
+            ? 'END'
             : frenzyClock((match.overtime ? frenzyOvertimeMs : frenzyFightMs) - match.phaseMs,
                 overtime: match.overtime);
     final end = _outcome == null ? null : matchOutcomeTitle[_outcome]!;

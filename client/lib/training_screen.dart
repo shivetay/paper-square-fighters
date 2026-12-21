@@ -231,8 +231,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     final label = switch (phase) {
       Phase.countdown => '', // cyfry odliczania są na planszy
       Phase.fight => '0:${max(0, ((fightMs - _t) / 1000).ceil()).toString().padLeft(2, '0')}',
-      Phase.finale => 'FINAŁ',
-      Phase.end => 'KONIEC',
+      Phase.finale => 'FINAL',
+      Phase.end => 'END',
     };
     final end = _outcome == null ? null : matchOutcomeTitle[_outcome]!;
     return Scaffold(

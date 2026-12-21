@@ -51,7 +51,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   StreamSubscription<MatchMessage>? _sub;
 
   final board = Board();
-  String status = 'Łączę z serwerem';
+  String status = 'Connecting to server';
   String phase = 'lobby';
   int phaseStartedAt = 0; // czas serwera początku bieżącej fazy
   int phaseEndsAt = 0; // czas serwera końca odliczania lub walki
@@ -90,13 +90,13 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     try {
       await net.connect();
       _sub = net.messages.listen(_onMessage);
-      await _search('10 s, potem gra z botem');
+      await _search('10 s, then a bot match');
     } catch (e) {
       // Graczowi bez adresu serwera i treści wyjątku; szczegóły tylko w konsoli buildu debug.
       if (kDebugMode) debugPrint('Nakama: $e');
       if (!mounted) return;
       setState(() => status = '');
-      await showTornNote(context, title: 'Brak połączenia', message: 'Nie udało się połączyć z serwerem. Spróbuj za chwilę.');
+      await showTornNote(context, title: 'No connection', message: 'Could not connect to the server. Try again in a moment.');
       if (mounted) Navigator.pop(context); // bez serwera nie ma meczu: wracamy do menu
     }
   }
@@ -104,7 +104,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   Future<void> _search(String text) async {
     setState(() => status = text);
     await net.findMatch(mode: widget.mode);
-    if (mounted && phase == 'lobby') setState(() => status = 'Rywal znaleziony, zaraz start');
+    if (mounted && phase == 'lobby') setState(() => status = 'Opponent found, starting soon');
   }
 
   void _onReady() {
@@ -123,14 +123,14 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     if (requeue.contains(net.userId)) {
       phase = 'lobby';
       try {
-        await _search('Rywal nie potwierdził, szukam dalej');
+        await _search('Opponent did not confirm, still searching');
       } catch (e) {
         if (kDebugMode) debugPrint('Nakama: $e');
         if (mounted) Navigator.pop(context);
       }
       return;
     }
-    await showTornNote(context, title: 'Mecz przepadł', message: 'Gotowość nie została potwierdzona na czas.');
+    await showTornNote(context, title: 'Match cancelled', message: 'Readiness was not confirmed in time.');
     if (mounted) Navigator.pop(context);
   }
 
@@ -230,7 +230,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       theirs: tap(theirs),
       iWon: winner == 0 ? null : winner == me,
       cells: (b['cells'] as num).toInt(),
-      who: vsBot ? 'Bot' : 'Rywal',
+      who: vsBot ? 'Bot' : 'Opponent',
     );
     lastResultColor = winner == 0 ? Colors.black87 : winner == me ? inkA : inkB;
   }
@@ -282,9 +282,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     final label = switch (phase) {
       'countdown' => '', // cyfry odliczania są na planszy
       'fight' => '0:${secs.toString().padLeft(2, '0')}',
-      'final' => 'FINAŁ',
+      'final' => 'FINAL',
       'overtime' => frenzyClock(phaseEndsAt - now, overtime: true),
-      'end' => 'KONIEC',
+      'end' => 'END',
       _ => '',
     };
     final rate = _frenzy && _fighting ? tapRateText(_rate.perSecond(DateTime.now().millisecondsSinceEpoch)) : null;
@@ -301,7 +301,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               theirScore: theirs,
               label: label,
               rivalAvatar: _rivalAvatar(52),
-              rivalName: vsBot ? 'Bot' : 'Rywal',
+              rivalName: vsBot ? 'Bot' : 'Opponent',
             ),
             board: (field) => BoardView(
               board: board,

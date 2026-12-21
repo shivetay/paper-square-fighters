@@ -56,7 +56,7 @@ class SearchCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Szukam rywala…', style: hand(30, color: inkA)),
+            Text('Looking for an opponent…', style: hand(30, color: inkA)),
             const SizedBox(height: 8),
             ExcludeSemantics(
               child: CustomPaint(size: const Size(220, 70), painter: SearchDoodlePainter(timeMs)),
@@ -67,7 +67,7 @@ class SearchCard extends StatelessWidget {
               child: Text(status, textAlign: TextAlign.center, style: hand(20, color: pencil)),
             ),
             const SizedBox(height: 14),
-            InkButton(label: 'Anuluj', width: 130, seed: 59, onPressed: onCancel),
+            InkButton(label: 'Cancel', width: 130, seed: 59, onPressed: onCancel),
           ],
         ),
       );
@@ -161,22 +161,22 @@ class ReadyCard extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Rywal znaleziony!', style: hand(30, color: inkB)),
-          Text('Gotowy do walki?', style: hand(22, color: pencil)),
+          Text('Opponent found!', style: hand(30, color: inkB)),
+          Text('Ready to fight?', style: hand(22, color: pencil)),
           const SizedBox(height: 12),
           Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 14,
             children: [
-              _Checked(ready: meReady, label: 'Ty', child: myAvatar),
+              _Checked(ready: meReady, label: 'You', child: myAvatar),
               Text('vs', style: hand(26, color: pencil)),
-              _Checked(ready: rivalReady, label: 'Rywal', child: rivalAvatar),
+              _Checked(ready: rivalReady, label: 'Opponent', child: rivalAvatar),
             ],
           ),
           const SizedBox(height: 14),
           Semantics(
-            label: 'Zostało ${(leftMs / 1000).ceil().clamp(0, 99)} s',
+            label: '${(leftMs / 1000).ceil().clamp(0, 99)} s left',
             excludeSemantics: true,
             child: CustomPaint(size: const Size(double.infinity, 18), painter: _ErasedBarPainter(left)),
           ),
@@ -184,10 +184,10 @@ class ReadyCard extends StatelessWidget {
           if (waiting)
             SizedBox(
               height: 68,
-              child: Center(child: Text('Czekam na rywala…', style: hand(24, color: inkA))),
+              child: Center(child: Text('Waiting for opponent…', style: hand(24, color: inkA))),
             )
           else
-            InkButton(label: 'Gotowy!', primary: true, width: 180, seed: 53, onPressed: onReady),
+            InkButton(label: 'Ready!', primary: true, width: 180, seed: 53, onPressed: onReady),
         ],
       ),
     );
@@ -204,7 +204,7 @@ class _Checked extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: ready ? '$label: gotowy' : '$label: czeka',
+        label: ready ? '$label: ready' : '$label: waiting',
         excludeSemantics: true,
         child: Stack(
           clipBehavior: Clip.none,

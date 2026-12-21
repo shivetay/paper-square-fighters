@@ -115,7 +115,7 @@ class NakamaService {
     final match = await _socket.joinMatch(id);
     if (match.matchId.isEmpty) {
       matchId = null;
-      throw StateError('serwer nie wpuścił do meczu');
+      throw StateError('server refused to join the match');
     }
     await syncClock();
   }

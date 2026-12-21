@@ -14,11 +14,11 @@ const power = {Grade.perfect: 5, Grade.good: 3, Grade.ok: 2, Grade.miss: 0, Grad
 const _rank = {Grade.perfect: 4, Grade.good: 3, Grade.ok: 2, Grade.miss: 1, Grade.falstart: 0};
 
 const gradeLabel = {
-  Grade.perfect: 'PERFEKT!',
-  Grade.good: 'DOBRZE',
+  Grade.perfect: 'PERFECT!',
+  Grade.good: 'GOOD',
   Grade.ok: 'OK',
-  Grade.miss: 'PUDŁO',
-  Grade.falstart: 'FALSTART',
+  Grade.miss: 'MISS',
+  Grade.falstart: 'FALSE START',
 };
 
 class MomentSpec {
@@ -84,13 +84,13 @@ String describeMoment(
     required bool? iWon,
     required int cells,
     required String who}) {
-  String fmt(TapResult t) => t.offset == null ? 'brak tapu' : '${gradeLabel[t.grade]} (${t.offset} ms)';
+  String fmt(TapResult t) => t.offset == null ? 'no tap' : '${gradeLabel[t.grade]} (${t.offset} ms)';
   final head = iWon == null
-      ? 'Nikt nic nie zyskuje'
+      ? 'Nobody gains'
       : iWon
-          ? 'Ty +$cells'
+          ? 'You +$cells'
           : '$who +$cells';
-  return '$head\nTy: ${fmt(mine)}. $who: ${fmt(theirs)}';
+  return '$head\nYou: ${fmt(mine)}. $who: ${fmt(theirs)}';
 }
 
 /// Deterministyczny generator liczb (mulberry32), port `rng` z server/src/moment.ts: to samo ziarno

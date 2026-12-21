@@ -9,7 +9,7 @@ import 'notebook.dart';
 import 'painters.dart';
 
 /// Nazwy awatarów do czytników ekranu, w kolejności indeksów.
-const avatarNames = ['uśmiech', 'okulary', 'opaska', 'czapka', 'kot', 'robot', 'czupryna', 'ninja'];
+const avatarNames = ['smile', 'glasses', 'headband', 'cap', 'cat', 'robot', 'mop of hair', 'ninja'];
 
 int get avatarCount => avatarNames.length;
 

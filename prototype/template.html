@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Paper Square Fighters: prototyp</title>
+<title>Paper Square Fighters: prototype</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; height: 100dvh; background: #fdfbf3; color: #222; font: 18px system-ui, sans-serif;
@@ -26,16 +26,16 @@
 </head>
 <body>
 <div id="app">
-  <div id="top"><span class="a">Ty <span id="sa">1</span></span><span id="clock"></span><span class="b"><span id="sb">1</span> Bot</span></div>
+  <div id="top"><span class="a">You <span id="sa">1</span></span><span id="clock"></span><span class="b"><span id="sb">1</span> Bot</span></div>
   <canvas id="board"></canvas>
   <div id="bottom"><div id="msg"></div><canvas id="tap"></canvas></div>
   <div id="menu">
     <h1 id="title">Paper Square Fighters</h1>
-    <p id="info">Teren rośnie sam. Gdy okrąg zaciska się na przycisku, tapnij raz, dokładnie gdy go dotknie. Na komputerze: spacja.</p>
-    <div id="mode"><label><input type="radio" name="mode" value="moment" checked>Moment</label><label><input type="radio" name="mode" value="frenzy">Szał</label></div>
-    <button data-bot="easy">Łatwy bot</button>
-    <button data-bot="normal">Normalny bot</button>
-    <button data-bot="hard">Trudny bot</button>
+    <p id="info">Your territory grows on its own. When the circle closes in on the button, tap once, exactly as it touches. On a computer: space.</p>
+    <div id="mode"><label><input type="radio" name="mode" value="moment" checked>Moment</label><label><input type="radio" name="mode" value="frenzy">Frenzy</label></div>
+    <button data-bot="easy">Easy bot</button>
+    <button data-bot="normal">Normal bot</button>
+    <button data-bot="hard">Hard bot</button>
   </div>
 </div>
 <script>
@@ -43,7 +43,7 @@
 
 const $ = (id) => document.getElementById(id);
 const INK = { 1: '#1e4fd8', 2: '#d62828' };
-const LABEL = { perfect: 'PERFEKT!', good: 'DOBRZE', ok: 'OK', miss: 'PUDŁO', falstart: 'FALSTART' };
+const LABEL = { perfect: 'PERFECT!', good: 'GOOD', ok: 'OK', miss: 'MISS', falstart: 'FALSE START' };
 const PAINT_MS = 90; // odstęp między zamalowywaniem kolejnych kratek
 
 let match = null;
@@ -55,8 +55,8 @@ let menuAt = null;
 let hiddenAt = null;
 
 const INFO = {
-  moment: 'Teren rośnie sam. Gdy okrąg zaciska się na przycisku, tapnij raz, dokładnie gdy go dotknie. Na komputerze: spacja.',
-  frenzy: 'Szał: tapuj jak najszybciej, każdy tap to kratka. 30 s, przy remisie dogrywka, w której tap daje 2 kratki. Na komputerze: spacja.',
+  moment: 'Your territory grows on its own. When the circle closes in on the button, tap once, exactly as it touches. On a computer: space.',
+  frenzy: 'Frenzy: tap as fast as you can, every tap is a square. 30 s; on a draw, overtime where a tap gives 2 squares. On a computer: space.',
 };
 const mode = () => document.querySelector('[name=mode]:checked').value;
 let tapTimes = []; // tapy z ostatniej sekundy: licznik tapów/s w Szale
@@ -110,21 +110,21 @@ function handle(ev, now) {
     queue.push({ at, changes: [c], flash: true });
     if (c[2] !== EMPTY) at += PAINT_MS;
   }
-  const gain = [ev.gainA && `Ty +${ev.gainA}`, ev.gainB && `Bot +${ev.gainB}`].filter(Boolean).join(', ') || 'Nikt nic nie zyskuje';
-  say(gain, `Ty: ${ms(ev.a)}. Bot: ${ms(ev.b)}`, ev.gainA > ev.gainB ? 'a' : ev.gainB > ev.gainA ? 'b' : '');
+  const gain = [ev.gainA && `You +${ev.gainA}`, ev.gainB && `Bot +${ev.gainB}`].filter(Boolean).join(', ') || 'Nobody gains';
+  say(gain, `You: ${ms(ev.a)}. Bot: ${ms(ev.b)}`, ev.gainA > ev.gainB ? 'a' : ev.gainB > ev.gainA ? 'b' : '');
 }
 
 function showEnd() {
   const { winner, reason } = match.result;
-  const how = { ko: 'przez nokaut', points: 'na kratki', finale: 'w Finale' }[reason];
-  $('title').textContent = winner === null ? 'Remis' : `${winner === 0 ? 'Wygrywasz' : 'Przegrywasz'} ${how}`;
+  const how = { ko: 'by knockout', points: 'on squares', finale: 'in the Final' }[reason];
+  $('title').textContent = winner === null ? 'Draw' : `${winner === 0 ? 'You win' : 'You lose'} ${how}`;
   $('title').className = winner === 0 ? 'a' : winner === 1 ? 'b' : '';
-  const cells = `Kratki ${score(match.board, PLAYER_A)}:${score(match.board, PLAYER_B)}. `;
+  const cells = `Squares ${score(match.board, PLAYER_A)}:${score(match.board, PLAYER_B)}. `;
   if (match instanceof FrenzyMatch) {
-    $('info').textContent = `${cells}Twoje tapy: ${match.taps}. Rewanż?`;
+    $('info').textContent = `${cells}Your taps: ${match.taps}. Rematch?`;
   } else {
     const s = match.stats;
-    $('info').textContent = `${cells}Momenty ${s.won}:${s.lost}. Twoje PERFEKTY: ${s.perfect}. Rewanż?`;
+    $('info').textContent = `${cells}Moments ${s.won}:${s.lost}. Your PERFECTs: ${s.perfect}. Rematch?`;
   }
   $('menu').hidden = false;
   match = null;
@@ -177,12 +177,12 @@ function draw(now, t) {
   const count = (p) => cells.filter((o) => o === p).length;
   $('sa').textContent = count(PLAYER_A);
   $('sb').textContent = count(PLAYER_B);
-  $('clock').textContent = !match ? '' : match.phase === 'end' ? 'KONIEC' : match.phase === 'finale' ? 'FINAŁ'
-    : match.phase === 'overtime' ? `DOGRYWKA ${clock(FRENZY_OVERTIME_MS - match.phaseMs)}`
+  $('clock').textContent = !match ? '' : match.phase === 'end' ? 'END' : match.phase === 'finale' ? 'FINAL'
+    : match.phase === 'overtime' ? `OVERTIME ${clock(FRENZY_OVERTIME_MS - match.phaseMs)}`
     : t < 0 ? '' : clock(FIGHT_MS - t);
   if (frenzy && match.phase !== 'end') {
     tapTimes = tapTimes.filter((at) => now - at < 1000);
-    say(`${tapTimes.length} tapów/s`, match.phase === 'overtime' ? 'Dogrywka: tap = 2 kratki' : '', 'a');
+    say(`${tapTimes.length} taps/s`, match.phase === 'overtime' ? 'Overtime: tap = 2 squares' : '', 'a');
   }
 
   // Plansza

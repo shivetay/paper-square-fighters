@@ -83,20 +83,20 @@ class _MenuScreenState extends State<MenuScreen> {
                           const SizedBox(height: 24),
                           // Tryb dla szybkiego meczu i gry z botem (ADR 0009).
                           CircledChoice<GameMode>(
-                            options: const [(GameMode.moment, 'Moment'), (GameMode.frenzy, 'Szał')],
+                            options: const [(GameMode.moment, 'Moment'), (GameMode.frenzy, 'Frenzy')],
                             value: _mode,
                             onChanged: (mode) => setState(() => _mode = mode),
                           ),
                           const SizedBox(height: 16),
                           InkButton(
-                            label: 'Szybki mecz',
+                            label: 'Quick match',
                             primary: true,
                             seed: 11,
                             onPressed: () => _open(OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: _mode)),
                           ),
                           const SizedBox(height: 22),
                           InkButton(
-                            label: 'Gra z botem',
+                            label: 'Play vs bot',
                             seed: 23,
                             onPressed: () => _open(_mode == GameMode.frenzy
                                 ? FrenzyTrainingScreen(
@@ -110,7 +110,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           ),
                           const SizedBox(height: 14),
                           CircledChoice<String>(
-                            options: const [('easy', 'łatwy'), ('normal', 'normalny'), ('hard', 'trudny')],
+                            options: const [('easy', 'easy'), ('normal', 'normal'), ('hard', 'hard')],
                             value: _botLevel,
                             onChanged: (level) => setState(() => _botLevel = level),
                             // Poziom pokazuje twarz bota, tę samą, którą bot ma potem w meczu.
@@ -144,7 +144,7 @@ class _TopBar extends StatelessWidget {
           children: [
             // Etap 2: rating Glicko-2 z leaderboardu global_rating, zapisywany tylko przez serwer.
             Semantics(
-              label: 'Ranking: jeszcze brak',
+              label: 'Ranking: none yet',
               excludeSemantics: true,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -158,14 +158,14 @@ class _TopBar extends StatelessWidget {
             ),
             const Spacer(),
             IconButton(
-              tooltip: 'Ustawienia',
+              tooltip: 'Settings',
               onPressed: onSettings,
               icon: const Icon(Icons.settings_outlined, color: inkA, size: 26),
             ),
             const SizedBox(width: 4),
             Semantics(
               button: true,
-              label: 'Profil: zmień awatar',
+              label: 'Profile: change avatar',
               excludeSemantics: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -213,7 +213,7 @@ class _AvatarPicker extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Twój awatar', style: hand(30, color: inkA)),
+              Text('Your avatar', style: hand(30, color: inkA)),
               const SizedBox(height: 16),
               Wrap(
                 spacing: 14,
@@ -224,7 +224,7 @@ class _AvatarPicker extends StatelessWidget {
                     Semantics(
                       button: true,
                       selected: i == current,
-                      label: 'Awatar: ${avatarNames[i]}',
+                      label: 'Avatar: ${avatarNames[i]}',
                       excludeSemantics: true,
                       child: GestureDetector(
                         onTap: () => Navigator.pop(context, i),
