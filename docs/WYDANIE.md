@@ -10,6 +10,10 @@ Jak powstaje wersja do testów i wersja do Google Play. iOS (TestFlight) dojdzie
 | Debug APK | `com.papersquare.paper_square_fighters.debug`, nazwa „PSF debug” | `NAKAMA_HOST_TEST` | klucz debug | artefakt Actions i GitHub Release (z tagu) |
 | AAB | `com.papersquare.paper_square_fighters` | `NAKAMA_HOST` | klucz wysyłania (upload key) | test wewnętrzny w Google Play |
 
+Pusta zmienna zostawia domyślny adres z `defaultHost()` w `client/lib/menu_screen.dart` (na Androidzie
+`10.0.2.2`, czyli komputer widziany z emulatora). Adres da się zmienić w ustawieniach tylko w debug APK;
+w AAB tego pola nie ma, więc wersja na Google Play potrzebuje ustawionego `NAKAMA_HOST`.
+
 Debug APK instaluje się obok wersji ze sklepu. Jest w trybie debug Fluttera, więc działa wolniej:
 nadaje się do sprawdzenia ekranów i połączenia, a nie do oceny płynności i odczucia tapu. To sprawdzasz
 na wersji z testu wewnętrznego.

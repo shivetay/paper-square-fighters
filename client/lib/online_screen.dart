@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -9,14 +10,14 @@ import 'package:flutter/services.dart';
 import 'game/board.dart';
 import 'game/moment.dart' show Grade, gradeLabel;
 import 'net/nakama_service.dart';
+import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
-/// Jak wejść do meczu: szybki mecz (kolejka, potem bot) albo od razu bot o danym poziomie.
+/// Szybki mecz: kolejka, a bez przeciwnika mecz z botem na serwerze.
 class OnlineScreen extends StatefulWidget {
-  const OnlineScreen({super.key, required this.host, this.botLevel});
+  const OnlineScreen({super.key, required this.host});
 
   final String host;
-  final String? botLevel; // null = szybki mecz
 
   @override
   State<OnlineScreen> createState() => _OnlineScreenState();
@@ -60,16 +61,16 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     try {
       await net.connect();
       _sub = net.messages.listen(_onMessage);
-      if (widget.botLevel != null) {
-        setState(() => status = 'Tworzę mecz z botem...');
-        await net.playBot(widget.botLevel!);
-      } else {
-        setState(() => status = 'Szukam przeciwnika (10 s, potem bot)...');
-        await net.findMatch();
-      }
+      setState(() => status = 'Szukam przeciwnika (10 s, potem bot)...');
+      await net.findMatch();
       if (mounted && phase == 'lobby') setState(() => status = 'Czekam na start...');
     } catch (e) {
-      if (mounted) setState(() => status = 'Brak połączenia z ${widget.host}: $e');
+      // Graczowi bez adresu serwera i treści wyjątku; szczegóły tylko w konsoli buildu debug.
+      if (kDebugMode) debugPrint('Nakama: $e');
+      if (!mounted) return;
+      setState(() => status = '');
+      await showTornNote(context, title: 'Brak połączenia', message: 'Nie udało się połączyć z serwerem. Spróbuj za chwilę.');
+      if (mounted) Navigator.pop(context); // bez serwera nie ma meczu: wracamy do menu
     }
   }
 
