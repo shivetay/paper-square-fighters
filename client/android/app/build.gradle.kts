@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "pl.papersquare.paper_square_fighters"
+    namespace = "com.papersquare.paper_square_fighters"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "pl.papersquare.paper_square_fighters"
+        applicationId = "com.papersquare.paper_square_fighters"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
