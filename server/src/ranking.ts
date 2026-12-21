@@ -1,0 +1,116 @@
+// Ranking punktowy (ADR 0011): wygrana 3, remis 1, przegrana i walkower 0.
+// Tablice per tryb, zerowane raz w roku. Zapisuje tylko serwer, raz na mecz, w `finish`.
+
+export type Mode = 'moment' | 'frenzy';
+export type MatchKind = 'ranked' | 'challenge' | 'bot';
+
+/** Leaderboardy Nakamy dla trybów. */
+export const LEADERBOARDS: { [m in Mode]: string } = { moment: 'moment_points', frenzy: 'frenzy_points' };
+/** Zerowanie o północy z 31.12 na 01.01 czasu polskiego (31.12 zawsze CET, UTC+1). */
+export const RESET_SCHEDULE = '0 23 31 12 *';
+
+/** Ta sama para dostaje punkty najwyżej za tyle meczów w oknie kroczącym (osobno w każdej tablicy). */
+export const PAIR_LIMIT = 3;
+export const PAIR_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** Historia par: storage tylko dla serwera (właściciel: użytkownik systemowy). */
+export const PAIR_COLLECTION = 'ranking_pairs';
+const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
+
+/** Rodzaj meczu: punkty daje tylko mecz z matchmakera (dwóch ludzi). */
+export function matchKind(isPrivate: boolean, vsBot: boolean): MatchKind {
+  if (vsBot) return 'bot';
+  return isPrivate ? 'challenge' : 'ranked';
+}
+
+/** Punkty gracza za mecz. [winnerId] null = remis. Walkower to zwykła przegrana. */
+export function pointsFor(userId: string, winnerId: string | null): number {
+  if (winnerId === null) return 1;
+  return winnerId === userId ? 3 : 0;
+}
+
+/** Klucz pary niezależny od kolejności graczy. */
+export function pairKey(a: string, b: string): string {
+  return a < b ? `${a}_${b}` : `${b}_${a}`;
+}
+
+/** Czasy punktowanych meczów pary, które są jeszcze w oknie. */
+export function recentPairTimes(times: number[], now: number): number[] {
+  return times.filter((t) => now - t < PAIR_WINDOW_MS);
+}
+
+/** Czy kolejny mecz pary może dać punkty. */
+export function pairAllows(times: number[], now: number): boolean {
+  return recentPairTimes(times, now).length < PAIR_LIMIT;
+}
+
+export interface RankedPlayer {
+  userId: string;
+  username: string; // nazwa konta Nakamy, pokazywana na liście
+  flagged: boolean; // flaga autoklikera w Szale
+}
+
+export type PointsResult = { [userId: string]: { gained: number; total: number } };
+
+/**
+ * Zapisuje punkty meczu rankingowego i zwraca pole `points` do RESULT.
+ * Nigdy nie rzuca wyjątku: przy błędzie loguje (bez danych gracza) i zwraca null.
+ */
+export function awardRankedPoints(
+  nk: nkruntime.Nakama,
+  logger: nkruntime.Logger,
+  matchId: string,
+  mode: Mode,
+  players: RankedPlayer[],
+  winnerId: string | null,
+  now: number,
+): PointsResult | null {
+  const board = LEADERBOARDS[mode];
+  try {
+    let scoring = true;
+    if (players.some((p) => p.flagged)) {
+      scoring = false;
+      logger.warn(`Ranking: mecz ${matchId} bez punktów, flaga autoklikera do przeglądu`);
+    } else {
+      scoring = claimPairSlot(nk, `${mode}_${pairKey(players[0].userId, players[1].userId)}`, now);
+    }
+    const out: PointsResult = {};
+    for (const p of players) {
+      const gained = scoring ? pointsFor(p.userId, winnerId) : 0;
+      // Bez zapisu przy 0 punktów: zapis odświeżyłby czas rekordu, a przy równych punktach
+      // i wygranych wyżej stoi ten, kto pierwszy doszedł do wyniku.
+      const total = gained > 0
+        ? nk.leaderboardRecordWrite(board, p.userId, p.username, gained, winnerId === p.userId ? 1 : 0).score
+        : currentScore(nk, board, p.userId);
+      out[p.userId] = { gained, total };
+    }
+    return out;
+  } catch (e) {
+    logger.error(`Ranking: zapis punktów meczu ${matchId} nieudany`);
+    return null;
+  }
+}
+
+/** Rezerwuje punktowany mecz pary w oknie. false, gdy limit wyczerpany. */
+function claimPairSlot(nk: nkruntime.Nakama, key: string, now: number): boolean {
+  const read = nk.storageRead([{ collection: PAIR_COLLECTION, key, userId: SYSTEM_USER_ID }]);
+  const obj = read[0];
+  const times: number[] = Array.isArray(obj?.value?.times) ? obj.value.times : [];
+  if (!pairAllows(times, now)) return false;
+  // Wersja chroni przed podwójnym zapisem równoległych meczów tej samej pary (konflikt = wyjątek).
+  nk.storageWrite([{
+    collection: PAIR_COLLECTION,
+    key,
+    userId: undefined,
+    value: { times: recentPairTimes(times, now).concat(now) },
+    version: obj ? obj.version : '*',
+    permissionRead: 0,
+    permissionWrite: 0,
+  }]);
+  return true;
+}
+
+function currentScore(nk: nkruntime.Nakama, board: string, userId: string): number {
+  const list = nk.leaderboardRecordsList(board, [userId], 1);
+  const own = (list.ownerRecords ?? []).find((r) => r.ownerId === userId);
+  return own ? own.score : 0;
+}
