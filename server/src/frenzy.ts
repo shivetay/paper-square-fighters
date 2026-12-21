@@ -1,6 +1,7 @@
 // Tryb Szał: ciągłe tapowanie, jeden tap = jedna kratka według reguły ataku.
 // Czysta logika, bez Nakamy. Zasady: docs/01-koncepcja.md#tryb-szał i ADR 0009.
-import { Board, Change, claim, isKnockedOut, opponent, Owner, PLAYER_A, PLAYER_B, score } from './board';
+import type { Board, Change, Owner } from './board';
+import { claim, isKnockedOut, opponent, PLAYER_A, PLAYER_B, score } from './board';
 import { rng } from './moment';
 
 export const FRENZY_FIGHT_MS = 30_000;

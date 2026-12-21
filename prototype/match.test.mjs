@@ -2,7 +2,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { claimMany, PLAYER_A, PLAYER_B, score } from '../server/src/board.ts';
 import { rng } from '../server/src/moment.ts';
+import { registerHooks } from 'node:module';
 import { BOTS, Match } from './match.js';
+
+// server/src/frenzy.ts importuje './board' i './moment' bez rozszerzenia, jak cały kod serwera:
+// Node dostaje podpowiedź, że chodzi o plik .ts. Szał ładujemy dopiero po rejestracji.
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (/^\.\.?\/[^.]*$/.test(spec) && ctx.parentURL?.endsWith('.ts')) return next(`${spec}.ts`, ctx);
+    return next(spec, ctx);
+  },
+});
+const { FrenzyMatch } = await import('./frenzy.js');
+const { FRENZY_BOT_TAPS_PER_S } = await import('../server/src/frenzy.ts');
 
 // error(m) = odchylenie tapu gracza w ms albo null (brak tapu)
 function play(seed, sigma, error) {
@@ -65,4 +77,63 @@ test('kratki zwycięzcy i bonus za falstart idą osobno, jak na serwerze', () =>
   match.resolve(m, events);
   assert.deepEqual(match.board.cells, expected.cells);
   assert.equal(events[0].gainA, score(match.board, PLAYER_A) - before, 'wynik podaje zamalowane kratki, nie siłę oceny');
+});
+
+// ---------- Szał (ADR 0009) ----------
+
+// tapsPerS: tempo gracza; tapy rozłożone równo w czasie
+function playFrenzy(seed, rate, tapsPerS) {
+  const match = new FrenzyMatch({ seed, rate, random: rng(seed + 1) });
+  let next = 0;
+  let t = -3000;
+  for (; match.phase !== 'end' && t < 60000; t += 16) {
+    while (tapsPerS > 0 && t >= next) {
+      match.tap(t);
+      next += 1000 / tapsPerS;
+    }
+    match.tick(t);
+  }
+  return { match, t };
+}
+
+test('Szał: każdy mecz się kończy, najpóźniej po dogrywce, a wynik zgadza się z planszą', () => {
+  for (const rate of Object.values(FRENZY_BOT_TAPS_PER_S)) {
+    for (let seed = 0; seed < 50; seed++) {
+      const { match, t } = playFrenzy(seed, rate, 7);
+      assert.equal(match.phase, 'end');
+      assert.ok(t <= 45200, `mecz trwał ${t} ms`);
+      const { winner, reason } = match.result;
+      const a = score(match.board, PLAYER_A);
+      const b = score(match.board, PLAYER_B);
+      if (reason === 'points') assert.equal(winner, a > b ? 0 : 1);
+      if (reason === 'draw') assert.equal(a, b);
+    }
+  }
+});
+
+test('Szał: szybszy palec wygrywa, bierny przegrywa', () => {
+  const games = (rate, tps) => Array.from({ length: 50 }, (_, seed) => playFrenzy(seed, rate, tps));
+  const won = (g) => g.filter((x) => x.match.result.winner === 0).length;
+  assert.ok(won(games(FRENZY_BOT_TAPS_PER_S.normal, 10)) > 45);
+  assert.equal(won(games(FRENZY_BOT_TAPS_PER_S.easy, 0)), 0);
+});
+
+test('Szał: remis po 30 s daje dogrywkę 15 s, bez remisu mecz kończy się po 30 s', () => {
+  const idle = new FrenzyMatch({ seed: 1, rate: 0 });
+  idle.tick(30000);
+  assert.equal(idle.phase, 'overtime');
+  idle.tick(45000);
+  assert.deepEqual(idle.result, { winner: null, reason: 'draw' });
+
+  const lead = new FrenzyMatch({ seed: 1, rate: 0 });
+  lead.tap(0);
+  lead.tick(30000);
+  assert.deepEqual(lead.result, { winner: 0, reason: 'points' });
+});
+
+test('Szał: tap przed startem walki się nie liczy', () => {
+  const match = new FrenzyMatch({ seed: 1, rate: 0 });
+  assert.equal(match.tap(-500), false);
+  match.tick(0);
+  assert.equal(score(match.board, PLAYER_A), 1);
 });

@@ -19,6 +19,8 @@
     justify-content: center; text-align: center; background: #fdfbf3e0; padding: 24px; }
   #menu[hidden] { display: none; }
   h1 { margin: 0; } p { margin: 0 0 8px; max-width: 320px; }
+  #mode { display: flex; gap: 8px; } #mode label { padding: 8px 14px; border: 2px solid #9cc3e6; cursor: pointer; }
+  #mode input { display: none; } #mode label:has(input:checked) { border-color: #d62828; color: #d62828; font-weight: 700; }
   button { width: 200px; padding: 12px; font: inherit; font-weight: 700; color: #fff; background: #1e4fd8; border: 0; cursor: pointer; }
 </style>
 </head>
@@ -30,6 +32,7 @@
   <div id="menu">
     <h1 id="title">Paper Square Fighters</h1>
     <p id="info">Teren rośnie sam. Gdy okrąg zaciska się na przycisku, tapnij raz, dokładnie gdy go dotknie. Na komputerze: spacja.</p>
+    <div id="mode"><label><input type="radio" name="mode" value="moment" checked>Moment</label><label><input type="radio" name="mode" value="frenzy">Szał</label></div>
     <button data-bot="easy">Łatwy bot</button>
     <button data-bot="normal">Normalny bot</button>
     <button data-bot="hard">Trudny bot</button>
@@ -51,8 +54,17 @@ let flashes = new Map();
 let menuAt = null;
 let hiddenAt = null;
 
+const INFO = {
+  moment: 'Teren rośnie sam. Gdy okrąg zaciska się na przycisku, tapnij raz, dokładnie gdy go dotknie. Na komputerze: spacja.',
+  frenzy: 'Szał: tapuj jak najszybciej, każdy tap to kratka. 30 s, przy remisie dogrywka, w której tap daje 2 kratki. Na komputerze: spacja.',
+};
+const mode = () => document.querySelector('[name=mode]:checked').value;
+let tapTimes = []; // tapy z ostatniej sekundy: licznik tapów/s w Szale
+
 function start(bot) {
-  match = new Match({ seed: (Math.random() * 2 ** 32) >>> 0, sigma: BOTS[bot] });
+  const seed = (Math.random() * 2 ** 32) >>> 0;
+  match = mode() === 'frenzy' ? new FrenzyMatch({ seed, rate: FRENZY_BOT_TAPS_PER_S[bot] }) : new Match({ seed, sigma: BOTS[bot] });
+  tapTimes = [];
   startedAt = performance.now() + COUNTDOWN_MS;
   shown = [...match.board.cells];
   queue = [];
@@ -75,6 +87,13 @@ function onTap(e) {
   if (!match) return;
   e.preventDefault();
   // timeStamp to chwila dotknięcia, a nie obsługi zdarzenia: dokładniejsza ocena
+  if (match instanceof FrenzyMatch) {
+    if (match.tap(e.timeStamp - startedAt)) {
+      navigator.vibrate?.(8);
+      tapTimes.push(e.timeStamp);
+    }
+    return;
+  }
   const r = match.tap(e.timeStamp - startedAt);
   if (!r) return;
   navigator.vibrate?.(15);
@@ -98,11 +117,15 @@ function handle(ev, now) {
 function showEnd() {
   const { winner, reason } = match.result;
   const how = { ko: 'przez nokaut', points: 'na kratki', finale: 'w Finale' }[reason];
-  const s = match.stats;
   $('title').textContent = winner === null ? 'Remis' : `${winner === 0 ? 'Wygrywasz' : 'Przegrywasz'} ${how}`;
   $('title').className = winner === 0 ? 'a' : winner === 1 ? 'b' : '';
-  $('info').textContent = `Kratki ${score(match.board, PLAYER_A)}:${score(match.board, PLAYER_B)}. ` +
-    `Momenty ${s.won}:${s.lost}. Twoje PERFEKTY: ${s.perfect}. Rewanż?`;
+  const cells = `Kratki ${score(match.board, PLAYER_A)}:${score(match.board, PLAYER_B)}. `;
+  if (match instanceof FrenzyMatch) {
+    $('info').textContent = `${cells}Twoje tapy: ${match.taps}. Rewanż?`;
+  } else {
+    const s = match.stats;
+    $('info').textContent = `${cells}Momenty ${s.won}:${s.lost}. Twoje PERFEKTY: ${s.perfect}. Rewanż?`;
+  }
   $('menu').hidden = false;
   match = null;
 }
@@ -145,14 +168,22 @@ function canvas(id) {
 
 const idle = createBoard();
 
+const clock = (ms) => `0:${String(Math.max(0, Math.ceil(ms / 1000))).padStart(2, '0')}`;
+
 function draw(now, t) {
-  const m = match && match.phase !== 'end' ? match.current(t) : null;
+  const frenzy = match instanceof FrenzyMatch;
+  const m = match && !frenzy && match.phase !== 'end' ? match.current(t) : null;
   const cells = shown.length ? shown : idle.cells;
   const count = (p) => cells.filter((o) => o === p).length;
   $('sa').textContent = count(PLAYER_A);
   $('sb').textContent = count(PLAYER_B);
   $('clock').textContent = !match ? '' : match.phase === 'end' ? 'KONIEC' : match.phase === 'finale' ? 'FINAŁ'
-    : t < 0 ? '' : `0:${String(Math.max(0, Math.ceil((FIGHT_MS - t) / 1000))).padStart(2, '0')}`;
+    : match.phase === 'overtime' ? `DOGRYWKA ${clock(FRENZY_OVERTIME_MS - match.phaseMs)}`
+    : t < 0 ? '' : clock(FIGHT_MS - t);
+  if (frenzy && match.phase !== 'end') {
+    tapTimes = tapTimes.filter((at) => now - at < 1000);
+    say(`${tapTimes.length} tapów/s`, match.phase === 'overtime' ? 'Dogrywka: tap = 2 kratki' : '', 'a');
+  }
 
   // Plansza
   const { g, w, h } = canvas('board');
@@ -195,7 +226,8 @@ function draw(now, t) {
   const c = size / 2;
   const R = 46;
   const tapped = match && match.playerTap !== null;
-  r.fillStyle = m && !tapped ? INK[1] : '#8fa3cf';
+  const live = frenzy ? t >= 0 && match.phase !== 'end' : m && !tapped;
+  r.fillStyle = live ? INK[1] : '#8fa3cf';
   r.beginPath(); r.arc(c, c, R, 0, 7); r.fill();
   r.strokeStyle = '#222'; r.lineWidth = 3; r.stroke();
   r.fillStyle = '#fff'; r.font = 'bold 24px system-ui'; r.textAlign = 'center'; r.textBaseline = 'middle';
@@ -214,6 +246,9 @@ $('tap').addEventListener('pointerdown', onTap);
 addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) onTap(e); });
 for (const b of document.querySelectorAll('[data-bot]')) {
   b.addEventListener('click', () => { b.blur(); start(b.dataset.bot); });
+}
+for (const r of document.querySelectorAll('[name=mode]')) {
+  r.addEventListener('change', () => { $('info').textContent = INFO[mode()]; });
 }
 // Ukryta karta wstrzymuje mecz
 document.addEventListener('visibilitychange', () => {
