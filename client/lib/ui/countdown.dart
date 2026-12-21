@@ -45,20 +45,6 @@ class DoodleCountdown extends StatelessWidget {
       );
 }
 
-/// Rysuje [path] do ułamka [p] jego długości, jak kreskę stawianą długopisem.
-Path _partial(Path path, double p) {
-  final metrics = path.computeMetrics().toList();
-  final total = metrics.fold<double>(0, (sum, m) => sum + m.length);
-  var left = total * p.clamp(0.0, 1.0);
-  final out = Path();
-  for (final m in metrics) {
-    if (left <= 0) break;
-    out.addPath(m.extractPath(0, min(left, m.length)), Offset.zero);
-    left -= m.length;
-  }
-  return out;
-}
-
 /// Cyfry w układzie 100×140: pojedyncze pociągnięcia jak pisane ręką.
 Path _digitPath(int digit) => switch (digit) {
       3 => Path()
@@ -93,11 +79,14 @@ class _DigitPainter extends CustomPainter {
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     canvas.rotate(-0.05 + digit * 0.03);
+    // Wydarta kartka pod cyfrą, jak inne komunikaty; cyfrę widać też na zamalowanych kratkach.
+    final page = Size(190 * s, 200 * s);
+    canvas.save();
+    canvas.translate(-page.width / 2 - 14 * s, -page.height / 2 - 6 * s);
+    TornPagePainter(seed: 30 + digit).paint(canvas, page);
+    canvas.restore();
     canvas.scale(s);
     canvas.translate(-50, -70);
-
-    // Kartka pod cyfrą, żeby było ją widać na zamalowanych kratkach.
-    canvas.drawCircle(const Offset(50, 70), 78, Paint()..color = paper.withValues(alpha: 0.85));
 
     final pen = Paint()
       ..style = PaintingStyle.stroke
@@ -106,11 +95,11 @@ class _DigitPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..color = inkA;
     // Cyfra pisze się w pierwszych 40% sekundy, potem zakreśla ją czerwony owal.
-    canvas.drawPath(_partial(_digitPath(digit), t / 0.4), pen);
+    canvas.drawPath(partialPath(_digitPath(digit), t / 0.4), pen);
     if (t > 0.4) {
       final oval = wobblyOval(const Rect.fromLTWH(-14, -2, 128, 144), 20 + digit);
       canvas.drawPath(
-          _partial(oval, (t - 0.4) / 0.3),
+          partialPath(oval, (t - 0.4) / 0.3),
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 4
@@ -137,16 +126,21 @@ class _StartPainter extends CustomPainter {
     final text = TextPainter(
       text: TextSpan(
         text: 'START!',
-        style: hand(min(size.width * 0.22, 96), color: inkB.withValues(alpha: fade)),
+        style: hand(min(size.width * 0.22, 96), color: inkB),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    canvas.save();
+    // Całość (kartka, napis, kreska) znika razem pod koniec.
+    canvas.saveLayer(null, Paint()..color = Colors.black.withValues(alpha: fade));
     canvas.translate(size.width / 2, size.height / 2);
     canvas.rotate(-0.07);
     canvas.scale(pop);
-    final box = Rect.fromCenter(center: Offset.zero, width: text.width + 36, height: text.height + 30);
-    canvas.drawPath(wobblyRect(box, 13, amp: 3), Paint()..color = paper.withValues(alpha: 0.85 * fade));
+    // Wydarta kartka pod napisem, jak pod cyframi: margines z lewej, rozdarcie u góry.
+    final page = Size(text.width + marginX + 34, text.height + 56);
+    canvas.save();
+    canvas.translate(-text.width / 2 - marginX - 14, -text.height / 2 - 30);
+    const TornPagePainter(seed: 34).paint(canvas, page);
+    canvas.restore();
     text.paint(canvas, Offset(-text.width / 2, -text.height / 2));
     // Falista kreska pod napisem, dopisywana w pierwszej połowie.
     final wave = Path()..moveTo(-text.width / 2, text.height / 2 + 2);
@@ -155,12 +149,12 @@ class _StartPainter extends CustomPainter {
       wave.quadraticBezierTo(x - text.width / 16, text.height / 2 + (i.isEven ? 10 : -4), x, text.height / 2 + 3);
     }
     canvas.drawPath(
-        _partial(wave, t / 0.5),
+        partialPath(wave, t / 0.5),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 4
           ..strokeCap = StrokeCap.round
-          ..color = inkB.withValues(alpha: fade));
+          ..color = inkB);
     canvas.restore();
   }
 

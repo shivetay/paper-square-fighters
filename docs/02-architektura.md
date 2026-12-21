@@ -46,7 +46,7 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 |---|---|---|
 | 1 `TAP` | klient → serwer | `{momentId, at}`; w trybie Szał `{n}` (liczba tapów, batching) |
 | 2 `STATE_DELTA` | serwer → klienci | `{t, changes:[[x,y,owner]], scores:[a,b]}` |
-| 3 `PHASE` | serwer → klienci | `countdown` / `fight` / `final` / `end` + czas |
+| 3 `PHASE` | serwer → klienci | `ready` / `countdown` / `fight` / `final` / `end` + czas; `dropped` + `requeue` (mecz przepadł) |
 | 4 `RESULT` | serwer → klienci | zwycięzca, powód (`ko`/`cells`/`final`/`draw`/`forfeit`), zmiana rankingu |
 | 5 `REMATCH` | klient ↔ serwer | prośba o rewanż |
 | 6 `SYNC` | klient ↔ serwer | `{c}` → `{c, s}` (czas klienta, czas serwera) |
@@ -54,6 +54,14 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 | 8 `MOMENT_RESULT` | serwer → klienci | `{id, grades:{A,B}, offsets:{A,B}, winner, cells}` |
 | 9 `PING` | serwer → klient | `{s}`: pomiar RTT po stronie serwera |
 | 10 `PONG` | klient → serwer | `{s}` odesłane od razu |
+| 11 `READY` | klient ↔ serwer | klient bez treści: „Gotowy!” (raz, tylko w fazie `ready`); serwer `{ready: userId[]}` |
+
+### Potwierdzenie gotowości
+
+Mecz z matchmakera zaczyna się fazą `ready`: 5 s na „Gotowy!” (`READY`). Gdy obaj potwierdzą, zaczyna się
+odliczanie. Bez potwierdzenia obu, po wyjściu w tej fazie albo gdy sparowany gracz nie wejdzie do meczu
+w 10 s, mecz przepada bez wyniku i walkowera (`PHASE dropped`). Do kolejki wraca ten, kto potwierdził
+(albo został), reszta do menu. Mecz z botem i wyzwanie startują bez tej fazy ([ADR 0006](adr/0006-potwierdzenie-gotowosci-przed-meczem.md)).
 
 ### Rozłączenie
 

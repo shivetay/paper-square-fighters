@@ -20,6 +20,8 @@ import { allowMessage, rttEstimate, validTap } from './tap';
 export const TICK_RATE = 10;
 const TICK_MS = 1000 / TICK_RATE;
 const COUNTDOWN_S = 3;
+export const READY_S = 5; // mecz z matchmakera: tyle czasu na „Gotowy!”
+export const LOBBY_TIMEOUT_S = 10; // sparowany gracz nie wszedł do meczu
 const FIGHT_S = 30;
 const DISCONNECT_GRACE_S = 5;
 
@@ -44,15 +46,17 @@ export const OP = {
   MOMENT_RESULT: 8,
   PING: 9, // serwer → klient {s}: pomiar RTT po stronie serwera
   PONG: 10, // klient → serwer {s}: odpowiedź od razu po PING
+  READY: 11, // klient → serwer bez treści: „Gotowy!”; serwer → klienci {ready: userId[]}
 } as const;
 
 type Mode = 'moment' | 'frenzy';
-type Phase = 'lobby' | 'countdown' | 'fight' | 'final' | 'overtime' | 'end';
+type Phase = 'lobby' | 'ready' | 'countdown' | 'fight' | 'final' | 'overtime' | 'end' | 'dropped';
 
 interface PlayerSlot {
   presence: nkruntime.Presence | null; // null = bot na serwerze
   side: Owner;
   disconnectedAtTick: number | null;
+  ready: boolean; // potwierdził gotowość (tylko mecz z matchmakera)
   // Moment: czas tapu (ms zegara serwera) dla bieżącego Momentu
   tapAt: { [momentId: number]: number };
   // Szał
@@ -80,6 +84,7 @@ interface State {
   botSigmaMs: number | null; // mecz z botem: odchylenie tapu bota w ms
   openMomentId: number | null; // ogłoszony, jeszcze nierozstrzygnięty Moment: tylko dla niego tap się liczy
   allowed: string[]; // userId, które mogą dołączyć (matchmaker, twórca meczu z botem); pusta = każdy (wyzwanie)
+  readyCheck: boolean; // mecz z matchmakera: przed odliczaniem obaj potwierdzają gotowość
 }
 
 /** Identyfikator bota w state.players i w RESULT.winner. */
@@ -95,7 +100,7 @@ const send = (d: Disp, op: number, data: unknown, to?: Pres[]) =>
   d.broadcastMessage(op, JSON.stringify(data), to ?? null);
 
 const newSlot = (presence: Pres | null, side: Owner): PlayerSlot =>
-  ({ presence, side, disconnectedAtTick: null, tapAt: {}, tapTimes: [], pending: 0, msgTimes: [], rttSamples: [], pingSentAt: null });
+  ({ presence, side, disconnectedAtTick: null, ready: false, tapAt: {}, tapTimes: [], pending: 0, msgTimes: [], rttSamples: [], pingSentAt: null });
 
 // Nakama (JS) wymaga, by handlery były nazwanymi funkcjami najwyższego poziomu.
 export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: string]: string }) {
@@ -118,7 +123,10 @@ export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: stri
     botSigmaMs: mode === 'moment' && sigma > 0 ? sigma : null,
     openMomentId: null,
     allowed: parseAllowed(params?.players),
+    readyCheck: false,
   };
+  // Potwierdzenie gotowości tylko w meczu z matchmakera (dwóch ludzi), nie z botem i nie w wyzwaniu.
+  state.readyCheck = !state.private && !state.botSigmaMs;
   // Bot zajmuje górę planszy (B), człowiek dołącza jako A.
   if (state.botSigmaMs) state.players[BOT_ID] = newSlot(null, PLAYER_B);
   const kind = state.botSigmaMs ? 'bot' : state.private ? 'challenge' : 'ranked';
@@ -156,7 +164,7 @@ export function matchJoin(_ctx: Ctx, _logger: Log, _nk: Nk, d: Disp, tick: numbe
     state.players[p.userId] = newSlot(p, taken.indexOf(PLAYER_A) < 0 ? PLAYER_A : PLAYER_B);
   }
   if (state.phase === 'lobby' && Object.keys(state.players).length === 2) {
-    setPhase(d, tick, state, 'countdown');
+    setPhase(d, tick, state, state.readyCheck ? 'ready' : 'countdown');
   }
   return { state };
 }
@@ -171,8 +179,17 @@ export function matchLeave(_ctx: Ctx, _logger: Log, _nk: Nk, _d: Disp, tick: num
 
 export function matchLoop(_ctx: Ctx, _logger: Log, nk: Nk, d: Disp, tick: number, state: State, messages: nkruntime.MatchMessage[]) {
   const now = Date.now();
-  const elapsedS = (tick - state.phaseStartTick) / TICK_RATE;
+  const elapsed = () => (tick - state.phaseStartTick) / TICK_RATE;
   const slots = Object.values(state.players);
+
+  // Mecz z matchmakera przepada bez wyniku, gdy sparowany gracz nie wszedł albo wyszedł przed startem.
+  // Do kolejki wraca ten, kto został.
+  if (state.readyCheck && (state.phase === 'lobby' || state.phase === 'ready')) {
+    const gone = slots.some((s) => s.disconnectedAtTick !== null);
+    if (gone || (state.phase === 'lobby' && elapsed() >= LOBBY_TIMEOUT_S)) {
+      return drop(d, tick, state, (s) => s.disconnectedAtTick === null);
+    }
+  }
 
   // Walkower po zbyt długim rozłączeniu.
   for (const s of slots) {
@@ -199,6 +216,13 @@ export function matchLoop(_ctx: Ctx, _logger: Log, nk: Nk, d: Disp, tick: number
         s.rttSamples = s.rttSamples.concat(now - s.pingSentAt).slice(-10);
         s.pingSentAt = null;
       }
+    } else if (m.opCode === OP.READY) {
+      // Gotowość liczy się raz i tylko w fazie potwierdzania; treść wiadomości jest ignorowana.
+      if (state.phase === 'ready' && !s.ready) {
+        s.ready = true;
+        send(d, OP.READY, { ready: readyIds(state) });
+        if (slots.every((p) => p.ready)) setPhase(d, tick, state, 'countdown');
+      }
     } else if (m.opCode === OP.TAP) {
       if (state.mode === 'moment') acceptMomentTap(state, s, parse(nk, m.data), now);
       else acceptFrenzyTap(s, tick);
@@ -208,14 +232,19 @@ export function matchLoop(_ctx: Ctx, _logger: Log, nk: Nk, d: Disp, tick: number
   // Ping co sekundę do pomiaru RTT, od którego zależy okno przyjęcia tapu.
   if (state.phase !== 'end' && tick % TICK_RATE === 0) sendPing(d, state, now);
 
-  if (state.phase === 'countdown' && elapsedS >= COUNTDOWN_S) {
+  // Brak potwierdzenia na czas: mecz przepada bez wyniku, do kolejki wraca ten, kto potwierdził.
+  if (state.phase === 'ready' && elapsed() >= READY_S) {
+    return drop(d, tick, state, (s) => s.ready);
+  }
+
+  if (state.phase === 'countdown' && elapsed() >= COUNTDOWN_S) {
     setPhase(d, tick, state, 'fight');
     state.fightStartMs = now;
     state.lastGrowthMs = now;
   }
 
   if (state.mode === 'moment') return loopMoment(d, tick, state, now);
-  return loopFrenzy(d, tick, state, slots, elapsedS);
+  return loopFrenzy(d, tick, state, slots, elapsed());
 }
 
 // ---------- Tryb Moment ----------
@@ -380,14 +409,26 @@ function broadcastDelta(d: nkruntime.MatchDispatcher, tick: number, state: State
   });
 }
 
-function setPhase(d: nkruntime.MatchDispatcher, tick: number, state: State, phase: Phase) {
+function setPhase(d: nkruntime.MatchDispatcher, tick: number, state: State, phase: Phase, extra: object = {}) {
   state.phase = phase;
   state.phaseStartTick = tick;
-  const durations: { [k in Phase]?: number } = { countdown: COUNTDOWN_S, fight: FIGHT_S, overtime: FRENZY_OVERTIME_S };
+  const durations: { [k in Phase]?: number } = { ready: READY_S, countdown: COUNTDOWN_S, fight: FIGHT_S, overtime: FRENZY_OVERTIME_S };
   // sides: kto gra którą stroną (1 = A, baza na dole; 2 = B), żeby klient obrócił planszę.
   const sides: { [userId: string]: Owner } = {};
   for (const id of Object.keys(state.players)) sides[id] = state.players[id].side;
-  send(d, OP.PHASE, { phase, seconds: durations[phase] ?? 0, sides, now: Date.now() });
+  send(d, OP.PHASE, { phase, seconds: durations[phase] ?? 0, sides, now: Date.now(), ...extra });
+}
+
+function readyIds(state: State): string[] {
+  return Object.keys(state.players).filter((id) => state.players[id].ready);
+}
+
+/** Mecz przepada bez wyniku i bez walkowera. [requeue]: kto wraca do kolejki, reszta do menu. */
+// Wybór po userId, nie po tożsamości obiektu: runtime JS Nakamy nie zachowuje tożsamości obiektów stanu.
+function drop(d: nkruntime.MatchDispatcher, tick: number, state: State, requeue: (s: PlayerSlot) => boolean) {
+  const ids = Object.keys(state.players).filter((id) => requeue(state.players[id]));
+  setPhase(d, tick, state, 'dropped', { requeue: ids });
+  return null; // kończy mecz
 }
 
 /** Rozkład normalny (Box-Muller) dla precyzji bota. */
