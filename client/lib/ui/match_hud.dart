@@ -647,7 +647,8 @@ const matchOutcomeTitle = {
 /// Co gracz wybrał na kartce po meczu.
 enum AfterMatch { menu, next }
 
-/// Kartka po meczu: wynik, sposób, kratki obu stron i przyciski „Menu” oraz „Następny mecz”.
+/// Kartka po meczu: wynik, sposób, kratki obu stron, w meczu rankingowym [points] („+3 · 42 pts”)
+/// i przyciski „Menu” oraz „Następny mecz”.
 /// Nie zamyka się cofnięciem: gracz wybiera jedno z dwóch.
 Future<AfterMatch?> showMatchResult(
   BuildContext context, {
@@ -657,6 +658,7 @@ Future<AfterMatch?> showMatchResult(
   required int theirScore,
   required Widget myAvatar,
   required Widget rivalAvatar,
+  String? points,
 }) {
   final (title, color) = matchOutcomeTitle[outcome]!;
   return showTornPage<AfterMatch>(
@@ -686,6 +688,14 @@ Future<AfterMatch?> showMatchResult(
             ],
           ),
         ),
+        if (points != null) ...[
+          const SizedBox(height: 8),
+          Semantics(
+            label: 'Ranking: $points',
+            excludeSemantics: true,
+            child: Text(points, style: hand(26, color: inkA)),
+          ),
+        ],
       ],
     ),
     buttons: [

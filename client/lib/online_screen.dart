@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'game/board.dart';
 import 'game/moment.dart' show Grade, TapResult, describeMoment;
 import 'net/nakama_service.dart';
+import 'net/ranking.dart';
 import 'ui/avatars.dart';
 import 'ui/board_view.dart';
 import 'ui/countdown.dart';
@@ -46,7 +47,7 @@ class _Moment {
 }
 
 class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderStateMixin {
-  late final NakamaService net = NakamaService(widget.host);
+  late final NakamaService net = NakamaService(widget.host, deviceId: NakamaService.appDeviceId);
   late final Ticker _ticker = createTicker((_) => setState(() {}));
   StreamSubscription<MatchMessage>? _sub;
 
@@ -185,7 +186,10 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
           moment = null;
           _batchTimer?.cancel();
           // Kartka z wynikiem chwilę po końcu, żeby było widać ostatni stan planszy.
-          _resultCard = Timer(const Duration(milliseconds: 800), () => _showResult(result, reason));
+          // Punkty tylko w meczu rankingowym (ADR 0011); liczy i zapisuje je serwer.
+          final points = matchPoints(b, net.userId);
+          _resultCard = Timer(const Duration(milliseconds: 800),
+              () => _showResult(result, reason, points == null ? null : pointsLine(points.gained, points.total)));
       }
     });
   }
@@ -195,7 +199,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   Widget _rivalAvatar(double size) =>
       vsBot ? BotAvatar(face: BotFace.neutral, size: size) : DoodleAvatar(index: 0, size: size, ink: inkB);
 
-  Future<void> _showResult(MatchOutcome result, String reason) async {
+  Future<void> _showResult(MatchOutcome result, String reason, String? points) async {
     if (!mounted) return;
     final choice = await showMatchResult(
       context,
@@ -205,6 +209,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       theirScore: scores[me == playerA ? 1 : 0],
       myAvatar: DoodleAvatar(index: widget.avatar, size: 44),
       rivalAvatar: _rivalAvatar(44),
+      points: points,
     );
     if (!mounted) return;
     if (choice == AfterMatch.next) {
