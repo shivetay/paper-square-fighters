@@ -11,7 +11,8 @@
 - Logika planszy i Momentu w Dart i TS + wspólne przypadki testowe.
 - Tryb lokalny: dwóch graczy na jednym telefonie (góra/dół) i gracz vs bot o regulowanej precyzji.
 - Haptics, dźwięk, animacja zamalowywania i oceny.
-- **Test:** 5–10 osób gra po 10 meczów. Pytanie: chcesz jeszcze? Strojenie: tempo wzrostu, częstotliwość Momentów, progi ocen, siła, prędkość okręgu.
+- **W toku: tryb Szał** (ciągłe tapowanie, bez rankingu do etapu 2, [ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)): zasady i testy na serwerze, port Dart, prototyp, przełącznik „Moment / Szał” i ekran z licznikiem tapów/s w kliencie. Dźwięk Szału osobno. Testy z graczami obejmują też Szał.
+- **Test:** 5–10 osób gra po 10 meczów. Pytanie: chcesz jeszcze? Strojenie: tempo wzrostu, częstotliwość Momentów, progi ocen, siła, prędkość okręgu, tempo bota i dogrywka w Szale.
 
 ## Etap 2. Online (2–3 tygodnie)
 
@@ -44,12 +45,6 @@
 - Sklep kosmetyków, „Bez reklam”, interstitiale z limitami.
 - Rankingi krajowe.
 - Mediacja reklam, karnet sezonowy.
-
-## Później. Tryb Szał (ciągłe tapowanie)
-
-- Alternatywny tryb: każdy tap zamalowuje kratkę, limit 15 tapów/s, dogrywka.
-- Osobna kolejka i ranking.
-- Logika jest już w szkielecie serwera (`mode: frenzy`), do dopracowania po wydaniu trybu Moment.
 
 ## Otwarte pytania
 

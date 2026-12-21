@@ -37,14 +37,14 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 2. **Zapowiedź z wyprzedzeniem.** Serwer ogłasza Moment (`MOMENT`, opcode 7) co najmniej **500 ms przed** startem okręgu: `{id, startAt, perfectAt, durationMs}` w czasie serwera. Klient animuje okrąg według swojego zsynchronizowanego zegara, więc obaj gracze widzą to samo w tej samej chwili, niezależnie od pingu.
 3. **Tap ze znacznikiem czasu.** Klient wysyła `TAP {momentId, at}`, gdzie `at` to czas tapu w zegarze serwera (z dokładnością do ramki ekranu, mierzony w `onTapDown`).
 4. **Okno odbioru.** Serwer czeka na tapy do `perfectAt + 200 ms + 250 ms` (margines na transport), potem rozstrzyga i rozsyła `MOMENT_RESULT` (opcode 8).
-5. **Weryfikacja wiarygodności.** Serwer odrzuca `at`, które jest w przyszłości względem czasu odbioru (tolerancja 25 ms na błąd synchronizacji) albo starsze niż czas odbioru minus zmierzony RTT minus 150 ms. Taki tap liczy się jako PUDŁO. RTT mierzy serwer pingiem co sekundę (`PING` → `PONG`), mediana z 5 ostatnich próbek, najwyżej 300 ms. Tap liczy się tylko dla ogłoszonego, jeszcze nierozstrzygniętego Momentu. Od jednego gracza serwer przyjmuje najwyżej 8 wiadomości na sekundę po 128 bajtów. Reguły: `server/src/tap.ts`.
+5. **Weryfikacja wiarygodności.** Serwer odrzuca `at`, które jest w przyszłości względem czasu odbioru (tolerancja 25 ms na błąd synchronizacji) albo starsze niż czas odbioru minus zmierzony RTT minus 150 ms. Taki tap liczy się jako PUDŁO. RTT mierzy serwer pingiem co sekundę (`PING` → `PONG`), mediana z 5 ostatnich próbek, najwyżej 300 ms. Tap liczy się tylko dla ogłoszonego, jeszcze nierozstrzygniętego Momentu. Od jednego gracza serwer przyjmuje najwyżej 8 wiadomości na sekundę po 128 bajtów (TAP w trybie Szał ma osobny limit 12/s, [ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)). Reguły: `server/src/tap.ts`.
 6. **Kto wchodzi do meczu.** Mecz z matchmakera wpuszcza tylko sparowanych graczy, a mecz z botem tylko swojego twórcę. Wyzwanie z linku wpuszcza każdego, kto zna identyfikator, dopóki jest wolne miejsce.
 
 ### Opcodes
 
 | Kod | Kierunek | Treść |
 |---|---|---|
-| 1 `TAP` | klient → serwer | `{momentId, at}`; w trybie Szał `{n}` (liczba tapów, batching) |
+| 1 `TAP` | klient → serwer | `{momentId, at}`; w trybie Szał `{n}`: liczba tapów z ostatnich 100 ms, 0–2 (obcina do zakresu, wartość nie będącą liczbą całkowitą odrzuca), co 100 ms ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)) |
 | 2 `STATE_DELTA` | serwer → klienci | `{t, changes:[[x,y,owner]], scores:[a,b]}` |
 | 3 `PHASE` | serwer → klienci | `ready` / `countdown` / `fight` / `final` / `end` + czas; `dropped` + `requeue` (mecz przepadł) |
 | 4 `RESULT` | serwer → klienci | zwycięzca, powód (`ko`/`cells`/`final`/`draw`/`forfeit`), zmiana rankingu |
@@ -73,7 +73,7 @@ w 10 s, mecz przepada bez wyniku i walkowera (`PHASE dropped`). Do kolejki wraca
 - Logika wyłącznie na serwerze; klient nie może „wysłać planszy” ani wybrać kratki.
 - Moment: jeden tap na Moment (kolejne ignorowane), kontrola wiarygodności znacznika czasu względem RTT.
 - Statystyka podejrzanych wzorców: np. PERFEKT z odchyleniem < 5 ms w większości Momentów przez wiele meczów oznacza flagę do przeglądu, nie automatyczny ban.
-- Tryb Szał: limit 15 tapów/s (okno przesuwne 1 s) i flaga przy zbyt równych odstępach między tapami.
+- Tryb Szał: limit 12 tapów/s na gracza (okno przesuwne 1 s), nadmiar odrzucany po cichu. Flaga do przeglądu (log: id meczu i strona, bez danych osobowych) przy zbyt równych odstępach między paczkami i tapami; bez automatycznego bana ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)).
 - Walidacja zakupów po stronie serwera.
 
 ## Ranking
@@ -85,7 +85,7 @@ w 10 s, mecz przepada bez wyniku i walkowera (`PHASE dropped`). Do kolejki wraca
   - `season_<n>` — resetowany co sezon (cron w definicji leaderboardu).
   - Opcjonalnie `country_<kod>` — ranking krajowy.
 - Matchmaking: zapytanie z zakresem ratingu ±100, poszerzane co 3 s, po 10 s bot.
-- Tryb Szał (później) ma osobne leaderboardy (`frenzy_rating`, `frenzy_season_<n>`).
+- Tryb Szał na razie działa w osobnej kolejce matchmakera (`mode: frenzy`) bez rankingu. Osobne leaderboardy (`frenzy_rating`, `frenzy_season_<n>`) dochodzą w etapie 2 ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)).
 
 ## Znajomi i wyzwania
 
