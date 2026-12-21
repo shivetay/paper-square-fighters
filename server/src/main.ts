@@ -1,5 +1,6 @@
 // Punkt wejścia modułu Nakamy.
 // Nakama (JS) wymaga, by każdy rejestrowany handler był nazwaną funkcją najwyższego poziomu.
+import { FRENZY_BOT_TAPS_PER_S } from './frenzy';
 import {
   matchInit,
   matchJoin,
@@ -40,7 +41,8 @@ function rpcCreateChallenge(_c: nkruntime.Context, _l: nkruntime.Logger, n: nkru
 }
 
 // Mecz z botem na serwerze (trening albo brak przeciwnika w kolejce). Nie wpływa na ranking.
-// payload: {"level": "easy" | "normal" | "hard"}
+// payload: {"level": "easy" | "normal" | "hard", "mode": "moment" | "frenzy"}
+// Moment: poziom to precyzja tapu bota; Szał: tempo bota w tapach na sekundę.
 function rpcCreateBotMatch(c: nkruntime.Context, _l: nkruntime.Logger, n: nkruntime.Nakama, payload: string): string {
   if (!c.userId) throw Error('wymagane zalogowanie');
   let level = 'normal';
@@ -50,10 +52,14 @@ function rpcCreateBotMatch(c: nkruntime.Context, _l: nkruntime.Logger, n: nkrunt
   } catch (e) {
     // domyślny poziom
   }
+  const mode = readMode(payload);
+  const bot = mode === 'frenzy'
+    ? { botTapsPerS: String(FRENZY_BOT_TAPS_PER_S[level]) }
+    : { botSigmaMs: String(BOT_SIGMA_MS[level]) };
   const matchId = n.matchCreate(MATCH_NAME, {
     private: 'true',
-    mode: 'moment',
-    botSigmaMs: String(BOT_SIGMA_MS[level]),
+    mode,
+    ...bot,
     players: JSON.stringify([c.userId]), // do meczu z botem wejdzie tylko twórca
   });
   return JSON.stringify({ matchId });

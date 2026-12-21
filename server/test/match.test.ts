@@ -10,7 +10,8 @@ interface Sent {
 
 const nk = { binaryToString: (b: ArrayBuffer) => Buffer.from(b).toString() } as unknown as nkruntime.Nakama;
 const ctx = {} as nkruntime.Context;
-const log = {} as nkruntime.Logger;
+const warnings: string[] = [];
+const log = { warn: (m: string) => warnings.push(m) } as unknown as nkruntime.Logger;
 
 const pres = (userId: string) => ({ userId, sessionId: `s-${userId}`, username: userId, node: 'n' }) as nkruntime.Presence;
 const msg = (p: nkruntime.Presence, opCode: number, body: unknown = {}) =>
@@ -52,6 +53,7 @@ function setup(params: { [k: string]: string }) {
 }
 
 const ranked = { private: 'false', mode: 'moment', players: JSON.stringify(['a', 'b']) };
+const frenzy = { private: 'true', mode: 'frenzy' };
 const A = pres('a');
 const B = pres('b');
 
@@ -142,4 +144,127 @@ test('mecz z botem i wyzwanie startują bez potwierdzenia gotowości', () => {
   const challenge = setup({ private: 'true', mode: 'moment' });
   challenge.join(A, B);
   assert.deepEqual(challenge.phases(), ['countdown']);
+});
+
+// ---------- Tryb Szał (ADR 0009) ----------
+
+const COUNTDOWN_TICKS = 3 * TICK_RATE;
+/** Mecz Szału bez potwierdzenia gotowości (wyzwanie), od razu po odliczaniu. */
+function frenzyFight() {
+  const m = setup(frenzy);
+  m.join(A, B);
+  for (let i = 0; i < COUNTDOWN_TICKS; i++) m.loop();
+  assert.equal(m.phases().at(-1), 'fight');
+  return m;
+}
+const scores = (m: ReturnType<typeof setup>) => m.sent.filter((s) => s.op === OP.STATE_DELTA).at(-1)?.body.scores;
+
+test('Szał: paczka {n} w walce zamalowuje n kratek, tapy przed walką się nie liczą', () => {
+  const m = setup(frenzy);
+  m.join(A, B);
+  m.loop([msg(A, OP.TAP, { n: 2 })]); // odliczanie
+  assert.equal(m.sent.some((s) => s.op === OP.STATE_DELTA), false);
+  for (let i = 0; i < COUNTDOWN_TICKS; i++) m.loop();
+  m.loop([msg(A, OP.TAP, { n: 2 }), msg(B, OP.TAP, { n: 1 })]);
+  assert.deepEqual(scores(m), [3, 2]);
+});
+
+test('Szał: n obcięte do 2, wartość nie będąca liczbą całkowitą odrzucona', () => {
+  const m = frenzyFight();
+  m.loop([msg(A, OP.TAP, { n: 50 })]);
+  assert.deepEqual(scores(m), [3, 1]);
+  m.loop([msg(A, OP.TAP, { n: 1.5 }), msg(A, OP.TAP, { n: '2' }), msg(A, OP.TAP, { momentId: 1, at: 0 })]);
+  assert.deepEqual(scores(m), [3, 1]);
+});
+
+test('Szał: najwyżej 12 tapów/s na gracza', () => {
+  const m = frenzyFight();
+  for (let i = 0; i < TICK_RATE; i++) m.loop([msg(A, OP.TAP, { n: 2 })]);
+  assert.deepEqual(scores(m), [1 + 12, 1], '20 tapów w sekundę, przyjęte 12');
+  m.loop([msg(A, OP.TAP, { n: 2 })]);
+  assert.deepEqual(scores(m), [1 + 14, 1], 'po sekundzie okno się przesuwa');
+});
+
+test('Szał: TAP ma osobny limit 12 wiadomości/s i nie zjada ogólnego limitu 8/s', () => {
+  const m = frenzyFight();
+  const taps = Array.from({ length: 13 }, () => msg(A, OP.TAP, { n: 0 }));
+  m.loop([...taps, msg(A, OP.SYNC, { c: 1 })]);
+  assert.equal(m.sent.filter((s) => s.op === OP.SYNC).length, 1, 'SYNC przeszedł mimo 13 TAP');
+  const n = (k: number) => Array.from({ length: k }, () => msg(B, OP.TAP, { n: 1 }));
+  m.loop(n(13));
+  assert.deepEqual(scores(m), [1, 1 + 12], '13. wiadomość TAP w sekundzie odrzucona');
+});
+
+test('Szał: bez remisu mecz kończy się po 30 s na kratki, bez dogrywki', () => {
+  const m = frenzyFight();
+  m.loop([msg(A, OP.TAP, { n: 1 })]);
+  m.run(31);
+  assert.equal(m.ended, true);
+  assert.deepEqual(m.phases(), ['countdown', 'fight', 'end']);
+  assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body, { winner: 'a', reason: 'cells' });
+});
+
+test('Szał: remis po 30 s daje dogrywkę do 15 s, a w niej tap to 2 kratki', () => {
+  const m = frenzyFight();
+  m.run(30);
+  assert.deepEqual(m.phases(), ['countdown', 'fight', 'overtime']);
+  assert.equal(m.lastPhase().seconds, 15);
+  m.loop([msg(B, OP.TAP, { n: 1 })]);
+  assert.deepEqual(scores(m), [1, 3]);
+  m.run(16);
+  assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body, { winner: 'b', reason: 'cells' });
+});
+
+test('Szał: remis po dogrywce to remis', () => {
+  const m = frenzyFight();
+  m.run(46);
+  assert.equal(m.ended, true);
+  assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body, { winner: null, reason: 'draw' });
+});
+
+test('Szał: nokaut kończy mecz od razu', () => {
+  const m = frenzyFight();
+  for (let i = 0; i < 40 && !m.ended; i++) m.loop([msg(A, OP.TAP, { n: 1 })]);
+  assert.equal(m.ended, true);
+  assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body, { winner: 'a', reason: 'ko' });
+});
+
+test('Szał: zbyt równe tapowanie daje jedną flagę w logu, bez danych gracza i bez przerywania meczu', () => {
+  warnings.length = 0;
+  const m = frenzyFight();
+  for (let i = 0; i < 40; i++) m.loop([msg(A, OP.TAP, { n: 1 }), msg(B, OP.TAP, { n: i % 3 === 0 ? 2 : 1 })]);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /strona 1/);
+  assert.doesNotMatch(warnings[0], /\ba\b|s-a/, 'bez identyfikatora gracza');
+});
+
+test('Szał z botem: bot tapuje sam w tempie poziomu, mecz startuje bez potwierdzenia i się kończy', () => {
+  const m = setup({ private: 'true', mode: 'frenzy', botTapsPerS: '9', players: JSON.stringify(['a']) });
+  m.join(A);
+  assert.deepEqual(m.phases(), ['countdown']);
+  assert.equal(m.state.players.bot.side, 2);
+  for (let i = 0; i < COUNTDOWN_TICKS + TICK_RATE; i++) m.loop();
+  const [, bot] = scores(m);
+  assert.ok(bot >= 1 + 6 && bot <= 1 + 11, `bot po 1 s ma ${bot} kratek`);
+  m.run(60);
+  assert.equal(m.ended, true);
+  assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body.winner, 'bot');
+});
+
+test('Szał: kolejność tapów w ticku nie zależy od Math.random', () => {
+  const play = () => {
+    const m = frenzyFight();
+    m.state.seed = 12345;
+    for (let i = 0; i < 25; i++) m.loop([msg(A, OP.TAP, { n: 1 }), msg(B, OP.TAP, { n: 1 })]);
+    return [...m.state.board.cells];
+  };
+  const orig = Math.random;
+  try {
+    Math.random = () => 0.1;
+    const x = play();
+    Math.random = () => 0.9;
+    assert.deepEqual(play(), x);
+  } finally {
+    Math.random = orig;
+  }
 });
