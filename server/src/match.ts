@@ -1,10 +1,9 @@
 // Autorytatywna pętla meczu 1v1 dla Nakamy. Szczegóły: docs/02-architektura.md
 // Tryb "moment" (domyślny, v1): wzrost automatyczny + pojedyncze tapy w Momentach.
-// Tryb "frenzy" (Szał, później): ciągłe tapowanie, jeden tap = jedna kratka.
+// Tryb "frenzy" (Szał, ADR 0009): ciągłe tapowanie, jeden tap = jedna kratka.
 import {
   Board,
   Change,
-  claim,
   claimMany,
   createBoard,
   grow,
@@ -15,8 +14,18 @@ import {
   PLAYER_B,
   score,
 } from './board';
+import { FRENZY_OVERTIME_MS, frenzyBotTaps, frenzyFirst, frenzyTick, frenzyVerdict } from './frenzy';
 import { GRADE_WINDOWS, gradeTap, MomentSpec, resolveMoment, schedule } from './moment';
-import { allowMessage, rttEstimate, validTap } from './tap';
+import {
+  allowFrenzyTaps,
+  allowMessage,
+  evenPacing,
+  FRENZY_MAX_MESSAGES_PER_S,
+  frenzyTapCount,
+  PACING_WINDOW,
+  rttEstimate,
+  validTap,
+} from './tap';
 
 export const TICK_RATE = 10;
 const TICK_MS = 1000 / TICK_RATE;
@@ -31,10 +40,6 @@ const GROWTH_EVERY_MS = 600;
 const ANNOUNCE_AHEAD_MS = 500; // zapowiedź Momentu przed startem okręgu
 const TRANSPORT_MARGIN_MS = 250; // czekamy na spóźnione pakiety
 const FINAL_DURATION_MS = 1200;
-
-// Szał
-const FRENZY_OVERTIME_S = 15;
-const MAX_TAPS_PER_S = 15;
 
 export const OP = {
   TAP: 1,
@@ -60,9 +65,14 @@ interface PlayerSlot {
   ready: boolean; // potwierdził gotowość (tylko mecz z matchmakera)
   // Moment: czas tapu (ms zegara serwera) dla bieżącego Momentu
   tapAt: { [momentId: number]: number };
-  // Szał
-  tapTimes: number[];
-  pending: number;
+  // Szał (czasy w ms zegara ticków: tick * TICK_MS)
+  tapTimes: number[]; // przyjęte tapy w oknie 1 s
+  tapMsgTimes: number[]; // wiadomości TAP: osobny limit
+  pending: number; // tapy do rozliczenia w tym ticku
+  paceAt: number[]; // ostatnie niepuste paczki: czas i liczba tapów (flaga zbyt równego tapowania)
+  paceN: number[];
+  flagged: boolean;
+  botCarry: number; // bot: ułamek tapu z poprzednich ticków
   // Limit wiadomości i pomiar RTT (server/src/tap.ts)
   msgTimes: number[];
   rttSamples: number[];
@@ -71,9 +81,11 @@ interface PlayerSlot {
 
 interface State {
   mode: Mode;
+  seed: number; // ziarno meczu: harmonogram Momentów, kolejność tapów w Szale
   board: Board;
   phase: Phase;
   phaseStartTick: number;
+  fightStartTick: number;
   fightStartMs: number; // Date.now() na starcie walki
   lastGrowthMs: number;
   moments: MomentSpec[]; // czasy względem fightStartMs
@@ -82,7 +94,8 @@ interface State {
   final: MomentSpec | null;
   players: { [userId: string]: PlayerSlot };
   private: boolean;
-  botSigmaMs: number | null; // mecz z botem: odchylenie tapu bota w ms
+  botSigmaMs: number | null; // mecz z botem w Momencie: odchylenie tapu bota w ms
+  botTapsPerS: number | null; // mecz z botem w Szale: tempo bota
   openMomentId: number | null; // ogłoszony, jeszcze nierozstrzygnięty Moment: tylko dla niego tap się liczy
   allowed: string[]; // userId, które mogą dołączyć (matchmaker, twórca meczu z botem); pusta = każdy (wyzwanie)
   readyCheck: boolean; // mecz z matchmakera: przed odliczaniem obaj potwierdzają gotowość
@@ -101,18 +114,25 @@ const send = (d: Disp, op: number, data: unknown, to?: Pres[]) =>
   d.broadcastMessage(op, JSON.stringify(data), to ?? null);
 
 const newSlot = (presence: Pres | null, side: Owner): PlayerSlot =>
-  ({ presence, side, disconnectedAtTick: null, ready: false, tapAt: {}, tapTimes: [], pending: 0, msgTimes: [], rttSamples: [], pingSentAt: null });
+  ({
+    presence, side, disconnectedAtTick: null, ready: false, tapAt: {},
+    tapTimes: [], tapMsgTimes: [], pending: 0, paceAt: [], paceN: [], flagged: false, botCarry: 0,
+    msgTimes: [], rttSamples: [], pingSentAt: null,
+  });
 
 // Nakama (JS) wymaga, by handlery były nazwanymi funkcjami najwyższego poziomu.
 export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: string]: string }) {
   const mode: Mode = params?.mode === 'frenzy' ? 'frenzy' : 'moment';
   const seed = Math.floor(Math.random() * 2 ** 31);
   const sigma = Number(params?.botSigmaMs);
+  const rate = Number(params?.botTapsPerS);
   const state: State = {
     mode,
+    seed,
     board: createBoard(),
     phase: 'lobby',
     phaseStartTick: 0,
+    fightStartTick: 0,
     fightStartMs: 0,
     lastGrowthMs: 0,
     moments: mode === 'moment' ? schedule(seed) : [],
@@ -122,15 +142,17 @@ export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: stri
     players: {},
     private: params?.private === 'true',
     botSigmaMs: mode === 'moment' && sigma > 0 ? sigma : null,
+    botTapsPerS: mode === 'frenzy' && rate > 0 ? rate : null,
     openMomentId: null,
     allowed: parseAllowed(params?.players),
     readyCheck: false,
   };
+  const vsBot = state.botSigmaMs !== null || state.botTapsPerS !== null;
   // Potwierdzenie gotowości tylko w meczu z matchmakera (dwóch ludzi), nie z botem i nie w wyzwaniu.
-  state.readyCheck = !state.private && !state.botSigmaMs;
+  state.readyCheck = !state.private && !vsBot;
   // Bot zajmuje górę planszy (B), człowiek dołącza jako A.
-  if (state.botSigmaMs) state.players[BOT_ID] = newSlot(null, PLAYER_B);
-  const kind = state.botSigmaMs ? 'bot' : state.private ? 'challenge' : 'ranked';
+  if (vsBot) state.players[BOT_ID] = newSlot(null, PLAYER_B);
+  const kind = vsBot ? 'bot' : state.private ? 'challenge' : 'ranked';
   return { state, tickRate: TICK_RATE, label: JSON.stringify({ mode, kind }) };
 }
 
@@ -178,7 +200,7 @@ export function matchLeave(_ctx: Ctx, _logger: Log, _nk: Nk, _d: Disp, tick: num
   return { state };
 }
 
-export function matchLoop(_ctx: Ctx, _logger: Log, nk: Nk, d: Disp, tick: number, state: State, messages: nkruntime.MatchMessage[]) {
+export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, state: State, messages: nkruntime.MatchMessage[]) {
   const now = Date.now();
   const elapsed = () => (tick - state.phaseStartTick) / TICK_RATE;
   const slots = Object.values(state.players);
@@ -203,6 +225,13 @@ export function matchLoop(_ctx: Ctx, _logger: Log, nk: Nk, d: Disp, tick: number
   for (const m of messages) {
     const s = state.players[m.sender.userId];
     if (!s || s.disconnectedAtTick !== null) continue;
+    // TAP w Szale ma osobny limit 12/s (paczka co 100 ms) i nie zjada ogólnego limitu 8/s (ADR 0009).
+    if (m.opCode === OP.TAP && state.mode === 'frenzy') {
+      const limit = allowMessage(s.tapMsgTimes, tick * TICK_MS, m.data.byteLength, FRENZY_MAX_MESSAGES_PER_S);
+      s.tapMsgTimes = limit.times;
+      if (limit.ok) acceptFrenzyTap(ctx, logger, state, s, parse(nk, m.data), tick * TICK_MS);
+      continue;
+    }
     // Limit liczby i rozmiaru wiadomości od gracza; nadmiar jest po cichu odrzucany.
     const limit = allowMessage(s.msgTimes, now, m.data.byteLength);
     s.msgTimes = limit.times;
@@ -225,8 +254,7 @@ export function matchLoop(_ctx: Ctx, _logger: Log, nk: Nk, d: Disp, tick: number
         if (slots.every((p) => p.ready)) setPhase(d, tick, state, 'countdown');
       }
     } else if (m.opCode === OP.TAP) {
-      if (state.mode === 'moment') acceptMomentTap(state, s, parse(nk, m.data), now);
-      else acceptFrenzyTap(s, tick);
+      acceptMomentTap(state, s, parse(nk, m.data), now);
     }
   }
 
@@ -240,12 +268,13 @@ export function matchLoop(_ctx: Ctx, _logger: Log, nk: Nk, d: Disp, tick: number
 
   if (state.phase === 'countdown' && elapsed() >= COUNTDOWN_S) {
     setPhase(d, tick, state, 'fight');
+    state.fightStartTick = tick;
     state.fightStartMs = now;
     state.lastGrowthMs = now;
   }
 
   if (state.mode === 'moment') return loopMoment(d, tick, state, now);
-  return loopFrenzy(d, tick, state, slots, elapsed());
+  return loopFrenzy(d, tick, state, elapsed() * 1000);
 }
 
 // ---------- Tryb Moment ----------
@@ -355,42 +384,44 @@ function resolveAndApply(d: nkruntime.MatchDispatcher, state: State, m: MomentSp
 
 // ---------- Tryb Szał ----------
 
-function acceptFrenzyTap(s: PlayerSlot, tick: number) {
-  s.tapTimes = s.tapTimes.filter((t) => tick - t < TICK_RATE);
-  if (s.tapTimes.length < MAX_TAPS_PER_S) {
-    s.tapTimes.push(tick);
-    s.pending++;
+const fighting = (state: State) => state.phase === 'fight' || state.phase === 'overtime';
+
+/** Paczka `{n}` od gracza. [at]: czas w zegarze ticków. Liczy się tylko w walce i dogrywce. */
+function acceptFrenzyTap(ctx: Ctx, logger: Log, state: State, s: PlayerSlot, body: unknown, at: number) {
+  const n = frenzyTapCount(body);
+  if (n === null || n === 0 || !fighting(state)) return;
+  const ok = allowFrenzyTaps(s.tapTimes, at, n);
+  s.tapTimes = ok.times;
+  s.pending += ok.accepted;
+  s.paceAt = s.paceAt.concat(at).slice(-PACING_WINDOW);
+  s.paceN = s.paceN.concat(n).slice(-PACING_WINDOW);
+  if (!s.flagged && evenPacing(s.paceAt, s.paceN)) {
+    // Flaga do przeglądu, bez bana. W logu tylko id meczu i strona, bez danych gracza.
+    s.flagged = true;
+    logger.warn(`Szał: zbyt równe tapowanie do przeglądu (mecz ${ctx.matchId}, strona ${s.side})`);
   }
 }
 
-function loopFrenzy(d: nkruntime.MatchDispatcher, tick: number, state: State, slots: PlayerSlot[], elapsedS: number) {
-  const fighting = state.phase === 'fight' || state.phase === 'overtime';
-  if (!fighting) {
-    slots.forEach((s) => (s.pending = 0)); // tapy przed startem nie liczą się
-    return { state };
+function loopFrenzy(d: nkruntime.MatchDispatcher, tick: number, state: State, elapsedMs: number) {
+  if (!fighting(state)) return { state };
+  const overtime = state.phase === 'overtime';
+  const bot = state.players[BOT_ID];
+  if (bot && state.botTapsPerS) {
+    const out = frenzyBotTaps(bot.botCarry, state.botTapsPerS, TICK_MS, Math.random);
+    bot.botCarry = out.carry;
+    bot.pending += out.taps;
   }
-  const perTap = state.phase === 'overtime' ? 2 : 1;
-  // Przeplatanie tapów: zaczyna ten, kto ma ich mniej w tym ticku.
-  const order = [...slots].sort((a, b) => a.pending - b.pending || Math.random() - 0.5);
-  const changes: Change[] = [];
-  while (order.some((s) => s.pending > 0)) {
-    for (const s of order) {
-      if (s.pending <= 0) continue;
-      s.pending--;
-      // Szał: każda kratka z tapu według zwykłej reguły ataku (bez grotu z Momentu).
-      for (let k = 0; k < perTap; k++) changes.push(...claim(state.board, s.side));
-    }
-  }
-  broadcastDelta(d, tick, state, changes);
-  for (const side of [PLAYER_A, PLAYER_B] as Owner[]) {
-    if (isKnockedOut(state.board, side)) return finish(d, tick, state, opponent(side), 'ko');
-  }
-  if (state.phase === 'fight' && elapsedS >= FIGHT_S) setPhase(d, tick, state, 'overtime');
-  else if (state.phase === 'overtime' && elapsedS >= FRENZY_OVERTIME_S) {
-    const a = score(state.board, PLAYER_A);
-    const b = score(state.board, PLAYER_B);
-    return finish(d, tick, state, a === b ? 0 : a > b ? PLAYER_A : PLAYER_B, a === b ? 'draw' : 'cells');
-  }
+  const bySide = (side: Owner) => Object.values(state.players).find((s) => s.side === side);
+  const a = bySide(PLAYER_A);
+  const b = bySide(PLAYER_B);
+  const taps: [number, number] = [a?.pending ?? 0, b?.pending ?? 0];
+  if (a) a.pending = 0;
+  if (b) b.pending = 0;
+  const first = frenzyFirst(state.seed, tick - state.fightStartTick, taps[0], taps[1]);
+  broadcastDelta(d, tick, state, frenzyTick(state.board, taps, first, overtime));
+  const verdict = frenzyVerdict(state.board, overtime, elapsedMs);
+  if (verdict === 'overtime') setPhase(d, tick, state, 'overtime');
+  else if (verdict) return finish(d, tick, state, verdict.winner, verdict.reason);
   return { state };
 }
 
@@ -416,7 +447,7 @@ function broadcastDelta(d: nkruntime.MatchDispatcher, tick: number, state: State
 function setPhase(d: nkruntime.MatchDispatcher, tick: number, state: State, phase: Phase, extra: object = {}) {
   state.phase = phase;
   state.phaseStartTick = tick;
-  const durations: { [k in Phase]?: number } = { ready: READY_S, countdown: COUNTDOWN_S, fight: FIGHT_S, overtime: FRENZY_OVERTIME_S };
+  const durations: { [k in Phase]?: number } = { ready: READY_S, countdown: COUNTDOWN_S, fight: FIGHT_S, overtime: FRENZY_OVERTIME_MS / 1000 };
   // sides: kto gra którą stroną (1 = A, baza na dole; 2 = B), żeby klient obrócił planszę.
   const sides: { [userId: string]: Owner } = {};
   for (const id of Object.keys(state.players)) sides[id] = state.players[id].side;

@@ -8,5 +8,5 @@
     "types": ["node"]
   },
   "files": ["./node_modules/nakama-runtime/index.d.ts"],
-  "include": ["src/board.ts", "src/moment.ts", "src/tap.ts", "src/match.ts", "test/**/*.ts"]
+  "include": ["src/board.ts", "src/moment.ts", "src/tap.ts", "src/frenzy.ts", "src/match.ts", "test/**/*.ts"]
 }

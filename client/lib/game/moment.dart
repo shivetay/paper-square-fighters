@@ -93,6 +93,25 @@ String describeMoment(
   return '$head\nTy: ${fmt(mine)}. $who: ${fmt(theirs)}';
 }
 
+/// Deterministyczny generator liczb (mulberry32), port `rng` z server/src/moment.ts: to samo ziarno
+/// daje ten sam ciąg co na serwerze. Arytmetyka 32-bitowa bez znaku, żeby działała też w przeglądarce.
+double Function() rng(int seed) {
+  var t = seed & 0xffffffff;
+  return () {
+    t = (t + 0x6d2b79f5) & 0xffffffff;
+    var r = _imul(t ^ (t >> 15), 1 | t);
+    r = ((r + _imul(r ^ (r >> 7), 61 | r)) & 0xffffffff) ^ r;
+    return ((r ^ (r >> 14)) & 0xffffffff) / 4294967296;
+  };
+}
+
+/// Mnożenie 32-bitowe jak Math.imul, bez wyjścia poza 2^53 (dart2js).
+int _imul(int a, int b) {
+  final aHi = (a >> 16) & 0xffff, aLo = a & 0xffff;
+  final bHi = (b >> 16) & 0xffff, bLo = b & 0xffff;
+  return (aLo * bLo + (((aHi * bLo + aLo * bHi) & 0xffff) << 16)) & 0xffffffff;
+}
+
 /// Harmonogram Momentów 30-sekundowej walki (jak DEFAULT_SCHEDULE na serwerze).
 List<MomentSpec> schedule(Random r, {int fightMs = 30000}) {
   final out = <MomentSpec>[];

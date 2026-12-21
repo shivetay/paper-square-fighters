@@ -9,13 +9,13 @@ Pojedynek 1v1 na kartce w kratkę: twoje kratki same rosną w stronę przeciwnik
 | Tryb | Opis | Kiedy |
 |---|---|---|
 | **Moment** (tryb główny) | Pojedyncze tapy w kluczowych momentach. Liczy się wyczucie czasu, nie szybkość palca | Wersja 1 |
-| **Szał** (tryb alternatywny) | Ciągłe tapowanie: każdy tap zamalowuje kratkę, wygrywa szybszy palec | Później, osobna kolejka i ranking |
+| **Szał** (tryb alternatywny) | Ciągłe tapowanie: każdy tap zamalowuje kratkę, wygrywa szybszy palec | Etap 1 (w toku), bez rankingu do etapu 2 ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)) |
 
-Dalej opisany jest tryb Moment. Zasady Szału są na końcu dokumentu.
+Dalej opisany jest tryb Moment. Zasady Szału są w sekcji [Tryb Szał](#tryb-szał).
 
 ## Filary
 
-1. **Jeden przycisk, jeden tap.** Gracz nie spamuje. Każdy tap ma znaczenie i gracz widzi jego skutek.
+1. **Jeden przycisk, jeden tap.** Gracz nie spamuje. Każdy tap ma znaczenie i gracz widzi jego skutek. Dotyczy trybu Moment. Szał to świadomy wyjątek w osobnym trybie ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)).
 2. **Krótko.** 30–40 sekund na mecz. Od otwarcia aplikacji do pierwszego tapu poniżej 10 sekund.
 3. **Uczciwie.** Brak ulepszeń, brak power-upów, brak przewagi za pieniądze. Wynik zależy tylko od wyczucia.
 4. **Rywalizacja.** Globalny ranking i wyzwania znajomych dają powód, żeby wrócić.
@@ -38,6 +38,8 @@ Dalej opisany jest tryb Moment. Zasady Szału są na końcu dokumentu.
 | Walka | 30 s | Teren rośnie sam, co kilka sekund przychodzi Moment |
 | Finał | 1 Moment | Tylko przy remisie w kratkach: jeden Moment, kto wygra, wygrywa mecz |
 | Koniec | | Nokaut albo więcej kratek |
+
+W trybie Szał przebieg jest inny: bez Momentów i wzrostu, z dogrywką 15 s tylko przy remisie ([Tryb Szał](#tryb-szał)).
 
 ## Wzrost automatyczny
 
@@ -100,7 +102,7 @@ Gdy pustych kratek na granicy brak, wzrost stoi. Front przesuwają tylko Momenty
 1. Czubek: ⌈2n/3⌉ kratek po kolei według reguły ataku powyżej (PERFEKT 4, DOBRZE 2, OK 2, Moment Finałowy podwójnie).
 2. Piramida: każda kratka, dla której rząd od własnej bazy + odległość od kolumny czubka jest mniejsza niż rząd czubka. Zbocza idą pod kątem 45° od czubka do krawędzi kartki. Kratki przeciwnika pod zboczami też, z odcinaniem jak zwykle. Kolejność: od podstawy, kratka przeciwnika przed pustą, bliżej środka, lewa przed prawą.
 
-Liczba kratek zależy od tego, ile miejsca jest pod piramidą: wczesny PERFEKT daje kilkanaście kratek, późny kilka. W trybie Szał każdy tap to jedna kratka według reguły ataku.
+Liczba kratek zależy od tego, ile miejsca jest pod piramidą: wczesny PERFEKT daje kilkanaście kratek, późny kilka. W trybie Szał każdy tap to jedna kratka według reguły ataku, bez piramidy ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)).
 
 Symulacja (300 meczów z botem na scenariusz, ze wzrostem rzędami) pokazuje, że przy wyrównanych Momentach mecz zwykle kończy się na punkty (np. 140:62, nokaut w ok. 1 na 10 meczów), a nokaut jest nagrodą za przewagę: gracz dużo precyzyjniejszy od rywala nokautuje w ok. 4 na 5 meczów, średnio po ok. 25 s. Do końca meczu kartka zapełnia się prawie cała.
 
@@ -132,19 +134,28 @@ Kratka zabrana przeciwnikowi zmienia kolor od razu. Jeśli przez to fragment ter
 
 | Tryb | Opis | Ranking |
 |---|---|---|
-| Szybki mecz | Matchmaking z graczem o podobnym rankingu | Tak |
+| Szybki mecz | Matchmaking z graczem o podobnym rankingu. Przełącznik „Moment / Szał” w menu | Tak (Szał bez rankingu do etapu 2, [ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)) |
 | Wyzwanie | Prywatny mecz przez link lub z listy znajomych | Nie (osobny bilans z każdym znajomym) |
-| Trening | Bot o regulowanej precyzji, offline | Nie |
+| Trening | Bot o regulowanej precyzji, offline. Przełącznik „Moment / Szał” w menu | Nie |
 
 Gdy w kolejce nikogo nie ma przez 10 s, gracz dostaje bota o precyzji dopasowanej do jego rankingu, wyraźnie oznaczonego jako bot. Mecze z botem nie wpływają na ranking.
 
-## Tryb Szał (później)
+## Tryb Szał
 
-Alternatywny tryb z ciągłym tapowaniem, z osobną kolejką i rankingiem:
+Alternatywny tryb z ciągłym tapowaniem, wygrywa szybszy palec. Zasady: [ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md).
 
-- Brak wzrostu automatycznego i Momentów. Każdy tap zamalowuje jedną kratkę według tej samej reguły wyboru.
-- Walka trwa 30 s, a bez nokautu jest do 15 s dogrywki, w której tap daje 2 kratki.
-- Serwer przyjmuje maksymalnie 15 tapów/s na gracza (ochrona przed autoklikerami).
+- **Walka:** 30 s, bez wzrostu automatycznego i bez Momentów. Start z samą bazą.
+- **Tap:** każdy przyjęty tap zamalowuje jedną kratkę według reguły ataku (zob. [reguła wyboru kratki](#reguła-wyboru-kratki)), bez piramidy.
+- **Dogrywka:** tylko przy remisie w kratkach po 30 s. Trwa do 15 s, a tap daje 2 kratki. Kończy ją nokaut albo koniec czasu: więcej kratek wygrywa, po równo remis. Bez remisu mecz kończy się po 30 s.
+- **Nokaut** w każdej chwili kończy mecz, jak w trybie Moment.
+- **Limit:** serwer przyjmuje najwyżej 12 tapów/s na gracza (okno 1 s), nadmiar odrzuca po cichu. Zbyt równe odstępy między tapami dają flagę do przeglądu, bez automatycznego bana.
+- **Ranking:** na razie osobna kolejka, bez rankingu. Ranking Szału (`frenzy_rating`) dochodzi w etapie 2.
+- **Bot:** stałe tempo zależne od poziomu: łatwy 5 tapów/s, normalny 7, trudny 9, z lekkim losowym rozrzutem. Mecze z botem nie wpływają na ranking.
+- **Ekran:** bez okręgu Momentu. Duży przycisk TAP i licznik tapów/s. Przełącznik „Moment / Szał” w menu przy szybkim meczu i treningu.
+
+### Wariacje do sprawdzenia w prototypie (Szał)
+
+- Zmienny koszt tapu (np. każdy kolejny tap w tym samym oknie kosztuje więcej). Odłożone, do sprawdzenia przed wdrożeniem.
 
 ## Czego świadomie nie robimy
 

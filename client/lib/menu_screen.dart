@@ -5,6 +5,9 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'frenzy_training_screen.dart';
+import 'game/frenzy.dart';
+import 'net/nakama_service.dart' show GameMode;
 import 'online_screen.dart';
 import 'settings_screen.dart';
 import 'training_screen.dart';
@@ -37,6 +40,7 @@ class _MenuScreenState extends State<MenuScreen> {
   /// Wybrany awatar. Etap 2: zapis w profilu Nakamy razem z trwałym kontem.
   int _avatar = 0;
   String _botLevel = 'normal';
+  GameMode _mode = GameMode.moment;
 
   @override
   void dispose() {
@@ -76,21 +80,33 @@ class _MenuScreenState extends State<MenuScreen> {
                       child: Column(
                         children: [
                           const _Title(),
-                          const SizedBox(height: 40),
+                          const SizedBox(height: 24),
+                          // Tryb dla szybkiego meczu i gry z botem (ADR 0009).
+                          CircledChoice<GameMode>(
+                            options: const [(GameMode.moment, 'Moment'), (GameMode.frenzy, 'Szał')],
+                            value: _mode,
+                            onChanged: (mode) => setState(() => _mode = mode),
+                          ),
+                          const SizedBox(height: 16),
                           InkButton(
                             label: 'Szybki mecz',
                             primary: true,
                             seed: 11,
-                            onPressed: () => _open(OnlineScreen(host: _host.text.trim(), avatar: _avatar)),
+                            onPressed: () => _open(OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: _mode)),
                           ),
                           const SizedBox(height: 22),
                           InkButton(
                             label: 'Gra z botem',
                             seed: 23,
-                            onPressed: () => _open(TrainingScreen(
-                                botSigmaMs: botSigmaMs[_botLevel]!,
-                                botFace: botFaceForLevel[_botLevel]!,
-                                avatar: _avatar)),
+                            onPressed: () => _open(_mode == GameMode.frenzy
+                                ? FrenzyTrainingScreen(
+                                    botTapsPerS: frenzyBotTapsPerS[_botLevel]!,
+                                    botFace: botFaceForLevel[_botLevel]!,
+                                    avatar: _avatar)
+                                : TrainingScreen(
+                                    botSigmaMs: botSigmaMs[_botLevel]!,
+                                    botFace: botFaceForLevel[_botLevel]!,
+                                    avatar: _avatar)),
                           ),
                           const SizedBox(height: 14),
                           CircledChoice<String>(

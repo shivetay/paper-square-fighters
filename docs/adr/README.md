@@ -17,3 +17,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0006 | [Potwierdzenie gotowości 5 s przed meczem z matchmakera](0006-potwierdzenie-gotowosci-przed-meczem.md) | przyjęty | 2026-12-21 |
 | 0007 | [Kratki z wygranego Momentu: połowa do przodu, reszta na boki](0007-kratki-z-momentu-do-przodu-i-na-boki.md) | przyjęty, częściowo zastąpiony przez 0008 | 2026-12-21 |
 | 0008 | [Wzrost rzędami od bazy i piramida z kratek z Momentu](0008-wzrost-rzedami-od-bazy.md) | przyjęty | 2026-12-21 |
+| 0009 | [Tryb Szał (ciągłe tapowanie)](0009-tryb-szal-ciagle-tapowanie.md) | przyjęty | 2026-12-21 |
