@@ -50,7 +50,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   int _nextResolve = 0;
   final Map<int, int> _playerTap = {};
   final Map<int, int> _botTap = {};
-  String? lastResult; // np. "PERFEKT! +5"
+  String? lastResult; // np. "Bot +4\nTy: PERFEKT! (22 ms). Bot: PERFEKT! (9 ms)"
   Color lastResultColor = inkA;
   MatchOutcome? _outcome;
   Timer? _resultCard;
@@ -134,7 +134,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       final gained = out.winner == null ? 0 : board.claimMany(out.winner == 0 ? playerA : playerB, out.cells);
       board.claimMany(playerA, out.bonus[0]);
       board.claimMany(playerB, out.bonus[1]);
-      lastResult = '${gradeLabel[a.grade]}  ${out.winner == 0 ? '+$gained' : ''}';
+      lastResult = describeMoment(
+          mine: a, theirs: b, iWon: out.winner == null ? null : out.winner == 0, cells: gained, who: 'Bot');
       lastResultColor = out.winner == 1 ? inkB : inkA;
       if (phase == Phase.finale) {
         _finish(
@@ -256,12 +257,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
             leftMs: phase == Phase.countdown ? -_t : null,
             sinceStartMs: phase == Phase.fight ? _t : null,
           ),
-          bottomHeight: 150 + 8 + 40,
+          bottomHeight: 150 + 8 + resultSlotHeight,
           bottom: MatchBottomBar(
-            result: Center(
-              child: Text(end?.$1 ?? lastResult ?? '',
-                  style: hand(end != null ? 28 : 26, color: end?.$2 ?? lastResultColor)),
-            ),
+            result: MatchResultText(end?.$1 ?? lastResult ?? '',
+                style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
             avatar: widget.avatar,
             chat: _myChat,
             onSend: _onSend,
