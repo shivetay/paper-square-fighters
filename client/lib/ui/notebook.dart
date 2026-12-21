@@ -1,0 +1,290 @@
+// Wygląd zeszytu: kartka w kratkę z marginesem, odręczny font i ramki rysowane długopisem.
+
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import 'painters.dart';
+
+/// Odręczny font (Patrick Hand, licencja OFL w assets/fonts/OFL.txt).
+const handFont = 'PatrickHand';
+
+const pencil = Color(0xFF5A5A5A); // szary ołówek: podpisy i podpowiedzi
+const marker = Color(0xFFFFE36E); // żółty zakreślacz: główna akcja
+const gridLine = Color(0xFFBCD6EE);
+const marginLine = Color(0xFFE88C8C);
+
+/// Odstęp kratki tła i położenie czerwonego marginesu (w dp).
+const gridStep = 24.0;
+const marginX = 40.0;
+
+/// Tekst „pisany” odręcznym fontem.
+TextStyle hand(double size, {Color color = Colors.black87}) =>
+    TextStyle(fontFamily: handFont, fontSize: size, color: color, height: 1.1);
+
+/// Kartka zeszytu w kratkę z czerwoną linią marginesu po lewej.
+class PaperBackground extends StatelessWidget {
+  const PaperBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: const _PaperPainter(),
+        child: child,
+      );
+}
+
+class _PaperPainter extends CustomPainter {
+  const _PaperPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = paper);
+    final grid = Paint()
+      ..color = gridLine
+      ..strokeWidth = 1;
+    for (var x = gridStep; x < size.width; x += gridStep) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    }
+    for (var y = gridStep; y < size.height; y += gridStep) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    final margin = Paint()
+      ..color = marginLine
+      ..strokeWidth = 1.5;
+    canvas.drawLine(const Offset(marginX, 0), Offset(marginX, size.height), margin);
+    canvas.drawLine(const Offset(marginX + 3, 0), Offset(marginX + 3, size.height), margin);
+  }
+
+  @override
+  bool shouldRepaint(_PaperPainter old) => false;
+}
+
+/// Prostokąt „od ręki”: boki lekko falują, rogi minimalnie wychodzą poza obrys.
+/// Ten sam [seed] daje zawsze ten sam kształt, więc ramka nie drga przy przerysowaniu.
+Path wobblyRect(Rect r, int seed, {double amp = 1.4}) {
+  final rng = Random(seed);
+  double j() => (rng.nextDouble() * 2 - 1) * amp;
+  final corners = [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft];
+  final path = Path();
+  for (var i = 0; i < 4; i++) {
+    final a = corners[i] + Offset(j(), j());
+    final b = corners[(i + 1) % 4] + Offset(j(), j());
+    final mid = Offset.lerp(a, b, 0.5)! + Offset(j(), j());
+    if (i == 0) path.moveTo(a.dx, a.dy);
+    path.quadraticBezierTo(mid.dx, mid.dy, b.dx, b.dy);
+  }
+  path.close();
+  return path;
+}
+
+/// Owal „od ręki”, którym zakreśla się wybraną opcję. Linia nie domyka się idealnie.
+Path wobblyOval(Rect r, int seed) {
+  final rng = Random(seed);
+  final c = r.center;
+  final path = Path();
+  const steps = 28;
+  for (var i = 0; i <= steps + 3; i++) {
+    final t = -pi / 2 + i / steps * 2 * pi;
+    final k = 1 + (rng.nextDouble() * 2 - 1) * 0.04 + i * 0.004;
+    final p = c + Offset(cos(t) * r.width / 2 * k, sin(t) * r.height / 2 * k);
+    i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+  }
+  return path;
+}
+
+/// Ramka narysowana długopisem z cieniem przesuniętym w prawo w dół.
+class InkBoxPainter extends CustomPainter {
+  const InkBoxPainter({required this.seed, required this.fill, required this.ink, this.shadow = 4});
+
+  final int seed;
+  final Color fill;
+  final Color ink;
+  final double shadow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = (Offset.zero & size).deflate(3);
+    if (shadow > 0) {
+      canvas.drawPath(wobblyRect(r.shift(Offset(shadow, shadow)), seed + 1),
+          Paint()..color = ink.withValues(alpha: 0.85));
+    }
+    final outline = wobblyRect(r, seed);
+    canvas.drawPath(outline, Paint()..color = fill);
+    canvas.drawPath(
+        outline,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeJoin = StrokeJoin.round
+          ..color = ink);
+  }
+
+  @override
+  bool shouldRepaint(InkBoxPainter old) =>
+      old.seed != seed || old.fill != fill || old.ink != ink || old.shadow != shadow;
+}
+
+/// Przycisk w ramce z długopisu. Po wciśnięciu „wpada” w swój cień.
+class InkButton extends StatefulWidget {
+  const InkButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.primary = false,
+    this.width = 260,
+    this.seed = 1,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  /// Główna akcja ekranu: zakreślona żółtym markerem.
+  final bool primary;
+  final double width;
+  final int seed;
+
+  @override
+  State<InkButton> createState() => _InkButtonState();
+}
+
+class _InkButtonState extends State<InkButton> {
+  bool _down = false;
+
+  void _press(bool down) => setState(() => _down = down);
+
+  @override
+  Widget build(BuildContext context) {
+    const shadow = 4.0;
+    return Semantics(
+      button: true,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _press(true),
+        onTapUp: (_) => _press(false),
+        onTapCancel: () => _press(false),
+        onTap: widget.onPressed,
+        child: SizedBox(
+          width: widget.width,
+          height: widget.primary ? 68 : 58,
+          child: Transform.translate(
+            offset: _down ? const Offset(shadow - 1, shadow - 1) : Offset.zero,
+            child: CustomPaint(
+              painter: InkBoxPainter(
+                seed: widget.seed,
+                fill: widget.primary ? marker : paper,
+                ink: inkA,
+                shadow: _down ? 1 : shadow,
+              ),
+              child: Center(
+                child: Text(widget.label, style: hand(widget.primary ? 32 : 26, color: inkA)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Wybór jednej z kilku opcji: wybrana jest zakreślona czerwonym owalem.
+class CircledChoice<T> extends StatelessWidget {
+  const CircledChoice({super.key, required this.options, required this.value, required this.onChanged});
+
+  final List<(T, String)> options;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, (key, label)) in options.indexed)
+            Semantics(
+              button: true,
+              selected: key == value,
+              label: label,
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(key),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  child: CustomPaint(
+                    foregroundPainter: key == value ? _OvalPainter(seed: 7 + i) : null,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      child: Text(label, style: hand(22, color: key == value ? inkB : pencil)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+}
+
+class _OvalPainter extends CustomPainter {
+  const _OvalPainter({required this.seed});
+
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+        wobblyOval((Offset.zero & size).deflate(2), seed),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round
+          ..color = inkB);
+  }
+
+  @override
+  bool shouldRepaint(_OvalPainter old) => old.seed != seed;
+}
+
+/// Odręczne podkreślenie: lekko falująca linia.
+class ScribbleUnderline extends StatelessWidget {
+  const ScribbleUnderline({super.key, required this.width, this.color = inkB});
+
+  final double width;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size(width, 12), painter: _UnderlinePainter(color));
+}
+
+class _UnderlinePainter extends CustomPainter {
+  const _UnderlinePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+    final w = size.width;
+    final h = size.height;
+    canvas.drawPath(
+        Path()
+          ..moveTo(0, h * 0.55)
+          ..cubicTo(w * 0.3, h * 0.2, w * 0.6, h * 0.9, w, h * 0.35),
+        paint);
+    canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.12, h * 0.95)
+          ..quadraticBezierTo(w * 0.5, h * 0.6, w * 0.88, h * 0.85),
+        paint..strokeWidth = 2);
+  }
+
+  @override
+  bool shouldRepaint(_UnderlinePainter old) => old.color != color;
+}
