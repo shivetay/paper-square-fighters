@@ -94,7 +94,14 @@ Gdy pustych kratek na granicy brak, wzrost stoi. Front przesuwają tylko Momenty
 2. Spośród kandydatów ta **najbliżej bazy przeciwnika**.
 3. Remis: bliżej środka, potem lewa przed prawą.
 
-Symulacja na szkielecie pokazuje, że przy wyrównanych Momentach wynik zostaje bliski (np. 45:35 po 30 s), a gracz wygrywający większość Momentów dochodzi do nokautu w 12–30 s, zależnie od jakości trafień.
+**Kratki z wygranego Momentu** (i z bonusu za falstart) idzie połowa do przodu, reszta na boki ([ADR 0007](adr/0007-kratki-z-momentu-do-przodu-i-na-boki.md)):
+
+1. Pierwsze ⌈n/2⌉ kratek po kolei według reguły ataku powyżej. Ostatnia z nich to czubek.
+2. Pozostałe kratki z granicy najbliżej czubka. Przy remisie kratka przeciwnika przed pustą, potem bliżej rzędu własnej bazy, bliżej środka, lewa przed prawą.
+
+PERFEKT daje więc 3 kratki do przodu i 2 na boki przy czubku, DOBRZE 2 i 1, OK 1 i 1. Front się poszerza, a nie wbija linię. W trybie Szał każdy tap to jedna kratka według reguły ataku.
+
+Symulacja (300 meczów z botem na scenariusz) pokazuje, że przy wyrównanych Momentach mecz zwykle kończy się na punkty (np. 49:32), a nokaut jest nagrodą za wyraźną przewagę: gracz dużo precyzyjniejszy od rywala nokautuje w ok. 2 na 3 meczach, średnio po ok. 27 s.
 
 ### Kratka przejęta
 

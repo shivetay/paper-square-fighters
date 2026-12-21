@@ -74,10 +74,54 @@ class Board {
   /// Wzrost automatyczny (tryb Moment): jedna pusta kratka.
   bool grow(int p) => claim(p, attack: false);
 
-  /// Gracz [p] zajmuje [n] kratek, atakując front.
+  /// Następna kratka grotu wokół [tip]: najbliżej grotu, w tej samej odległości najpierw kratka przeciwnika,
+  /// potem bliżej rzędu własnej bazy (grot poszerza się na boki i do tyłu), potem bliżej środka.
+  /// Ta sama reguła co `pickNear` w server/src/board.ts.
+  Point<int>? pickNear(int p, Point<int> tip) {
+    final opp = opponentOf(p);
+    final py = bases[p]!.y;
+    final mid = w ~/ 2;
+    Point<int>? best;
+    List<int>? bestKey;
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final c = Point(x, y);
+        final owner = get(c);
+        if (owner == p || _isBase(c)) continue;
+        if (!_neighbours(c).any((n) => get(n) == p)) continue;
+        final side = p == playerA ? x : w - 1 - x;
+        final key = [
+          (x - tip.x).abs() + (y - tip.y).abs(),
+          owner == opp ? 0 : 1,
+          (y - py).abs(),
+          (x - mid).abs(),
+          side,
+        ];
+        if (bestKey == null || _lexLess(key, bestKey)) {
+          best = c;
+          bestKey = key;
+        }
+      }
+    }
+    return best;
+  }
+
+  /// Wygrany Moment (i bonus): gracz [p] zajmuje [n] kratek. Połowa (w górę) idzie do przodu według reguły
+  /// ataku, reszta poszerza front wokół najdalej wysuniętej z nich. ADR 0007.
   void claimMany(int p, int n) {
-    for (var i = 0; i < n; i++) {
-      claim(p);
+    Point<int>? tip;
+    final forward = (n + 1) ~/ 2;
+    for (var i = 0; i < forward; i++) {
+      final t = pickTarget(p);
+      if (t == null) break;
+      tip = t;
+      _claimAt(p, t);
+    }
+    if (tip == null) return;
+    for (var i = forward; i < n; i++) {
+      final next = pickNear(p, tip);
+      if (next == null) break;
+      _claimAt(p, next);
     }
   }
 
@@ -85,6 +129,11 @@ class Board {
   bool claim(int p, {bool attack = true}) {
     final t = pickTarget(p, attack: attack);
     if (t == null) return false;
+    _claimAt(p, t);
+    return true;
+  }
+
+  void _claimAt(int p, Point<int> t) {
     final opp = opponentOf(p);
     final wasOpp = get(t) == opp;
     _set(t, p);
@@ -93,7 +142,6 @@ class Board {
         _set(c, empty);
       }
     }
-    return true;
   }
 
   List<Point<int>> _cutOff(int p) {

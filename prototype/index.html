@@ -139,10 +139,46 @@ function lexLess(a          , b          ) {
   return false;
 }
 
+/**
+ * Następna kratka grotu wokół [tip]: najbliżej grotu, w tej samej odległości najpierw kratka przeciwnika,
+ * potem bliżej rzędu własnej bazy (grot poszerza się na boki i do tyłu, nie wbija się dalej), potem bliżej środka.
+ */
+function pickNear(b       , p       , tip      )              {
+  const opp = opponent(p);
+  const py = b.bases[p][1];
+  const mid = Math.floor(b.w / 2);
+  const leftFirst = (x        ) => (p === PLAYER_A ? x : b.w - 1 - x);
+  let best              = null;
+  let bestKey                  = null;
+  for (let y = 0; y < b.h; y++) {
+    for (let x = 0; x < b.w; x++) {
+      const c       = [x, y];
+      const owner = get(b, c);
+      if (owner === p || isBase(b, c)) continue;
+      if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
+      const key = [
+        Math.abs(x - tip[0]) + Math.abs(y - tip[1]),
+        owner === opp ? 0 : 1,
+        Math.abs(y - py),
+        Math.abs(x - mid),
+        leftFirst(x),
+      ];
+      if (!bestKey || lexLess(key, bestKey)) {
+        best = c;
+        bestKey = key;
+      }
+    }
+  }
+  return best;
+}
+
 /** Gracz p zajmuje jedną kratkę według reguły wyboru. Zwraca listę zmienionych kratek. */
 function claim(b       , p       , attack = true)           {
   const target = pickTarget(b, p, attack);
-  if (!target) return [];
+  return target ? claimAt(b, p, target) : [];
+}
+
+function claimAt(b       , p       , target      )           {
   const opp = opponent(p);
   const wasOpp = get(b, target) === opp;
   set(b, target, p);
@@ -159,10 +195,26 @@ function claim(b       , p       , attack = true)           {
 /** Wzrost automatyczny (tryb Moment): jedna pusta kratka. */
 const grow = (b       , p       )           => claim(b, p, false);
 
-/** Gracz p zajmuje n kratek po kolei, atakując front. */
+/**
+ * Wygrany Moment (i bonus): gracz p zajmuje n kratek. Połowa (w górę) idzie do przodu według reguły ataku
+ * (pickTarget), reszta poszerza front wokół najdalej wysuniętej z nich (pickNear). ADR 0007.
+ */
 function claimMany(b       , p       , n        )           {
   const out           = [];
-  for (let i = 0; i < n; i++) out.push(...claim(b, p));
+  let tip              = null;
+  const forward = Math.ceil(n / 2);
+  for (let i = 0; i < forward; i++) {
+    const t = pickTarget(b, p);
+    if (!t) break;
+    tip = t;
+    out.push(...claimAt(b, p, t));
+  }
+  if (!tip) return out;
+  for (let i = forward; i < n; i++) {
+    const next = pickNear(b, p, tip);
+    if (!next) break;
+    out.push(...claimAt(b, p, next));
+  }
   return out;
 }
 

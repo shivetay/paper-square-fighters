@@ -101,10 +101,46 @@ function lexLess(a: number[], b: number[]) {
   return false;
 }
 
+/**
+ * Następna kratka grotu wokół [tip]: najbliżej grotu, w tej samej odległości najpierw kratka przeciwnika,
+ * potem bliżej rzędu własnej bazy (grot poszerza się na boki i do tyłu, nie wbija się dalej), potem bliżej środka.
+ */
+export function pickNear(b: Board, p: Owner, tip: Cell): Cell | null {
+  const opp = opponent(p);
+  const py = b.bases[p][1];
+  const mid = Math.floor(b.w / 2);
+  const leftFirst = (x: number) => (p === PLAYER_A ? x : b.w - 1 - x);
+  let best: Cell | null = null;
+  let bestKey: number[] | null = null;
+  for (let y = 0; y < b.h; y++) {
+    for (let x = 0; x < b.w; x++) {
+      const c: Cell = [x, y];
+      const owner = get(b, c);
+      if (owner === p || isBase(b, c)) continue;
+      if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
+      const key = [
+        Math.abs(x - tip[0]) + Math.abs(y - tip[1]),
+        owner === opp ? 0 : 1,
+        Math.abs(y - py),
+        Math.abs(x - mid),
+        leftFirst(x),
+      ];
+      if (!bestKey || lexLess(key, bestKey)) {
+        best = c;
+        bestKey = key;
+      }
+    }
+  }
+  return best;
+}
+
 /** Gracz p zajmuje jedną kratkę według reguły wyboru. Zwraca listę zmienionych kratek. */
 export function claim(b: Board, p: Owner, attack = true): Change[] {
   const target = pickTarget(b, p, attack);
-  if (!target) return [];
+  return target ? claimAt(b, p, target) : [];
+}
+
+function claimAt(b: Board, p: Owner, target: Cell): Change[] {
   const opp = opponent(p);
   const wasOpp = get(b, target) === opp;
   set(b, target, p);
@@ -121,10 +157,26 @@ export function claim(b: Board, p: Owner, attack = true): Change[] {
 /** Wzrost automatyczny (tryb Moment): jedna pusta kratka. */
 export const grow = (b: Board, p: Owner): Change[] => claim(b, p, false);
 
-/** Gracz p zajmuje n kratek po kolei, atakując front. */
+/**
+ * Wygrany Moment (i bonus): gracz p zajmuje n kratek. Połowa (w górę) idzie do przodu według reguły ataku
+ * (pickTarget), reszta poszerza front wokół najdalej wysuniętej z nich (pickNear). ADR 0007.
+ */
 export function claimMany(b: Board, p: Owner, n: number): Change[] {
   const out: Change[] = [];
-  for (let i = 0; i < n; i++) out.push(...claim(b, p));
+  let tip: Cell | null = null;
+  const forward = Math.ceil(n / 2);
+  for (let i = 0; i < forward; i++) {
+    const t = pickTarget(b, p);
+    if (!t) break;
+    tip = t;
+    out.push(...claimAt(b, p, t));
+  }
+  if (!tip) return out;
+  for (let i = forward; i < n; i++) {
+    const next = pickNear(b, p, tip);
+    if (!next) break;
+    out.push(...claimAt(b, p, next));
+  }
   return out;
 }
 

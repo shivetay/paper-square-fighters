@@ -4,6 +4,7 @@
 import {
   Board,
   Change,
+  claim,
   claimMany,
   createBoard,
   grow,
@@ -374,7 +375,8 @@ function loopFrenzy(d: nkruntime.MatchDispatcher, tick: number, state: State, sl
     for (const s of order) {
       if (s.pending <= 0) continue;
       s.pending--;
-      changes.push(...claimMany(state.board, s.side, perTap));
+      // Szał: każda kratka z tapu według zwykłej reguły ataku (bez grotu z Momentu).
+      for (let k = 0; k < perTap; k++) changes.push(...claim(state.board, s.side));
     }
   }
   broadcastDelta(d, tick, state, changes);
