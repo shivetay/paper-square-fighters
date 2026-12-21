@@ -80,7 +80,9 @@ class NakamaService {
     final sub = _socket.onMatchmakerMatched.listen((m) {
       if (!matched.isCompleted && m.matchId != null) matched.complete(m.matchId);
     });
-    final ticket = await _socket.addMatchmaker(minCount: 2, maxCount: 2, query: '*', stringProperties: {'mode': mode.name});
+    // Osobna kolejka na tryb: dobiera tylko zgłoszenia z tym samym `mode`.
+    final ticket = await _socket.addMatchmaker(
+        minCount: 2, maxCount: 2, query: '+properties.mode:${mode.name}', stringProperties: {'mode': mode.name});
     String id;
     var vsBot = false;
     try {

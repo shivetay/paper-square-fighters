@@ -6,6 +6,7 @@
 // a do kolejki wraca ten, kto potwierdził (ADR 0006).
 // Tryb Szał (ADR 0009): dwóch graczy w kolejce Szału, szybszy wysyła paczki {n} ponad limit (n = 50, 13 paczek
 // na sekundę) i musi wygrać, ale serwer przyjmuje od niego najwyżej 12 tapów/s. Potem mecz Szału z botem.
+// Gracz Momentu i gracz Szału w kolejce w tej samej chwili nie trafiają do jednego meczu.
 // Wymaga działającego serwera (server/run-local.ps1). Użycie: dart run tool/online_smoke.dart [host]
 
 import 'dart:async';
@@ -58,6 +59,7 @@ Future<void> main(List<String> args) async {
     await p.net.close();
   }
   await _dropScenario(host);
+  await _separateQueues(host);
   await _frenzyScenario(host);
   await _frenzyBotScenario(host);
   stdout.writeln('OK');
@@ -87,6 +89,22 @@ Future<void> _dropScenario(String host) async {
   }
 }
 
+/// Gracz Momentu i gracz Szału w kolejce jednocześnie: matchmaker ich nie paruje, obaj dostają bota.
+Future<void> _separateQueues(String host) async {
+  final nets = [NakamaService(host), NakamaService(host)];
+  for (final n in nets) {
+    await n.connect();
+  }
+  const wait = Duration(seconds: 5);
+  final vsBot = await Future.wait(
+      [nets[0].findMatch(mode: GameMode.moment, wait: wait), nets[1].findMatch(mode: GameMode.frenzy, wait: wait)]);
+  if (vsBot.any((b) => !b)) _fail('matchmaker sparował gracza Momentu z graczem Szału');
+  stdout.writeln('osobne kolejki Momentu i Szału: OK');
+  for (final n in nets) {
+    await n.close();
+  }
+}
+
 /// Szał: szybki gracz zalewa serwer paczkami ponad limit, wolny tapuje 3 razy na sekundę.
 Future<void> _frenzyScenario(String host) async {
   final fast = _FrenzyPlayer('szybki', NakamaService(host), every: const Duration(milliseconds: 77), n: 50);
@@ -101,8 +119,9 @@ Future<void> _frenzyScenario(String host) async {
   final result = await fast.result.future.timeout(const Duration(seconds: 60));
   stdout.writeln('Szał: ${result['reason']}, najszybsze tempo przyjęte przez serwer: ${fast.maxRate} kratek/s');
   if (result['winner'] != fast.net.userId) _fail('w Szale szybszy gracz powinien wygrać');
-  // Bez limitu byłoby ok. 24/s (12 paczek po 2). Pomiar po stronie klienta łapie czasem 11 ticków, stąd zapas.
-  if (fast.maxRate > 14) _fail('serwer przyjął więcej niż 12 tapów/s: ${fast.maxRate}');
+  // Bez limitu tapów byłoby ok. 24/s (12 paczek po 2). Okno 1 s mierzone u klienta po czasie odbioru obejmuje
+  // czasem 11–12 ticków serwera, a tapy z brzegu okna serwera dochodzą do 2 na tick, stąd zapas do 16.
+  if (fast.maxRate > 16) _fail('serwer przyjął więcej niż 12 tapów/s: ${fast.maxRate}');
   if (fast.maxRate < 8) _fail('serwer przyjął za mało tapów: ${fast.maxRate}/s');
   stdout.writeln('Szał: szybszy wygrywa, limit 12 tapów/s działa: OK');
   for (final p in players) {
