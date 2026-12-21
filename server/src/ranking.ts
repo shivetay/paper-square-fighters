@@ -49,7 +49,9 @@ export interface RankedPlayer {
   flagged: boolean; // flaga autoklikera w Szale
 }
 
-export type PointsResult = { [userId: string]: { gained: number; total: number } };
+/** Powód meczu bez punktów mimo wyniku: limit pary albo flaga autoklikera. */
+export type PointsBlock = 'pair_limit' | 'flagged';
+export type PointsResult = { [userId: string]: { gained: number; total: number; blocked?: PointsBlock } };
 
 /**
  * Zapisuje punkty meczu rankingowego i zwraca pole `points` do RESULT.
@@ -66,13 +68,14 @@ export function awardRankedPoints(
 ): PointsResult | null {
   const board = LEADERBOARDS[mode];
   try {
-    let scoring = true;
+    let blocked: PointsBlock | undefined;
     if (players.some((p) => p.flagged)) {
-      scoring = false;
+      blocked = 'flagged';
       logger.warn(`Ranking: mecz ${matchId} bez punktów, flaga autoklikera do przeglądu`);
-    } else {
-      scoring = claimPairSlot(nk, `${mode}_${pairKey(players[0].userId, players[1].userId)}`, now);
+    } else if (!claimPairSlot(nk, `${mode}_${pairKey(players[0].userId, players[1].userId)}`, now)) {
+      blocked = 'pair_limit';
     }
+    const scoring = blocked === undefined;
     const out: PointsResult = {};
     for (const p of players) {
       const gained = scoring ? pointsFor(p.userId, winnerId) : 0;
@@ -81,7 +84,7 @@ export function awardRankedPoints(
       const total = gained > 0
         ? nk.leaderboardRecordWrite(board, p.userId, p.username, gained, winnerId === p.userId ? 1 : 0).score
         : currentScore(nk, board, p.userId);
-      out[p.userId] = { gained, total };
+      out[p.userId] = blocked ? { gained, total, blocked } : { gained, total };
     }
     return out;
   } catch (e) {

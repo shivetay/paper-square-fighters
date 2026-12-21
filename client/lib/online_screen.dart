@@ -189,7 +189,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
           // Punkty tylko w meczu rankingowym (ADR 0011); liczy i zapisuje je serwer.
           final points = matchPoints(b, net.userId);
           _resultCard = Timer(const Duration(milliseconds: 800),
-              () => _showResult(result, reason, points == null ? null : pointsLine(points.gained, points.total)));
+              () => _showResult(result, reason, points == null ? null : pointsLine(points.gained, points.total, points.blocked)));
       }
     });
   }

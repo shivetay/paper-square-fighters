@@ -30,7 +30,9 @@ i ligi są dla niego zbyt skomplikowane na tę skalę. Żaden kod rankingu nie j
   [ADR 0009](0009-tryb-szal-ciagle-tapowanie.md), punkt 7), nie daje punktów nikomu. Log do przeglądu
   bez danych osobowych.
 - **Wiadomość `RESULT` (opcode 4)** w meczu rankingowym dostaje pole
-  `points: {<userId>: {gained, total}}`. Ekran wyniku pokazuje np. „+3 · 42 pts”.
+  `points: {<userId>: {gained, total, blocked?}}`. Ekran wyniku pokazuje np. „+3 · 42 pts”.
+  Gdy mecz nie dał punktów przez limit pary albo flagę autoklikera, `blocked` (`pair_limit`/`flagged`)
+  dopisuje powód: „+0 · 42 pts (pair limit)”, „+0 · 42 pts (under review)”.
 - **Ekran rankingu w kliencie:** zakładki Moment / Frenzy, nagłówek z bieżącym rokiem, top 100
   i własna pozycja z sąsiadami. Wiersz: miejsce, nick, punkty, wygrane. Własny wiersz zakreślony.
   Bez serwera pokazuje kartkę „No connection”. Pasek w menu pokazuje własne punkty w trybie wybranym

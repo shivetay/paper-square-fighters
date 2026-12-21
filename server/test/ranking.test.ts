@@ -144,7 +144,10 @@ test('czwarty mecz pary w ciągu doby gra się bez punktów, po dobie punkty wra
   const t0 = 10 * HOUR;
   for (let i = 0; i < 3; i++) awardRankedPoints(f.nk, log, `m${i}`, 'moment', players(), 'u-a', t0 + i * HOUR);
   const fourth = awardRankedPoints(f.nk, log, 'm4', 'moment', players(), 'u-a', t0 + 3 * HOUR);
-  assert.deepEqual(fourth, { 'u-a': { gained: 0, total: 9 }, 'u-b': { gained: 0, total: 0 } });
+  assert.deepEqual(fourth, {
+    'u-a': { gained: 0, total: 9, blocked: 'pair_limit' },
+    'u-b': { gained: 0, total: 0, blocked: 'pair_limit' },
+  });
   // Limit liczy się osobno dla każdej tablicy: Szał tej samej pary ma własny licznik.
   const frenzy = awardRankedPoints(f.nk, log, 'm5', 'frenzy', players(), 'u-a', t0 + 3 * HOUR);
   assert.equal(frenzy!['u-a'].gained, 3);
@@ -165,7 +168,10 @@ test('flaga autoklikera u któregokolwiek gracza: zero punktów dla obu i log be
   const f = fakeNk();
   const { log, lines } = fakeLog();
   const pts = awardRankedPoints(f.nk, log, 'mecz-7', 'frenzy', players(false, true), 'u-a', 1000);
-  assert.deepEqual(pts, { 'u-a': { gained: 0, total: 0 }, 'u-b': { gained: 0, total: 0 } });
+  assert.deepEqual(pts, {
+    'u-a': { gained: 0, total: 0, blocked: 'flagged' },
+    'u-b': { gained: 0, total: 0, blocked: 'flagged' },
+  });
   assert.deepEqual(f.writes, []);
   assert.equal(lines.length, 1);
   assert.match(lines[0], /mecz-7/);

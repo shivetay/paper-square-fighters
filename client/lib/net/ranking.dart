@@ -100,9 +100,22 @@ class NakamaRanking implements RankingSource {
   }
 }
 
-/// Punkty gracza z RESULT meczu rankingowego: `points: {<userId>: {gained, total}}`.
+/// Powód meczu bez punktów mimo wyniku; te same wartości co PointsBlock w server/src/ranking.ts.
+enum PointsBlock {
+  pairLimit('pair_limit', 'pair limit'),
+  flagged('flagged', 'under review');
+
+  const PointsBlock(this.wire, this.label);
+
+  final String wire; // wartość pola `blocked` w RESULT
+  final String label; // dopisek na kartce wyniku
+
+  static PointsBlock? parse(Object? v) => values.where((b) => b.wire == v).firstOrNull;
+}
+
+/// Punkty gracza z RESULT meczu rankingowego: `points: {<userId>: {gained, total, blocked?}}`.
 /// null w meczu bez punktów (bot, wyzwanie) albo gdy serwer nie zdołał zapisać wyniku.
-({int gained, int total})? matchPoints(Map<String, dynamic> result, String userId) {
+({int gained, int total, PointsBlock? blocked})? matchPoints(Map<String, dynamic> result, String userId) {
   final all = result['points'];
   if (all is! Map) return null;
   final mine = all[userId];
@@ -110,11 +123,12 @@ class NakamaRanking implements RankingSource {
   final gained = mine['gained'];
   final total = mine['total'];
   if (gained is! num || total is! num) return null;
-  return (gained: gained.toInt(), total: total.toInt());
+  return (gained: gained.toInt(), total: total.toInt(), blocked: PointsBlock.parse(mine['blocked']));
 }
 
 /// „42 pts”, „1 pt”.
 String pointsText(int points) => points == 1 ? '1 pt' : '$points pts';
 
-/// Linia na kartce wyniku: „+3 · 42 pts”.
-String pointsLine(int gained, int total) => '+$gained · ${pointsText(total)}';
+/// Linia na kartce wyniku: „+3 · 42 pts”, a przy meczu bez punktów z powodem „+0 · 42 pts (pair limit)”.
+String pointsLine(int gained, int total, [PointsBlock? blocked]) =>
+    '+$gained · ${pointsText(total)}${blocked == null ? '' : ' (${blocked.label})'}';

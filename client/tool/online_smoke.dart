@@ -73,7 +73,7 @@ Future<void> main(List<String> args) async {
 void _expectPoints(Map<String, dynamic> result, String winner, String loser, String mode) {
   final w = matchPoints(result, winner);
   final l = matchPoints(result, loser);
-  if (w != (gained: 3, total: 3) || l != (gained: 0, total: 0)) _fail('$mode: złe punkty rankingu w RESULT: $result');
+  if (w != (gained: 3, total: 3, blocked: null) || l != (gained: 0, total: 0, blocked: null)) _fail('$mode: złe punkty rankingu w RESULT: $result');
   stdout.writeln('$mode: punkty rankingu w RESULT (+3 zwycięzca, 0 przegrany): OK');
 }
 

@@ -61,8 +61,30 @@ void main() {
         'rival': {'gained': 0, 'total': 7},
       },
     };
-    expect(matchPoints(body, 'me'), (gained: 3, total: 42));
-    expect(matchPoints(body, 'rival'), (gained: 0, total: 7));
+    expect(matchPoints(body, 'me'), (gained: 3, total: 42, blocked: null));
+    expect(matchPoints(body, 'rival'), (gained: 0, total: 7, blocked: null));
+    expect(
+        matchPoints({
+          'points': {
+            'me': {'gained': 0, 'total': 9, 'blocked': 'pair_limit'},
+          },
+        }, 'me'),
+        (gained: 0, total: 9, blocked: PointsBlock.pairLimit));
+    expect(
+        matchPoints({
+          'points': {
+            'me': {'gained': 0, 'total': 9, 'blocked': 'flagged'},
+          },
+        }, 'me'),
+        (gained: 0, total: 9, blocked: PointsBlock.flagged));
+    expect(
+        matchPoints({
+          'points': {
+            'me': {'gained': 0, 'total': 9, 'blocked': 'cokolwiek'},
+          },
+        }, 'me'),
+        (gained: 0, total: 9, blocked: null),
+        reason: 'nieznany powód pomijamy');
     expect(matchPoints(body, 'obcy'), isNull);
     expect(matchPoints({'winner': 'me', 'reason': 'ko'}, 'me'), isNull, reason: 'mecz z botem albo wyzwanie');
     expect(
@@ -77,6 +99,8 @@ void main() {
   test('napisy punktów', () {
     expect(pointsLine(3, 42), '+3 · 42 pts');
     expect(pointsLine(0, 1), '+0 · 1 pt');
+    expect(pointsLine(0, 9, PointsBlock.pairLimit), '+0 · 9 pts (pair limit)');
+    expect(pointsLine(0, 9, PointsBlock.flagged), '+0 · 9 pts (under review)');
     expect(leaderboardFor(GameMode.moment), 'moment_points');
     expect(leaderboardFor(GameMode.frenzy), 'frenzy_points');
   });
