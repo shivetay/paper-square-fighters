@@ -109,21 +109,44 @@ void main() {
     expect(patrick.first.paragraphs.map((p) => p.text).join('\n'), contains('SIL OPEN FONT LICENSE'));
   });
 
-  testWidgets('kartka z komunikatem zamyka się przyciskiem', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) => TextButton(
-          onPressed: () => showTornNote(context, title: 'Brak połączenia', message: 'Spróbuj za chwilę.'),
-          child: const Text('pokaż'),
-        ),
-      ),
-    ));
-    await tester.tap(find.text('pokaż'));
-    await tester.pumpAndSettle();
-    expect(find.text('Brak połączenia'), findsOneWidget);
+  // Rozmiary i skale z review #56: na niskim ekranie z dużym tekstem „OK” wychodziło poza ekran.
+  for (final (size, scale) in [
+    (const Size(375, 812), 1.0),
+    (const Size(568, 320), 1.3),
+    (const Size(812, 300), 1.3),
+    (const Size(375, 480), 2.0),
+    (const Size(812, 375), 2.0),
+  ]) {
+    testWidgets('kartka „Brak połączenia” mieści OK na ekranie ${size.width.toInt()}×${size.height.toInt()} '
+        'przy skali tekstu $scale', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    await tester.tap(find.bySemanticsLabel('OK'));
-    await tester.pumpAndSettle();
-    expect(find.text('Brak połączenia'), findsNothing);
-  });
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showTornNote(context,
+                title: 'Brak połączenia', message: 'Nie udało się połączyć z serwerem. Spróbuj za chwilę.'),
+            child: const Text('pokaż'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('pokaż'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull); // bez przepełnienia układu
+      expect(find.text('Brak połączenia'), findsOneWidget);
+
+      final ok = tester.getRect(find.bySemanticsLabel('OK'));
+      expect(ok.top >= 0 && ok.bottom <= size.height && ok.left >= 0 && ok.right <= size.width, isTrue,
+          reason: 'OK poza ekranem: $ok');
+      expect(ok.width >= 48 && ok.height >= 48, isTrue);
+
+      await tester.tap(find.bySemanticsLabel('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Brak połączenia'), findsNothing);
+    });
+  }
 }

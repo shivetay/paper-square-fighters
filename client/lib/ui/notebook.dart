@@ -290,40 +290,56 @@ class _UnderlinePainter extends CustomPainter {
 }
 
 /// Komunikat na kartce wydartej z zeszytu. Zamyka się przyciskiem [button].
+/// Kartka mieści się w ekranie: przy niskim ekranie albo dużym tekście treść się przewija,
+/// a przycisk zostaje na dole kartki, zawsze widoczny.
 Future<void> showTornNote(BuildContext context, {required String title, required String message, String button = 'OK'}) =>
     showDialog<void>(
       context: context,
       barrierDismissible: false,
       barrierColor: Colors.black38,
-      builder: (context) => Center(
-        child: Transform.rotate(
-          angle: -0.03,
-          child: SizedBox(
-            width: 300,
-            child: CustomPaint(
-              painter: const _TornPagePainter(seed: 5),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(marginX + 12, 40, 20, 22),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: hand(30, color: inkB)),
-                      const SizedBox(height: 8),
-                      Text(message, style: hand(22, color: inkA)),
-                      const SizedBox(height: 20),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: InkButton(
-                          label: button,
-                          width: 120,
-                          seed: 19,
-                          onPressed: () => Navigator.pop(context),
-                        ),
+      builder: (context) => SafeArea(
+        child: LayoutBuilder(
+          builder: (context, box) => Center(
+            child: Transform.rotate(
+              angle: -0.03,
+              child: ConstrainedBox(
+                // Zapas na cień i obrót kartki.
+                constraints: BoxConstraints(maxWidth: min(300, box.maxWidth - 24), maxHeight: box.maxHeight - 24),
+                child: CustomPaint(
+                  painter: const _TornPagePainter(seed: 5),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(marginX + 12, 30, 20, 14),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Flexible(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(title, style: hand(30, color: inkB)),
+                                  const SizedBox(height: 8),
+                                  Text(message, style: hand(22, color: inkA)),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: InkButton(
+                              label: button,
+                              width: 120,
+                              seed: 19,
+                              onPressed: () => Navigator.pop(context),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
