@@ -74,8 +74,8 @@ class Board {
   /// Wzrost automatyczny (tryb Moment): jedna pusta kratka.
   bool grow(int p) => claim(p, attack: false);
 
-  /// Następna kratka grotu wokół [tip]: najbliżej grotu, w tej samej odległości najpierw kratka przeciwnika,
-  /// potem bliżej rzędu własnej bazy (grot poszerza się na boki i do tyłu), potem bliżej środka.
+  /// Kratka poszerzająca front wokół czubka [tip]: najbliżej czubka, w tej samej odległości najpierw kratka
+  /// przeciwnika, potem bliżej rzędu własnej bazy (front poszerza się na boki i do tyłu), potem bliżej środka.
   /// Ta sama reguła co `pickNear` w server/src/board.ts.
   Point<int>? pickNear(int p, Point<int> tip) {
     final opp = opponentOf(p);

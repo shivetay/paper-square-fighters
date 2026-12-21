@@ -59,7 +59,18 @@ test('DOBRZE (3 kratki): 2 do przodu i 1 na bok przy czubku', () => {
   assert.deepEqual(cells(b, PLAYER_A), ['5,15', '6,15', '6,16', '6,17']);
 });
 
-test('pierwsza kratka grotu to ta sama kratka co zwykły atak', () => {
+test('OK (2 kratki): 1 do przodu i 1 na bok; Moment Finałowy (10): 5 do przodu i 5 na boki', () => {
+  const b = createBoard();
+  claimMany(b, PLAYER_A, 2);
+  assert.deepEqual(cells(b, PLAYER_A), ['5,16', '6,16', '6,17']);
+  const c = createBoard();
+  claimMany(c, PLAYER_A, 10);
+  const all = cells(c, PLAYER_A);
+  assert.equal(all.length, 11);
+  assert.ok(['6,12', '6,13', '6,14', '6,15', '6,16'].every((x) => all.includes(x)), 'czubek 5 kratek do przodu');
+});
+
+test('pierwsza kratka z Momentu to ta sama kratka co zwykły atak', () => {
   const a = createBoard();
   const b = createBoard();
   for (let i = 0; i < 6; i++) grow(a, PLAYER_A), grow(b, PLAYER_A);

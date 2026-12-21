@@ -21,7 +21,16 @@ void main() {
     expect(cellsOf(b, playerA), ['5,15', '6,15', '6,16', '6,17']);
   });
 
-  test('pierwsza kratka grotu to ta sama kratka co zwykły atak', () {
+  test('OK (2 kratki): 1 do przodu i 1 na bok; Moment Finałowy (10): 5 do przodu i 5 na boki', () {
+    final b = Board()..claimMany(playerA, 2);
+    expect(cellsOf(b, playerA), ['5,16', '6,16', '6,17']);
+    final c = Board()..claimMany(playerA, 10);
+    final all = cellsOf(c, playerA);
+    expect(all.length, 11);
+    expect(['6,12', '6,13', '6,14', '6,15', '6,16'].every(all.contains), isTrue);
+  });
+
+  test('pierwsza kratka z Momentu to ta sama kratka co zwykły atak', () {
     final a = Board(), b = Board();
     for (var i = 0; i < 6; i++) {
       a.grow(playerA);

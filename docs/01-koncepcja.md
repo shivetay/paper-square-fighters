@@ -88,7 +88,7 @@ Ani wzrost automatyczny, ani wygrany Moment nie pozwalają wybrać kratki. Wybie
 
 Gdy pustych kratek na granicy brak, wzrost stoi. Front przesuwają tylko Momenty.
 
-**Atak** (kratki z wygranego Momentu, bonus za falstart, każdy tap w trybie Szał):
+**Atak** (każdy tap w trybie Szał oraz pierwsza kratka z wygranego Momentu i bonusu, zob. niżej):
 
 1. **Kratka przeciwnika** ma pierwszeństwo przed pustą.
 2. Spośród kandydatów ta **najbliżej bazy przeciwnika**.

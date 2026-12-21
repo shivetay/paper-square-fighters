@@ -440,7 +440,12 @@ class Match {
 
     const gainA = (out.winner === 0 ? out.cells : 0) + out.bonus[0];
     const gainB = (out.winner === 1 ? out.cells : 0) + out.bonus[1];
-    const changes = [...claimMany(this.board, PLAYER_A, gainA), ...claimMany(this.board, PLAYER_B, gainB)];
+    // Jak na serwerze (match.ts): najpierw kratki zwycięzcy, potem osobno bonusy za falstart. claimMany dzieli
+    // kratki na marsz do przodu i poszerzenie, więc jedno wywołanie z sumą dałoby inny kształt.
+    const changes = [];
+    if (out.winner !== null) changes.push(...claimMany(this.board, out.winner === 0 ? PLAYER_A : PLAYER_B, out.cells));
+    if (out.bonus[0]) changes.push(...claimMany(this.board, PLAYER_A, out.bonus[0]));
+    if (out.bonus[1]) changes.push(...claimMany(this.board, PLAYER_B, out.bonus[1]));
     events.push({ type: 'moment', a, b, winner: out.winner, gainA, gainB, changes });
     if (this.phase === 'finale') this.end(out.winner, 'finale');
   }
