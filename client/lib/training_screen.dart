@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'game/board.dart';
 import 'game/moment.dart';
 import 'ui/avatars.dart';
+import 'ui/countdown.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
@@ -93,7 +94,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     final ms = elapsed.inMilliseconds; // Ticker liczy od zera po każdym start()
     setState(() {
       _t = ms - countdownMs;
-      if (phase == Phase.countdown && _t >= 0) phase = Phase.fight;
+      if (phase == Phase.countdown && _t >= 0) {
+        phase = Phase.fight;
+        HapticFeedback.mediumImpact(); // START!
+      }
       if (phase == Phase.fight || phase == Phase.finale) _step();
     });
   }
@@ -191,7 +195,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     final double? ring =
         m == null || _t < m.startAt ? null : ((_t - m.startAt) / m.durationMs).clamp(0.0, 1.3).toDouble();
     final label = switch (phase) {
-      Phase.countdown => '${((-_t) / 1000).ceil()}',
+      Phase.countdown => '', // cyfry odliczania są na planszy
       Phase.fight => '0:${max(0, ((fightMs - _t) / 1000).ceil()).toString().padLeft(2, '0')}',
       Phase.finale => 'FINAŁ',
       Phase.end => 'KONIEC',
@@ -215,6 +219,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
               opacity: ring != null ? 0.7 : 1, // plansza przygasa w trakcie Momentu
               child: CustomPaint(painter: BoardPainter(board)),
             ),
+          ),
+          overlay: DoodleCountdown(
+            leftMs: phase == Phase.countdown ? -_t : null,
+            sinceStartMs: phase == Phase.fight ? _t : null,
           ),
           bottomHeight: 150 + 8 + 40,
           bottom: MatchBottomBar(

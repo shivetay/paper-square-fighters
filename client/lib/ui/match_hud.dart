@@ -68,6 +68,7 @@ class MatchLayout extends StatelessWidget {
     super.key,
     required this.top,
     required this.board,
+    this.overlay,
     required this.bottom,
     this.topHeight = 76,
     required this.bottomHeight,
@@ -75,6 +76,9 @@ class MatchLayout extends StatelessWidget {
 
   final Widget top;
   final Widget board;
+
+  /// Rysunek nad planszą, np. odliczanie. Nie przechwytuje dotyku.
+  final Widget? overlay;
   final Widget bottom;
   final double topHeight;
   final double bottomHeight;
@@ -85,7 +89,8 @@ class MatchLayout extends StatelessWidget {
           Column(
             children: [
               SizedBox(height: topHeight),
-              Expanded(child: Center(child: board)),
+              Expanded(
+                  child: Stack(children: [Center(child: board), if (overlay case final o?) Positioned.fill(child: o)])),
               SizedBox(height: bottomHeight),
             ],
           ),

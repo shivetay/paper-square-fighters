@@ -6,6 +6,7 @@ import 'package:paper_square_fighters/main.dart';
 import 'package:paper_square_fighters/menu_screen.dart';
 import 'package:paper_square_fighters/training_screen.dart';
 import 'package:paper_square_fighters/ui/avatars.dart';
+import 'package:paper_square_fighters/ui/countdown.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
 import 'package:paper_square_fighters/ui/painters.dart';
@@ -135,7 +136,8 @@ void main() {
     (const Size(375, 480), 2.0),
     (const Size(812, 375), 2.0),
   ]) {
-    testWidgets('kartka „Brak połączenia” mieści OK na ekranie ${size.width.toInt()}×${size.height.toInt()} '
+    testWidgets(
+        'kartka „Brak połączenia” mieści OK na ekranie ${size.width.toInt()}×${size.height.toInt()} '
         'przy skali tekstu $scale', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -188,15 +190,19 @@ void main() {
       final me = find.bySemanticsLabel('Ty');
       final bot = find.bySemanticsLabel('Przeciwnik: Bot');
       expect(tester.widget<DoodleAvatar>(find.descendant(of: me, matching: find.byType(DoodleAvatar))).index, 4);
-      expect(tester.widget<BotAvatar>(find.descendant(of: bot, matching: find.byType(BotAvatar))).face,
-          BotFace.neutral);
+      expect(
+          tester.widget<BotAvatar>(find.descendant(of: bot, matching: find.byType(BotAvatar))).face, BotFace.neutral);
       final meRect = tester.getRect(me), botRect = tester.getRect(bot);
       expect(meRect.left < 40 && meRect.bottom > 812 - 100, isTrue, reason: 'awatar gracza: $meRect');
       expect(botRect.right > 375 - 40 && botRect.top < 100, isTrue, reason: 'awatar bota: $botRect');
       await leave(tester);
     });
 
-    for (final (level, face) in [('easy', BotFace.friendly), ('normal', BotFace.neutral), ('hard', BotFace.terminator)]) {
+    for (final (level, face) in [
+      ('easy', BotFace.friendly),
+      ('normal', BotFace.neutral),
+      ('hard', BotFace.terminator)
+    ]) {
       testWidgets('bot na poziomie $level ma twarz ${face.name}', (tester) async {
         tester.view.physicalSize = const Size(375, 812);
         tester.view.devicePixelRatio = 1;
@@ -207,6 +213,23 @@ void main() {
         await leave(tester);
       });
     }
+
+    testWidgets('przed walką bazgrane 3, 2, 1, potem START! i plansza bez napisu', (tester) async {
+      await openMatch(tester);
+      Finder label(String text) =>
+          find.descendant(of: find.byType(DoodleCountdown), matching: find.bySemanticsLabel(text));
+      expect(label('3'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(label('2'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(label('1'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1000));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(label('Start'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: startShowMs));
+      expect(find.descendant(of: find.byType(DoodleCountdown), matching: find.byType(CustomPaint)), findsNothing);
+      await leave(tester);
+    });
 
     testWidgets('wiadomość z listy pokazuje dymek nad awatarem i blokuje kolejną na chwilę', (tester) async {
       await openMatch(tester);
@@ -262,7 +285,8 @@ void main() {
       (const Size(812, 300), 1.3),
       (const Size(812, 375), 1.0),
     ]) {
-      testWidgets('lista wiadomości mieści się i nie zasłania pola TAP $tapSize na '
+      testWidgets(
+          'lista wiadomości mieści się i nie zasłania pola TAP $tapSize na '
           '${size.width.toInt()}×${size.height.toInt()} przy skali $scale', (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
@@ -294,8 +318,7 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull); // bez przepełnienia układu
 
-        final sheet = tester.getRect(
-            find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TornPagePainter));
+        final sheet = tester.getRect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TornPagePainter));
         final tap = tester.getRect(find.byKey(const Key('tap')));
         expect(sheet.top >= 0 && sheet.left >= 0 && sheet.right <= size.width, isTrue, reason: 'kartka: $sheet');
         expect(sheet.overlaps(tap), isFalse, reason: 'kartka $sheet, pole TAP $tap');

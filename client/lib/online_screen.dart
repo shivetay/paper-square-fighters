@@ -11,6 +11,7 @@ import 'game/board.dart';
 import 'game/moment.dart' show Grade, gradeLabel;
 import 'net/nakama_service.dart';
 import 'ui/avatars.dart';
+import 'ui/countdown.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
@@ -45,6 +46,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   final board = Board();
   String status = 'Łączę z serwerem...';
   String phase = 'lobby';
+  int phaseStartedAt = 0; // czas serwera początku bieżącej fazy
   int phaseEndsAt = 0; // czas serwera końca odliczania lub walki
   int me = playerA;
   bool vsBot = false;
@@ -88,7 +90,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       switch (m.op) {
         case Op.phase:
           phase = b['phase'] as String;
-          phaseEndsAt = net.serverNow + ((b['seconds'] as num?) ?? 0).toInt() * 1000;
+          phaseStartedAt = net.serverNow;
+          phaseEndsAt = phaseStartedAt + ((b['seconds'] as num?) ?? 0).toInt() * 1000;
+          if (phase == 'fight') HapticFeedback.mediumImpact(); // START!
           final sides = (b['sides'] as Map?)?.cast<String, dynamic>() ?? {};
           if (sides.containsKey(net.userId)) me = (sides[net.userId] as num).toInt();
           vsBot = sides.containsKey('bot');
@@ -161,7 +165,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
             : ((now - m.startAt) / (m.perfectAt - m.startAt)).clamp(0.0, 1.3).toDouble();
     final secs = ((phaseEndsAt - now) / 1000).ceil().clamp(0, 99);
     final label = switch (phase) {
-      'countdown' => '$secs',
+      'countdown' => '', // cyfry odliczania są na planszy
       'fight' => '0:${secs.toString().padLeft(2, '0')}',
       'final' => 'FINAŁ',
       'end' => 'KONIEC',
@@ -191,6 +195,10 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               opacity: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
               child: CustomPaint(painter: BoardPainter(board, me: me)),
             ),
+          ),
+          overlay: DoodleCountdown(
+            leftMs: phase == 'countdown' ? phaseEndsAt - now : null,
+            sinceStartMs: phase == 'fight' ? now - phaseStartedAt : null,
           ),
           bottomHeight: 170 + 8 + 48,
           bottom: MatchBottomBar(
