@@ -38,7 +38,7 @@ export const PAIR_LIMIT = 3;
 export const PAIR_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** Historia par: storage tylko dla serwera (właściciel: użytkownik systemowy). */
 export const PAIR_COLLECTION = 'ranking_pairs';
-const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
+export const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
 
 /** Rodzaj meczu: punkty daje tylko mecz z matchmakera (dwóch ludzi). */
 export function matchKind(isPrivate: boolean, vsBot: boolean): MatchKind {
