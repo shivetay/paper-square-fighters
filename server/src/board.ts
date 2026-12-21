@@ -102,10 +102,11 @@ function lexLess(a: number[], b: number[]) {
 }
 
 /**
- * Następna kratka grotu wokół [tip]: najbliżej grotu, w tej samej odległości najpierw kratka przeciwnika,
- * potem bliżej rzędu własnej bazy (grot poszerza się na boki i do tyłu, nie wbija się dalej), potem bliżej środka.
+ * Kratka z boku: wypełnia piramidę pod czubkiem [tip], od podstawy. Najmniejsza suma rzędu od własnej bazy
+ * i odległości od kolumny czubka, potem kratka przeciwnika przed pustą, bliżej środka, lewa przed prawą.
+ * Zbocza rosną od krawędzi kartki w stronę czubka (ADR 0008).
  */
-export function pickNear(b: Board, p: Owner, tip: Cell): Cell | null {
+export function pickSlope(b: Board, p: Owner, tip: Cell): Cell | null {
   const opp = opponent(p);
   const py = b.bases[p][1];
   const mid = Math.floor(b.w / 2);
@@ -119,9 +120,8 @@ export function pickNear(b: Board, p: Owner, tip: Cell): Cell | null {
       if (owner === p || isBase(b, c)) continue;
       if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
       const key = [
-        Math.abs(x - tip[0]) + Math.abs(y - tip[1]),
+        Math.abs(y - py) + Math.abs(x - tip[0]),
         owner === opp ? 0 : 1,
-        Math.abs(y - py),
         Math.abs(x - mid),
         leftFirst(x),
       ];
@@ -158,13 +158,13 @@ function claimAt(b: Board, p: Owner, target: Cell): Change[] {
 export const grow = (b: Board, p: Owner): Change[] => claim(b, p, false);
 
 /**
- * Wygrany Moment (i bonus): gracz p zajmuje n kratek. Połowa (w górę) idzie do przodu według reguły ataku
- * (pickTarget), reszta poszerza front wokół najdalej wysuniętej z nich (pickNear). ADR 0007.
+ * Wygrany Moment (i bonus): gracz p zajmuje n kratek. ⅔ (w górę) idzie do przodu według reguły ataku
+ * (pickTarget), reszta wypełnia piramidę pod najdalej wysuniętą z nich (pickSlope). ADR 0007 i 0008.
  */
 export function claimMany(b: Board, p: Owner, n: number): Change[] {
   const out: Change[] = [];
   let tip: Cell | null = null;
-  const forward = Math.ceil(n / 2);
+  const forward = Math.ceil((2 * n) / 3); // PERFEKT 4+1, DOBRZE 2+1, OK 2+0 (ADR 0008)
   for (let i = 0; i < forward; i++) {
     const t = pickTarget(b, p);
     if (!t) break;
@@ -173,7 +173,7 @@ export function claimMany(b: Board, p: Owner, n: number): Change[] {
   }
   if (!tip) return out;
   for (let i = forward; i < n; i++) {
-    const next = pickNear(b, p, tip);
+    const next = pickSlope(b, p, tip);
     if (!next) break;
     out.push(...claimAt(b, p, next));
   }

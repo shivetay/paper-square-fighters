@@ -74,10 +74,10 @@ class Board {
   /// Wzrost automatyczny (tryb Moment): jedna pusta kratka.
   bool grow(int p) => claim(p, attack: false);
 
-  /// Następna kratka grotu wokół [tip]: najbliżej grotu, w tej samej odległości najpierw kratka przeciwnika,
-  /// potem bliżej rzędu własnej bazy (grot poszerza się na boki i do tyłu), potem bliżej środka.
-  /// Ta sama reguła co `pickNear` w server/src/board.ts.
-  Point<int>? pickNear(int p, Point<int> tip) {
+  /// Kratka z boku: wypełnia piramidę pod czubkiem [tip], od podstawy. Najmniejsza suma rzędu od własnej bazy
+  /// i odległości od kolumny czubka, potem kratka przeciwnika przed pustą, bliżej środka, lewa przed prawą.
+  /// Ta sama reguła co `pickSlope` w server/src/board.ts (ADR 0008).
+  Point<int>? pickSlope(int p, Point<int> tip) {
     final opp = opponentOf(p);
     final py = bases[p]!.y;
     final mid = w ~/ 2;
@@ -91,9 +91,8 @@ class Board {
         if (!_neighbours(c).any((n) => get(n) == p)) continue;
         final side = p == playerA ? x : w - 1 - x;
         final key = [
-          (x - tip.x).abs() + (y - tip.y).abs(),
+          (y - py).abs() + (x - tip.x).abs(),
           owner == opp ? 0 : 1,
-          (y - py).abs(),
           (x - mid).abs(),
           side,
         ];
@@ -106,11 +105,11 @@ class Board {
     return best;
   }
 
-  /// Wygrany Moment (i bonus): gracz [p] zajmuje [n] kratek. Połowa (w górę) idzie do przodu według reguły
-  /// ataku, reszta poszerza front wokół najdalej wysuniętej z nich. ADR 0007.
+  /// Wygrany Moment (i bonus): gracz [p] zajmuje [n] kratek. ⅔ (w górę) idzie do przodu według reguły
+  /// ataku, reszta wypełnia piramidę pod najdalej wysuniętą z nich. ADR 0007 i 0008.
   void claimMany(int p, int n) {
     Point<int>? tip;
-    final forward = (n + 1) ~/ 2;
+    final forward = (2 * n + 2) ~/ 3; // ⌈2n/3⌉: PERFEKT 4+1, DOBRZE 2+1, OK 2+0 (ADR 0008)
     for (var i = 0; i < forward; i++) {
       final t = pickTarget(p);
       if (t == null) break;
@@ -119,7 +118,7 @@ class Board {
     }
     if (tip == null) return;
     for (var i = forward; i < n; i++) {
-      final next = pickNear(p, tip);
+      final next = pickSlope(p, tip);
       if (next == null) break;
       _claimAt(p, next);
     }

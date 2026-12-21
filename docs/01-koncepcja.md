@@ -95,14 +95,14 @@ Gdy pustych kratek na granicy brak, wzrost stoi. Front przesuwają tylko Momenty
 2. Spośród kandydatów ta **najbliżej bazy przeciwnika**.
 3. Remis: bliżej środka, potem lewa przed prawą.
 
-**Kratki z wygranego Momentu** (i z bonusu za falstart) idzie połowa do przodu, reszta na boki ([ADR 0007](adr/0007-kratki-z-momentu-do-przodu-i-na-boki.md)):
+**Kratki z wygranego Momentu** (i z bonusu za falstart): ⅔ idzie do przodu, reszta buduje piramidę pod czubkiem ([ADR 0007](adr/0007-kratki-z-momentu-do-przodu-i-na-boki.md), [ADR 0008](adr/0008-wzrost-rzedami-od-bazy.md)):
 
-1. Pierwsze ⌈n/2⌉ kratek po kolei według reguły ataku powyżej. Ostatnia z nich to czubek.
-2. Pozostałe kratki z granicy najbliżej czubka. Przy remisie kratka przeciwnika przed pustą, potem bliżej rzędu własnej bazy, bliżej środka, lewa przed prawą.
+1. Pierwsze ⌈2n/3⌉ kratek po kolei według reguły ataku powyżej. Ostatnia z nich to czubek.
+2. Pozostałe kratki z granicy o najmniejszej sumie: rząd od własnej bazy + odległość od kolumny czubka. Piramida wypełnia się od podstawy, a jej zbocza rosną od krawędzi kartki w stronę czubka. Przy remisie kratka przeciwnika przed pustą, potem bliżej środka, lewa przed prawą.
 
-PERFEKT daje więc 3 kratki do przodu i 2 na boki przy czubku, DOBRZE 2 i 1, OK 1 i 1. Front się poszerza, a nie wbija linię. W trybie Szał każdy tap to jedna kratka według reguły ataku.
+PERFEKT daje więc 4 kratki do przodu i 1 do piramidy, DOBRZE 2 i 1, OK 2 i 0. W trybie Szał każdy tap to jedna kratka według reguły ataku.
 
-Symulacja (300 meczów z botem na scenariusz, ze wzrostem rzędami) pokazuje, że przy wyrównanych Momentach mecz prawie zawsze kończy się na punkty (np. 52:38), a nokaut jest nagrodą za wyraźną przewagę: gracz dużo precyzyjniejszy od rywala nokautuje w mniej więcej co drugim meczu, średnio po ok. 28 s.
+Symulacja (300 meczów z botem na scenariusz, ze wzrostem rzędami) pokazuje, że przy wyrównanych Momentach mecz zwykle kończy się na punkty (np. 50:36, nokaut w ok. 1 na 10 meczów), a nokaut jest nagrodą za przewagę: gracz dużo precyzyjniejszy od rywala nokautuje w ok. 4 na 5 meczów, średnio po ok. 25 s.
 
 ### Kratka przejęta
 

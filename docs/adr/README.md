@@ -15,5 +15,5 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0004 | [Płatności: zakupy w sklepach i reklamy AdMob z weryfikacją na serwerze](0004-platnosci-sklepy-i-reklamy-ssv.md) | proponowany | 2026-12-20 |
 | 0005 | [Wydania Android przez GitHub Actions na test wewnętrzny Google Play](0005-wydania-android-test-wewnetrzny.md) | proponowany | 2026-12-21 |
 | 0006 | [Potwierdzenie gotowości 5 s przed meczem z matchmakera](0006-potwierdzenie-gotowosci-przed-meczem.md) | przyjęty | 2026-12-21 |
-| 0007 | [Kratki z wygranego Momentu: połowa do przodu, reszta na boki](0007-kratki-z-momentu-do-przodu-i-na-boki.md) | przyjęty | 2026-12-21 |
-| 0008 | [Wzrost automatyczny rzędami od bazy](0008-wzrost-rzedami-od-bazy.md) | przyjęty | 2026-12-21 |
+| 0007 | [Kratki z wygranego Momentu: połowa do przodu, reszta na boki](0007-kratki-z-momentu-do-przodu-i-na-boki.md) | przyjęty, częściowo zastąpiony przez 0008 | 2026-12-21 |
+| 0008 | [Wzrost rzędami od bazy i piramida z kratek z Momentu](0008-wzrost-rzedami-od-bazy.md) | przyjęty | 2026-12-21 |

@@ -1,6 +1,6 @@
 # ADR 0007: Kratki z wygranego Momentu: połowa do przodu, reszta na boki
 
-- **Status:** przyjęty
+- **Status:** przyjęty; podział kratek i kratki z boku zastąpione przez [ADR 0008](0008-wzrost-rzedami-od-bazy.md)
 - **Data:** 2026-12-21
 - **Issue:** brak
 

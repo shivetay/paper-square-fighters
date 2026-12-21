@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claim as applyTap, claimMany, createBoard, get, grow, isKnockedOut, PLAYER_A, PLAYER_B, score } from '../src/board';
+import { claim as applyTap, claimMany, createBoard, pickSlope, get, grow, isKnockedOut, PLAYER_A, PLAYER_B, score } from '../src/board';
 
 test('pierwszy tap A idzie prosto w stronę bazy B', () => {
   const b = createBoard();
@@ -40,23 +40,23 @@ test('wzrost automatyczny nie zajmuje kratek przeciwnika i staje na froncie', ()
   assert.ok(!isKnockedOut(b, PLAYER_A) && !isKnockedOut(b, PLAYER_B));
 });
 
-// Kratki z wygranego Momentu: połowa do przodu, reszta na boki przy czubku (ADR 0007). Te same przypadki są w client/test/board_test.dart.
+// Kratki z wygranego Momentu: połowa do przodu (ADR 0007), reszta w piramidę pod czubkiem (ADR 0008). Te same przypadki są w client/test/board_test.dart.
 const cells = (b: ReturnType<typeof createBoard>, p: number) =>
   b.cells.flatMap((o, i) => (o === p ? [`${i % b.w},${Math.floor(i / b.w)}`] : [])).sort();
 
-test('PERFEKT na pustej planszy: 3 kratki do przodu, 2 na boki przy czubku, a nie sama linia', () => {
+test('PERFEKT na pustej planszy: 4 kratki do przodu, 1 na bok u podstawy piramidy', () => {
   const b = createBoard();
   claimMany(b, PLAYER_A, 5);
-  assert.deepEqual(cells(b, PLAYER_A), ['5,14', '6,14', '6,15', '6,16', '6,17', '7,14']);
+  assert.deepEqual(cells(b, PLAYER_A), ['5,17', '6,13', '6,14', '6,15', '6,16', '6,17']);
   const c = createBoard();
   claimMany(c, PLAYER_B, 5);
-  assert.deepEqual(cells(c, PLAYER_B), ['5,3', '6,0', '6,1', '6,2', '6,3', '7,3']);
+  assert.deepEqual(cells(c, PLAYER_B), ['6,0', '6,1', '6,2', '6,3', '6,4', '7,0']);
 });
 
-test('DOBRZE (3 kratki): 2 do przodu i 1 na bok przy czubku', () => {
+test('DOBRZE (3 kratki): 2 do przodu i 1 na bok u podstawy', () => {
   const b = createBoard();
   claimMany(b, PLAYER_A, 3);
-  assert.deepEqual(cells(b, PLAYER_A), ['5,15', '6,15', '6,16', '6,17']);
+  assert.deepEqual(cells(b, PLAYER_A), ['5,17', '6,15', '6,16', '6,17']);
 });
 
 test('pierwsza kratka grotu to ta sama kratka co zwykły atak', () => {
@@ -68,19 +68,22 @@ test('pierwsza kratka grotu to ta sama kratka co zwykły atak', () => {
   assert.deepEqual(a.cells, b.cells);
 });
 
-test('w grocie kratka przeciwnika ma pierwszeństwo przed pustą w tej samej odległości', () => {
+test('kratka z boku: przy tym samym poziomie piramidy kratka przeciwnika przed pustą', () => {
   const b = createBoard();
-  // A ma kolumnę do rzędu 10, B stoi tuż obok czubka, po lewej i z przodu.
-  for (let y = 10; y <= 16; y++) b.cells[y * b.w + 6] = PLAYER_A;
-  for (let y = 1; y <= 9; y++) b.cells[y * b.w + 6] = PLAYER_B;
-  for (let y = 1; y <= 9; y++) b.cells[y * b.w + 5] = PLAYER_B;
-  b.cells[9 * b.w + 5] = PLAYER_B;
-  b.cells[10 * b.w + 5] = PLAYER_B;
-  claimMany(b, PLAYER_A, 2);
-  // Czubek: kratka B przed kolumną (6,9). Druga: (5,9) B obok czubka, a nie pusta (7,9).
-  assert.equal(get(b, [6, 9]), PLAYER_A);
-  assert.equal(get(b, [5, 9]), PLAYER_A);
-  assert.equal(get(b, [7, 9]), 0);
+  b.cells[16 * b.w + 6] = PLAYER_A; // czubek (6,15) po 2 kratkach do przodu
+  b.cells[15 * b.w + 6] = PLAYER_A;
+  assert.deepEqual(pickSlope(b, PLAYER_A, [6, 15]), [5, 17], 'bez rywala: lewa z perspektywy A');
+  b.cells[17 * b.w + 7] = PLAYER_B; // (5,17) i (7,17) mają ten sam poziom piramidy
+  assert.deepEqual(pickSlope(b, PLAYER_A, [6, 15]), [7, 17]);
+});
+
+test('kolejne PERFEKTY budują piramidę: zbocza od krawędzi w stronę czubka', () => {
+  const b = createBoard();
+  for (let i = 0; i < 4; i++) claimMany(b, PLAYER_A, 5);
+  const width = (y: number) => cells(b, PLAYER_A).filter((c) => c.endsWith(`,${y}`)).length;
+  // Szerokość terenu maleje od bazy w stronę czubka.
+  for (let y = 17; y > 6; y--) assert.ok(width(y) >= width(y - 1), `rząd ${y}: ${width(y)} < ${width(y - 1)}`);
+  assert.equal(width(17), 3, 'podstawa piramidy po 4 kratkach z boku');
 });
 
 test('same wygrane PERFEKTY nadal prowadzą do nokautu', () => {
