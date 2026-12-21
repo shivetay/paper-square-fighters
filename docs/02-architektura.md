@@ -51,7 +51,7 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 | 5 `REMATCH` | klient ↔ serwer | prośba o rewanż |
 | 6 `SYNC` | klient ↔ serwer | `{c}` → `{c, s}` (czas klienta, czas serwera) |
 | 7 `MOMENT` | serwer → klienci | `{id, startAt, perfectAt, durationMs, power}` |
-| 8 `MOMENT_RESULT` | serwer → klienci | `{id, grades:{A,B}, offsets:{A,B}, winner, cells}` |
+| 8 `MOMENT_RESULT` | serwer → klienci | `{id, grades:{A,B}, offsets:{A,B}, winner, cells}`; `cells` to liczba kratek zamalowanych przez zwycięzcę ([ADR 0008](adr/0008-wzrost-rzedami-od-bazy.md)) |
 | 9 `PING` | serwer → klient | `{s}`: pomiar RTT po stronie serwera |
 | 10 `PONG` | klient → serwer | `{s}` odesłane od razu |
 | 11 `READY` | klient ↔ serwer | klient bez treści: „Gotowy!” (raz, tylko w fazie `ready`); serwer `{ready: userId[]}` |

@@ -60,6 +60,9 @@ test('kratki zwycięzcy i bonus za falstart idą osobno, jak na serwerze', () =>
   const expected = { ...match.board, cells: [...match.board.cells] };
   claimMany(expected, PLAYER_A, 3);
   claimMany(expected, PLAYER_A, 1);
-  match.resolve(m, []);
+  const before = score(match.board, PLAYER_A);
+  const events = [];
+  match.resolve(m, events);
   assert.deepEqual(match.board.cells, expected.cells);
+  assert.equal(events[0].gainA, score(match.board, PLAYER_A) - before, 'wynik podaje zamalowane kratki, nie siłę oceny');
 });

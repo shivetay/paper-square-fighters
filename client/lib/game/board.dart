@@ -36,7 +36,7 @@ class Board {
   void setCell(int x, int y, int owner) => _set(Point(x, y), owner);
 
   /// [attack] = true: kratki przeciwnika mają pierwszeństwo (wygrany Moment, Szał).
-  /// [attack] = false: tylko puste kratki, najbliżej własnej bazy (wzrost automatyczny).
+  /// [attack] = false: tylko puste kratki, rzędami od własnej bazy, w rzędzie od środka (wzrost automatyczny).
   Point<int>? pickTarget(int p, {bool attack = true}) {
     final opp = opponentOf(p);
     final ob = bases[opp]!;
@@ -54,7 +54,7 @@ class Board {
         final side = p == playerA ? x : w - 1 - x;
         final key = attack
             ? [owner == opp ? 0 : 1, (x - ob.x).abs() + (y - ob.y).abs(), (x - mid).abs(), side]
-            : [(x - pb.x).abs() + (y - pb.y).abs(), (x - mid).abs(), side];
+            : [(y - pb.y).abs(), (x - mid).abs(), side]; // wzrost rzędami od bazy, od środka na boki (ADR 0008)
         if (bestKey == null || _lexLess(key, bestKey)) {
           best = c;
           bestKey = key;
@@ -74,10 +74,10 @@ class Board {
   /// Wzrost automatyczny (tryb Moment): jedna pusta kratka.
   bool grow(int p) => claim(p, attack: false);
 
-  /// Kratka poszerzająca front wokół czubka [tip]: najbliżej czubka, w tej samej odległości najpierw kratka
-  /// przeciwnika, potem bliżej rzędu własnej bazy (front poszerza się na boki i do tyłu), potem bliżej środka.
-  /// Ta sama reguła co `pickNear` w server/src/board.ts.
-  Point<int>? pickNear(int p, Point<int> tip) {
+  /// Następna kratka piramidy pod czubkiem [tip], od podstawy. Najmniejsza suma rzędu od własnej bazy
+  /// i odległości od kolumny czubka, potem kratka przeciwnika przed pustą, bliżej środka, lewa przed prawą.
+  /// Ta sama reguła co `pickSlope` w server/src/board.ts (ADR 0008).
+  Point<int>? pickSlope(int p, Point<int> tip) {
     final opp = opponentOf(p);
     final py = bases[p]!.y;
     final mid = w ~/ 2;
@@ -91,9 +91,8 @@ class Board {
         if (!_neighbours(c).any((n) => get(n) == p)) continue;
         final side = p == playerA ? x : w - 1 - x;
         final key = [
-          (x - tip.x).abs() + (y - tip.y).abs(),
+          (y - py).abs() + (x - tip.x).abs(),
           owner == opp ? 0 : 1,
-          (y - py).abs(),
           (x - mid).abs(),
           side,
         ];
@@ -106,23 +105,31 @@ class Board {
     return best;
   }
 
-  /// Wygrany Moment (i bonus): gracz [p] zajmuje [n] kratek. Połowa (w górę) idzie do przodu według reguły
-  /// ataku, reszta poszerza front wokół najdalej wysuniętej z nich. ADR 0007.
-  void claimMany(int p, int n) {
+  /// Wygrany Moment (i bonus): gracz [p] przesuwa czubek o ⌈2n/3⌉ kratek do przodu według reguły ataku
+  /// (PERFEKT 4, DOBRZE 2, OK 2), a potem zamalowuje całą piramidę pod czubkiem: każdą kratkę, dla której
+  /// rząd od własnej bazy + odległość od kolumny czubka jest mniejsza niż rząd czubka. Zwraca liczbę
+  /// zamalowanych kratek. Ta sama reguła co `claimMany` w server/src/board.ts (ADR 0008).
+  int claimMany(int p, int n) {
+    var gained = 0;
     Point<int>? tip;
-    final forward = (n + 1) ~/ 2;
+    final forward = (2 * n + 2) ~/ 3;
     for (var i = 0; i < forward; i++) {
       final t = pickTarget(p);
       if (t == null) break;
       tip = t;
       _claimAt(p, t);
+      gained++;
     }
-    if (tip == null) return;
-    for (var i = forward; i < n; i++) {
-      final next = pickNear(p, tip);
-      if (next == null) break;
-      _claimAt(p, next);
+    if (tip == null) return gained;
+    final py = bases[p]!.y;
+    final top = (tip.y - py).abs();
+    for (;;) {
+      final c = pickSlope(p, tip);
+      if (c == null || (c.y - py).abs() + (c.x - tip.x).abs() >= top) break;
+      _claimAt(p, c);
+      gained++;
     }
+    return gained;
   }
 
   /// Gracz [p] zajmuje jedną kratkę. Zwraca true, jeśli coś się zmieniło.

@@ -338,7 +338,9 @@ function resolveAndApply(d: nkruntime.MatchDispatcher, state: State, m: MomentSp
   const b = gradeTap(spec, bySide(PLAYER_B)?.tapAt[m.id] ?? null);
   const out = resolveMoment(spec, a, b);
   const winnerSide: Owner = out.winner === null ? 0 : out.winner === 0 ? PLAYER_A : PLAYER_B;
-  if (winnerSide) changes.push(...claimMany(state.board, winnerSide, out.cells));
+  // cells w wyniku: ile kratek zwycięzca faktycznie zamalował (czubek i piramida), nie siła oceny.
+  const won = winnerSide ? claimMany(state.board, winnerSide, out.cells) : [];
+  changes.push(...won);
   if (out.bonus[0]) changes.push(...claimMany(state.board, PLAYER_A, out.bonus[0]));
   if (out.bonus[1]) changes.push(...claimMany(state.board, PLAYER_B, out.bonus[1]));
   send(d, OP.MOMENT_RESULT, {
@@ -346,7 +348,7 @@ function resolveAndApply(d: nkruntime.MatchDispatcher, state: State, m: MomentSp
     grades: { A: a.grade, B: b.grade },
     offsets: { A: a.offset, B: b.offset },
     winner: winnerSide,
-    cells: out.cells,
+    cells: won.filter(([, , o]) => o === winnerSide).length,
   });
   return winnerSide;
 }
