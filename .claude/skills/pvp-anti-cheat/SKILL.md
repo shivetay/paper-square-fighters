@@ -2,7 +2,7 @@
 name: pvp-anti-cheat
 description: >
   Zasady ochrony meczów 1v1 przed oszustwami w Paper Square Fighters: klient nie jest zaufany,
-  wysyła tylko tap `{momentId, at}`, serwer ocenia, wybiera kratki i rozstrzyga mecz, sprawdza
+  wysyła tylko tap `{momentId, at}` (w Szale liczbę tapów `{n}`), serwer ocenia, wybiera kratki i rozstrzyga mecz, sprawdza
   wiarygodność czasu tapu względem RTT i flaguje nieludzką precyzję. Użyj przy pracy nad Momentem,
   oceną tapu, synchronizacją zegara, pętlą meczu, opcodami, matchmakingiem, botem, wyzwaniami,
   rankingiem, nagrodami i każdym kodzie, który wysyła dane gry do Nakamy.
@@ -20,7 +20,10 @@ sprawdza.
 1. **Klient wysyła tylko tap.** W trybie Moment jedyna wiadomość wpływająca na grę to
    `TAP {momentId, at}`, gdzie `at` to czas tapu w zegarze serwera. Klient nie wysyła kratek,
    oceny, odchylenia, wyniku Momentu ani stanu planszy. Kratki wybiera serwer według reguły
-   z `docs/01-koncepcja.md#reguła-wyboru-kratki`.
+   z `docs/01-koncepcja.md#reguła-wyboru-kratki`. W trybie Szał klient wysyła co 100 ms `TAP {n}`:
+   liczbę tapów z tej chwili, nic więcej (ADR 0009, `docs/adr/0009-tryb-szal-ciagle-tapowanie.md`).
+   Serwer przyjmuje tylko liczbę całkowitą, obcina ją do 0–2 (`frenzyTapCount` w `server/src/tap.ts`)
+   i każdy przyjęty tap zamienia w kratkę przez `claim`. Tapy poza walką i dogrywką ignoruje.
 2. **Serwer ocenia i rozstrzyga.** Ocenę (PERFEKT / DOBRZE / OK / PUDŁO / FALSTART) liczy
    `gradeTap` na serwerze z `at` i `perfectAt`; Moment rozstrzyga `resolveMoment` po zamknięciu
    okna odbioru. Ocena pokazana od razu w kliencie to tylko podgląd; prawdą jest `MOMENT_RESULT`.
@@ -45,8 +48,10 @@ sprawdza.
    nie przez klienta. Walkower liczy serwer z rozłączenia, nie z wiadomości klienta.
 7. **Statystyka zamiast natychmiastowego bana.** Serwer zapisuje odchylenia tapów; PERFEKT
    z odchyleniem < 5 ms w większości Momentów przez wiele meczów, albo rozkład odchyleń zbyt wąski
-   jak na człowieka, daje flagę do przeglądu, nie automatyczny ban. W trybie Szał: limit 15 tapów/s
-   i flaga przy zbyt równych odstępach.
+   jak na człowieka, daje flagę do przeglądu, nie automatyczny ban. W trybie Szał: najwyżej 12 tapów/s
+   w oknie 1 s liczonym czasem serwera (`allowFrenzyTaps`), TAP ma osobny limit 12 wiadomości/s obok
+   ogólnego 8/s, a zbyt równe odstępy paczek (`evenPacing`) dają jedną flagę na mecz w logu: id meczu
+   i strona, bez userId, bez bana.
 8. **Matchmaker i RPC nie wybierają strony ani wyniku.** Klient nie wybiera przeciwnika, strony
    (A/B), bazy, ziarna ani trybu rankingowego meczu prywatnego. Właściwości matchmakera walidujesz
    na serwerze, a dobór po ratingu czyta rating z serwera. Gracz nie może trafić sam na siebie
