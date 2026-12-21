@@ -257,12 +257,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
             leftMs: phase == Phase.countdown ? -_t : null,
             sinceStartMs: phase == Phase.fight ? _t : null,
           ),
-          bottomHeight: 150 + 8 + 40,
+          bottomHeight: 150 + 8 + resultSlotHeight,
           bottom: MatchBottomBar(
-            result: Center(
-              child: Text(end?.$1 ?? lastResult ?? '',
-                  textAlign: TextAlign.center, style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
-            ),
+            result: MatchResultText(end?.$1 ?? lastResult ?? '',
+                style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
             avatar: widget.avatar,
             chat: _myChat,
             onSend: _onSend,
