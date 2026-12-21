@@ -34,6 +34,7 @@ Tryb Moment go spełnia. Szał jest świadomym wyjątkiem, w osobnym trybie, wi�
    liczbie tapów zaczyna strona wybrana z `rng(seed meczu)` i numeru ticku. Bez `Math.random()`.
 8. **Ranking:** na razie osobna kolejka matchmakera `mode: frenzy`, bez rankingu, jak tryb Moment dziś.
    `frenzy_rating` dochodzi w etapie 2 razem z rankingiem głównym.
+   Ten punkt zastąpiony przez [ADR 0011](0011-ranking-punktowy-roczny.md): tablica `frenzy_points`, bez ratingu.
 9. **Bot:** stałe tempo zależne od poziomu: łatwy 5 tapów/s, normalny 7, trudny 9, z lekkim losowym
    rozrzutem. Losowość bota jest wyjątkiem od zasady determinizmu, tak jak precyzja bota w Momencie.
    Mecze z botem nie wpływają na ranking.

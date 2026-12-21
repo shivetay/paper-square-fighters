@@ -32,10 +32,18 @@ class MatchMessage {
 }
 
 class NakamaService {
-  NakamaService(this.host);
+  /// [deviceId] konta; domyślnie nowe konto (narzędzia z kilkoma graczami w jednym procesie).
+  NakamaService(this.host, {String? deviceId}) : deviceId = deviceId ?? newDeviceId();
 
   final String host;
+  final String deviceId;
   static const serverKey = 'defaultkey'; // domyślny klucz serwera lokalnego
+
+  /// Prototyp: nowe konto przy każdym uruchomieniu aplikacji, żeby dwie karty przeglądarki były dwoma
+  /// graczami. W jednym uruchomieniu mecze i ranking idą na to samo konto. Etap 2: trwały identyfikator.
+  static final appDeviceId = newDeviceId();
+
+  static String newDeviceId() => 'dev-${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
 
   late final NakamaBaseClient _client;
   late final NakamaWebsocketClient _socket;
@@ -55,12 +63,10 @@ class NakamaService {
 
   Future<void> connect() async {
     _client = getNakamaClient(host: host, ssl: false, serverKey: serverKey);
-    // Prototyp: nowe konto przy każdym uruchomieniu, żeby dwie karty przeglądarki były dwoma graczami.
-    // Etap 2: trwały identyfikator urządzenia.
-    final deviceId = 'dev-${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
     session = await _client.authenticateDevice(deviceId: deviceId, create: true);
     _socket = NakamaWebsocketClient.init(
-      key: deviceId, // osobne gniazdo na sesję
+      // Osobne gniazdo na każdy mecz: biblioteka trzyma gniazda pod kluczem i oddaje istniejące.
+      key: 'match-${DateTime.now().microsecondsSinceEpoch}',
       host: host,
       ssl: false,
       token: session.token,
@@ -115,7 +121,7 @@ class NakamaService {
     final match = await _socket.joinMatch(id);
     if (match.matchId.isEmpty) {
       matchId = null;
-      throw StateError('serwer nie wpuścił do meczu');
+      throw StateError('server refused to join the match');
     }
     await syncClock();
   }

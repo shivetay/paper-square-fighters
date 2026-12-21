@@ -33,7 +33,8 @@ uruchomienia są w `README.md`, mapa kodu w `AGENTS.md`. Tu są zasady, których
 
 ## Styl kodu
 
-- **Nazwy w kodzie po angielsku, komentarze i teksty w UI po polsku**, jak w istniejącym kodzie.
+- **Nazwy w kodzie i teksty w UI po angielsku, komentarze po polsku.** Gra ma tylko angielski interfejs,
+  bez systemu tłumaczeń ([ADR 0010](docs/adr/0010-interfejs-tylko-po-angielsku.md)).
 - **TypeScript (serwer):** `strict`, bez `any` poza parsowaniem danych od klienta (tam od razu
   walidujesz). Nakama w JS wymaga, by każdy rejestrowany handler (mecz, RPC, hooki) był **nazwaną
   funkcją najwyższego poziomu**. Funkcja strzałkowa przekazana w `registerRpc` czy

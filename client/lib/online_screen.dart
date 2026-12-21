@@ -5,11 +5,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 
+import 'feedback/game_feedback.dart';
 import 'game/board.dart';
 import 'game/moment.dart' show Grade, TapResult, describeMoment;
 import 'net/nakama_service.dart';
+import 'net/ranking.dart';
 import 'ui/avatars.dart';
 import 'ui/board_view.dart';
 import 'ui/countdown.dart';
@@ -46,12 +47,15 @@ class _Moment {
 }
 
 class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderStateMixin {
-  late final NakamaService net = NakamaService(widget.host);
-  late final Ticker _ticker = createTicker((_) => setState(() {}));
+  late final NakamaService net = NakamaService(widget.host, deviceId: NakamaService.appDeviceId);
+  late final Ticker _ticker = createTicker((_) {
+    if (phase == 'countdown') gameFeedback.countdown(phaseEndsAt - net.serverNow);
+    setState(() {});
+  });
   StreamSubscription<MatchMessage>? _sub;
 
   final board = Board();
-  String status = 'Łączę z serwerem';
+  String status = 'Connecting to server';
   String phase = 'lobby';
   int phaseStartedAt = 0; // czas serwera początku bieżącej fazy
   int phaseEndsAt = 0; // czas serwera końca odliczania lub walki
@@ -90,13 +94,13 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     try {
       await net.connect();
       _sub = net.messages.listen(_onMessage);
-      await _search('10 s, potem gra z botem');
+      await _search('10 s, then a bot match');
     } catch (e) {
       // Graczowi bez adresu serwera i treści wyjątku; szczegóły tylko w konsoli buildu debug.
       if (kDebugMode) debugPrint('Nakama: $e');
       if (!mounted) return;
       setState(() => status = '');
-      await showTornNote(context, title: 'Brak połączenia', message: 'Nie udało się połączyć z serwerem. Spróbuj za chwilę.');
+      await showTornNote(context, title: 'No connection', message: 'Could not connect to the server. Try again in a moment.');
       if (mounted) Navigator.pop(context); // bez serwera nie ma meczu: wracamy do menu
     }
   }
@@ -104,11 +108,11 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   Future<void> _search(String text) async {
     setState(() => status = text);
     await net.findMatch(mode: widget.mode);
-    if (mounted && phase == 'lobby') setState(() => status = 'Rywal znaleziony, zaraz start');
+    if (mounted && phase == 'lobby') setState(() => status = 'Opponent found, starting soon');
   }
 
   void _onReady() {
-    HapticFeedback.lightImpact();
+    gameFeedback.confirm();
     net.ready();
     setState(() => _readySent = true);
   }
@@ -123,14 +127,14 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     if (requeue.contains(net.userId)) {
       phase = 'lobby';
       try {
-        await _search('Rywal nie potwierdził, szukam dalej');
+        await _search('Opponent did not confirm, still searching');
       } catch (e) {
         if (kDebugMode) debugPrint('Nakama: $e');
         if (mounted) Navigator.pop(context);
       }
       return;
     }
-    await showTornNote(context, title: 'Mecz przepadł', message: 'Gotowość nie została potwierdzona na czas.');
+    await showTornNote(context, title: 'Match cancelled', message: 'Readiness was not confirmed in time.');
     if (mounted) Navigator.pop(context);
   }
 
@@ -148,12 +152,12 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
           phase = b['phase'] as String;
           phaseStartedAt = net.serverNow;
           phaseEndsAt = phaseStartedAt + ((b['seconds'] as num?) ?? 0).toInt() * 1000;
-          if (phase == 'fight') HapticFeedback.mediumImpact(); // START!
+          if (phase == 'fight') gameFeedback.fightStart();
           if (_frenzy && phase == 'fight') {
             _batchTimer ??= Timer.periodic(const Duration(milliseconds: 100), (_) => _sendBatch());
           }
           if (phase == 'ready') {
-            HapticFeedback.heavyImpact(); // rywal znaleziony: trzeba potwierdzić
+            gameFeedback.opponentFound();
             readyTotalMs = phaseEndsAt - phaseStartedAt;
           }
           final sides = (b['sides'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -181,11 +185,15 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
                   ? MatchOutcome.win
                   : MatchOutcome.loss;
           outcome = result;
+          gameFeedback.matchEnd(won: winner == null ? null : winner == net.userId);
           phase = 'end';
           moment = null;
           _batchTimer?.cancel();
           // Kartka z wynikiem chwilę po końcu, żeby było widać ostatni stan planszy.
-          _resultCard = Timer(const Duration(milliseconds: 800), () => _showResult(result, reason));
+          // Punkty tylko w meczu rankingowym (ADR 0011); liczy i zapisuje je serwer.
+          final points = matchPoints(b, net.userId);
+          _resultCard = Timer(const Duration(milliseconds: 800),
+              () => _showResult(result, reason, points == null ? null : pointsLine(points.gained, points.total, points.blocked)));
       }
     });
   }
@@ -195,7 +203,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   Widget _rivalAvatar(double size) =>
       vsBot ? BotAvatar(face: BotFace.neutral, size: size) : DoodleAvatar(index: 0, size: size, ink: inkB);
 
-  Future<void> _showResult(MatchOutcome result, String reason) async {
+  Future<void> _showResult(MatchOutcome result, String reason, String? points) async {
     if (!mounted) return;
     final choice = await showMatchResult(
       context,
@@ -205,6 +213,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       theirScore: scores[me == playerA ? 1 : 0],
       myAvatar: DoodleAvatar(index: widget.avatar, size: 44),
       rivalAvatar: _rivalAvatar(44),
+      points: points,
     );
     if (!mounted) return;
     if (choice == AfterMatch.next) {
@@ -225,12 +234,14 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
         TapResult(Grade.values.byName(b['grades'][side] as String), (b['offsets'][side] as num?)?.round());
 
     final winner = (b['winner'] as num).toInt();
+    final cells = (b['cells'] as num).toInt();
+    gameFeedback.momentResult(perfect: tap(mine).grade == Grade.perfect, squaresWon: winner == me && cells > 0);
     lastResult = describeMoment(
       mine: tap(mine),
       theirs: tap(theirs),
       iWon: winner == 0 ? null : winner == me,
-      cells: (b['cells'] as num).toInt(),
-      who: vsBot ? 'Bot' : 'Rywal',
+      cells: cells,
+      who: vsBot ? 'Bot' : 'Opponent',
     );
     lastResultColor = winner == 0 ? Colors.black87 : winner == me ? inkA : inkB;
   }
@@ -240,14 +251,14 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     final m = moment;
     if (m == null || tapped || phase == 'end') return;
     tapped = true;
-    HapticFeedback.lightImpact();
+    gameFeedback.tap();
     net.tap(m.id, DateTime.now().millisecondsSinceEpoch);
   }
 
   /// Szał: od razu wibracja, a tap trafia do najbliższej paczki. Kratki wybiera serwer.
   void _onFrenzyTap() {
     if (!_fighting) return;
-    HapticFeedback.selectionClick();
+    gameFeedback.frenzyTap();
     _batch++;
     _rate.add(DateTime.now().millisecondsSinceEpoch);
   }
@@ -282,9 +293,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     final label = switch (phase) {
       'countdown' => '', // cyfry odliczania są na planszy
       'fight' => '0:${secs.toString().padLeft(2, '0')}',
-      'final' => 'FINAŁ',
+      'final' => 'FINAL',
       'overtime' => frenzyClock(phaseEndsAt - now, overtime: true),
-      'end' => 'KONIEC',
+      'end' => 'END',
       _ => '',
     };
     final rate = _frenzy && _fighting ? tapRateText(_rate.perSecond(DateTime.now().millisecondsSinceEpoch)) : null;
@@ -301,7 +312,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               theirScore: theirs,
               label: label,
               rivalAvatar: _rivalAvatar(52),
-              rivalName: vsBot ? 'Bot' : 'Rywal',
+              rivalName: vsBot ? 'Bot' : 'Opponent',
             ),
             board: (field) => BoardView(
               board: board,

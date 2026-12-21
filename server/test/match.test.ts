@@ -17,7 +17,9 @@ const pres = (userId: string) => ({ userId, sessionId: `s-${userId}`, username: 
 const msg = (p: nkruntime.Presence, opCode: number, body: unknown = {}) =>
   ({ sender: p, opCode, data: new TextEncoder().encode(JSON.stringify(body)).buffer }) as unknown as nkruntime.MatchMessage;
 
-function setup(params: { [k: string]: string }) {
+function setup(params: { [k: string]: string }, nkImpl: nkruntime.Nakama = nk, logImpl: nkruntime.Logger = log) {
+  const nk = nkImpl;
+  const log = logImpl;
   const sent: Sent[] = [];
   const d = {
     broadcastMessage: (op: number, data: string) => sent.push({ op, body: JSON.parse(data) }),
@@ -291,4 +293,109 @@ test('Moment: paczka Szału {n} nie zamalowuje kratek ani nie liczy się jako ta
   } finally {
     Date.now = realNow;
   }
+});
+
+// ---------- Ranking (ADR 0011) ----------
+
+/** Atrapa Nakamy z leaderboardem i storage w pamięci; liczy zapisy rekordów. */
+function rankingNk() {
+  const writes: string[] = [];
+  const scores: { [k: string]: number } = {};
+  const store: { [k: string]: any } = {};
+  const fake = {
+    binaryToString: (b: ArrayBuffer) => Buffer.from(b).toString(),
+    leaderboardRecordWrite: (id: string, owner: string, _u: string, score: number) => {
+      writes.push(`${id}:${owner}:${score}`);
+      scores[`${id}:${owner}`] = (scores[`${id}:${owner}`] ?? 0) + score;
+      return { score: scores[`${id}:${owner}`] };
+    },
+    leaderboardRecordsList: (id: string, owners: string[]) => ({
+      ownerRecords: owners.filter((o) => scores[`${id}:${o}`] !== undefined).map((o) => ({ ownerId: o, score: scores[`${id}:${o}`] })),
+    }),
+    storageRead: (keys: { key: string }[]) => keys.filter((k) => store[k.key]).map((k) => store[k.key]),
+    storageWrite: (reqs: { key: string; value: any }[]) => {
+      for (const r of reqs) store[r.key] = { value: r.value, version: 'v' };
+      return [];
+    },
+  } as unknown as nkruntime.Nakama;
+  return { fake, writes };
+}
+
+/** Mecz rankingowy: obaj potwierdzają, potem B wychodzi w walce i przegrywa walkowerem. */
+function rankedForfeit(params: { [k: string]: string }, nkImpl: nkruntime.Nakama) {
+  const m = setup(params, nkImpl);
+  m.join(A, B);
+  m.loop([msg(A, OP.READY), msg(B, OP.READY)]);
+  m.run(3.1);
+  m.leave(B);
+  m.run(6);
+  assert.equal(m.ended, true);
+  return m.sent.find((s) => s.op === OP.RESULT)!.body;
+}
+
+test('ranking: walkower w meczu z matchmakera daje 3 punkty zwycięzcy, przegrany 0, zapis raz', () => {
+  const r = rankingNk();
+  const body = rankedForfeit(ranked, r.fake);
+  assert.equal(body.winner, 'a');
+  assert.equal(body.reason, 'forfeit');
+  assert.deepEqual(body.points, { a: { gained: 3, total: 3 }, b: { gained: 0, total: 0 } });
+  assert.deepEqual(r.writes, ['moment_points:a:3']);
+});
+
+test('ranking: Szał z matchmakera pisze do tablicy Szału', () => {
+  const r = rankingNk();
+  rankedForfeit({ ...ranked, mode: 'frenzy' }, r.fake);
+  assert.deepEqual(r.writes, ['frenzy_points:a:3']);
+});
+
+test('ranking: wyzwanie i mecz z botem nie mają punktów ani zapisu', () => {
+  const r = rankingNk();
+  const ch = setup({ private: 'true', mode: 'frenzy' }, r.fake);
+  ch.join(A, B);
+  ch.run(3 + 46);
+  assert.equal(ch.sent.find((s) => s.op === OP.RESULT)!.body.points, undefined);
+  const bot = setup({ private: 'true', mode: 'frenzy', botTapsPerS: '9', players: JSON.stringify(['a']) }, r.fake);
+  bot.join(A);
+  bot.run(60);
+  assert.equal(bot.sent.find((s) => s.op === OP.RESULT)!.body.points, undefined);
+  assert.deepEqual(r.writes, []);
+});
+
+test('ranking: matchmaker z botem w parametrach (publiczny) to nadal mecz z botem, bez punktów', () => {
+  const r = rankingNk();
+  const bot = setup({ private: 'false', mode: 'frenzy', botTapsPerS: '9', players: JSON.stringify(['a']) }, r.fake);
+  assert.equal(JSON.parse(matchInit(ctx, log, r.fake, { private: 'false', mode: 'frenzy', botTapsPerS: '9' }).label).kind, 'bot');
+  bot.join(A);
+  bot.run(60);
+  assert.deepEqual(r.writes, []);
+});
+
+test('ranking: mecz przepadły na potwierdzeniu gotowości nie zapisuje punktów', () => {
+  const r = rankingNk();
+  const m = setup(ranked, r.fake);
+  m.join(A, B);
+  m.run(READY_S);
+  assert.equal(m.ended, true);
+  assert.deepEqual(r.writes, []);
+});
+
+test('ranking: błąd zapisu nie wywala meczu, RESULT idzie bez punktów, błąd w logu bez danych gracza', () => {
+  const broken = {
+    binaryToString: (b: ArrayBuffer) => Buffer.from(b).toString(),
+    storageRead: () => {
+      throw new Error('db down');
+    },
+  } as unknown as nkruntime.Nakama;
+  const errors: string[] = [];
+  const logger = { warn: () => {}, error: (m: string) => errors.push(m) } as unknown as nkruntime.Logger;
+  const m = setup(ranked, broken, logger);
+  m.join(A, B);
+  m.loop([msg(A, OP.READY), msg(B, OP.READY)]);
+  m.run(3.1);
+  m.leave(B);
+  m.run(6);
+  assert.equal(m.ended, true);
+  assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body, { winner: 'a', reason: 'forfeit' });
+  assert.equal(errors.length, 1);
+  assert.doesNotMatch(errors[0], /\ba\b|\bb\b/);
 });

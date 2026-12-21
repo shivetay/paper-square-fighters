@@ -42,7 +42,7 @@ sprawdza.
    ziarna, prędkości okręgu ani chwili Momentu. Zapowiedź `MOMENT` przychodzi z wyprzedzeniem,
    więc znajomość `perfectAt` jest jawna z założenia: ochroną przed botem tapującym w `perfectAt`
    jest punkt 7, nie ukrywanie czasu.
-6. **Ranking zmienia tylko serwer.** Glicko-2 i leaderboardy (`global_rating`, `season_<n>`)
+6. **Ranking zmienia tylko serwer.** Tablice punktów (`moment_points`, `frenzy_points`, [ADR 0011](../../../docs/adr/0011-ranking-punktowy-roczny.md))
    aktualizuje serwer w `finish`, raz na mecz. Mecze z botem i prywatne (wyzwania) nie wpływają
    na ranking; flaga `private` i `botSigmaMs` są ustawiane przez serwer przy tworzeniu meczu,
    nie przez klienta. Walkower liczy serwer z rozłączenia, nie z wiadomości klienta.

@@ -15,14 +15,11 @@ class TapRate {
   void clear() => _times.clear();
 }
 
-/// „1 tap/s”, „3 tapy/s”, „7 tapów/s”, z polską odmianą.
-String tapRateText(int n) {
-  final few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
-  return '$n ${n == 1 ? 'tap' : few ? 'tapy' : 'tapów'}/s';
-}
+/// „1 tap/s”, „7 taps/s”.
+String tapRateText(int n) => '$n ${n == 1 ? 'tap' : 'taps'}/s';
 
-/// Napis czasu w pasku u góry: „0:25” w walce, „DOGRYWKA 0:12” w dogrywce.
+/// Napis czasu w pasku u góry: „0:25” w walce, „OVERTIME 0:12” w dogrywce.
 String frenzyClock(int leftMs, {required bool overtime}) {
   final secs = (leftMs / 1000).ceil().clamp(0, 99).toString().padLeft(2, '0');
-  return overtime ? 'DOGRYWKA 0:$secs' : '0:$secs';
+  return overtime ? 'OVERTIME 0:$secs' : '0:$secs';
 }

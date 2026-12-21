@@ -7,12 +7,14 @@
 // Tryb Szał (ADR 0009): dwóch graczy w kolejce Szału, szybszy wysyła paczki {n} ponad limit (n = 50, 13 paczek
 // na sekundę) i musi wygrać, ale serwer przyjmuje od niego najwyżej 12 tapów/s. Potem mecz Szału z botem.
 // Gracz Momentu i gracz Szału w kolejce w tej samej chwili nie trafiają do jednego meczu.
+// Ranking (ADR 0011): mecz z matchmakera daje zwycięzcy 3 punkty w RESULT, mecz z botem nie daje punktów.
 // Wymaga działającego serwera (server/run-local.ps1). Użycie: dart run tool/online_smoke.dart [host]
 
 import 'dart:async';
 import 'dart:io';
 
 import 'package:paper_square_fighters/net/nakama_service.dart';
+import 'package:paper_square_fighters/net/ranking.dart';
 
 Future<void> main(List<String> args) async {
   final host = args.isNotEmpty ? args.first : '127.0.0.1';
@@ -55,6 +57,7 @@ Future<void> main(List<String> args) async {
   if (winner != players[0].net.userId) _fail('precyzyjny gracz powinien wygrać');
   if (players[0].log.any((l) => !l.startsWith('perfect'))) _fail('tapy idealne nie zostały ocenione jako PERFEKT');
   if (players[1].log.any((l) => l != 'miss nullms')) _fail('serwer przyjął tap z cofniętym czasem');
+  _expectPoints(result, players[0].net.userId, players[1].net.userId, 'Moment');
   for (final p in players) {
     await p.net.close();
   }
@@ -64,6 +67,14 @@ Future<void> main(List<String> args) async {
   await _frenzyBotScenario(host);
   stdout.writeln('OK');
   exit(0);
+}
+
+/// Nowe konta: zwycięzca ma 3 punkty, przegrany 0 (ADR 0011).
+void _expectPoints(Map<String, dynamic> result, String winner, String loser, String mode) {
+  final w = matchPoints(result, winner);
+  final l = matchPoints(result, loser);
+  if (w != (gained: 3, total: 3, blocked: null) || l != (gained: 0, total: 0, blocked: null)) _fail('$mode: złe punkty rankingu w RESULT: $result');
+  stdout.writeln('$mode: punkty rankingu w RESULT (+3 zwycięzca, 0 przegrany): OK');
 }
 
 /// Tylko jeden z dwóch graczy potwierdza gotowość.
@@ -119,6 +130,7 @@ Future<void> _frenzyScenario(String host) async {
   final result = await fast.result.future.timeout(const Duration(seconds: 60));
   stdout.writeln('Szał: ${result['reason']}, najszybsze tempo przyjęte przez serwer: ${fast.maxRate} kratek/s');
   if (result['winner'] != fast.net.userId) _fail('w Szale szybszy gracz powinien wygrać');
+  _expectPoints(result, fast.net.userId, slow.net.userId, 'Szał');
   // Bez limitu tapów byłoby ok. 24/s (12 paczek po 2). Okno 1 s mierzone u klienta po czasie odbioru obejmuje
   // czasem 11–12 ticków serwera, a tapy z brzegu okna serwera dochodzą do 2 na tick, stąd zapas do 16.
   if (fast.maxRate > 16) _fail('serwer przyjął więcej niż 12 tapów/s: ${fast.maxRate}');
@@ -138,6 +150,7 @@ Future<void> _frenzyBotScenario(String host) async {
   await p.net.joinExisting(await p.net.createBotMatch('easy', mode: GameMode.frenzy));
   final result = await p.result.future.timeout(const Duration(seconds: 60));
   if (result['winner'] != 'bot') _fail('bot Szału powinien wygrać z biernym graczem: $result');
+  if (result.containsKey('points')) _fail('mecz z botem dał punkty rankingu: $result');
   stdout.writeln('Szał z botem: bot tapuje sam i wygrywa (${result['reason']}): OK');
   await p.net.close();
 }
