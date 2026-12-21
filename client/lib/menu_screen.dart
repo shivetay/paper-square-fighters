@@ -1,0 +1,224 @@
+// Ekran główny: kartka zeszytu z paskiem gracza (ranking, ustawienia, awatar) i wyborem trybu gry.
+
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import 'online_screen.dart';
+import 'settings_screen.dart';
+import 'training_screen.dart';
+import 'ui/avatars.dart';
+import 'ui/notebook.dart';
+import 'ui/painters.dart';
+
+/// Adres serwera Nakamy. Można go nadpisać: flutter run --dart-define=NAKAMA_HOST=192.168.1.10
+String defaultHost() {
+  const fromEnv = String.fromEnvironment('NAKAMA_HOST');
+  if (fromEnv.isNotEmpty) return fromEnv;
+  if (kIsWeb) return Uri.base.host.isEmpty ? '127.0.0.1' : Uri.base.host;
+  if (Platform.isAndroid) return '10.0.2.2'; // emulator Androida widzi komputer pod tym adresem
+  return '127.0.0.1';
+}
+
+/// Precyzja bota offline dla poziomów; te same wartości co BOT_SIGMA_MS w server/src/main.ts.
+const botSigmaMs = {'easy': 140.0, 'normal': 70.0, 'hard': 35.0};
+
+class MenuScreen extends StatefulWidget {
+  const MenuScreen({super.key});
+
+  @override
+  State<MenuScreen> createState() => _MenuScreenState();
+}
+
+class _MenuScreenState extends State<MenuScreen> {
+  late final _host = TextEditingController(text: defaultHost());
+
+  /// Wybrany awatar. Etap 2: zapis w profilu Nakamy razem z trwałym kontem.
+  int _avatar = 0;
+  String _botLevel = 'normal';
+
+  @override
+  void dispose() {
+    _host.dispose();
+    super.dispose();
+  }
+
+  void _open(Widget screen) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
+
+  Future<void> _editProfile() async {
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      // Na niskim ekranie (poziomo) arkusz rośnie do pełnej wysokości i przewija się.
+      isScrollControlled: true,
+      backgroundColor: paper,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
+      builder: (_) => _AvatarPicker(current: _avatar),
+    );
+    if (picked != null) setState(() => _avatar = picked);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: PaperBackground(
+          child: SafeArea(
+            child: Column(
+              children: [
+                _TopBar(
+                  avatar: _avatar,
+                  onAvatar: _editProfile,
+                  onSettings: () => _open(SettingsScreen(host: _host)),
+                ),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(marginX + 12, 8, 16, 24),
+                      child: Column(
+                        children: [
+                          const _Title(),
+                          const SizedBox(height: 40),
+                          InkButton(
+                            label: 'Szybki mecz',
+                            primary: true,
+                            seed: 11,
+                            onPressed: () => _open(OnlineScreen(host: _host.text.trim(), avatar: _avatar)),
+                          ),
+                          const SizedBox(height: 22),
+                          InkButton(
+                            label: 'Gra z botem',
+                            seed: 23,
+                            onPressed: () => _open(TrainingScreen(
+                                botSigmaMs: botSigmaMs[_botLevel]!,
+                                botFace: botFaceForLevel[_botLevel]!,
+                                avatar: _avatar)),
+                          ),
+                          const SizedBox(height: 4),
+                          CircledChoice<String>(
+                            options: const [('easy', 'łatwy'), ('normal', 'normalny'), ('hard', 'trudny')],
+                            value: _botLevel,
+                            onChanged: (level) => setState(() => _botLevel = level),
+                            // Poziom pokazuje twarz bota, tę samą, którą bot ma potem w meczu.
+                            icon: (level, selected) =>
+                                BotAvatar(face: botFaceForLevel[level]!, size: 44, ink: selected ? inkB : pencil),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// Pasek u góry: ranking po lewej, ustawienia i awatar w prawym rogu.
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.avatar, required this.onAvatar, required this.onSettings});
+
+  final int avatar;
+  final VoidCallback onAvatar;
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(marginX + 12, 6, 10, 0),
+        child: Row(
+          children: [
+            // Etap 2: rating Glicko-2 z leaderboardu global_rating, zapisywany tylko przez serwer.
+            Semantics(
+              label: 'Ranking: jeszcze brak',
+              excludeSemantics: true,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text('Ranking', style: hand(20, color: pencil)),
+                  const SizedBox(width: 8),
+                  Text('—', style: hand(28, color: inkA)),
+                ],
+              ),
+            ),
+            const Spacer(),
+            IconButton(
+              tooltip: 'Ustawienia',
+              onPressed: onSettings,
+              icon: const Icon(Icons.settings_outlined, color: inkA, size: 26),
+            ),
+            const SizedBox(width: 4),
+            Semantics(
+              button: true,
+              label: 'Profil: zmień awatar',
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onAvatar,
+                child: DoodleAvatar(index: avatar, size: 52),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// Tytuł „napisany” dwoma długopisami, z podkreśleniem.
+class _Title extends StatelessWidget {
+  const _Title();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        header: true,
+        label: 'Paper Square Fighters',
+        excludeSemantics: true,
+        child: Transform.rotate(
+          angle: -0.04,
+          child: Column(
+            children: [
+              Text('Paper Square', style: hand(44, color: inkA)),
+              Text('FIGHTERS', style: hand(58, color: inkB).copyWith(letterSpacing: 3, height: 0.95)),
+              const ScribbleUnderline(width: 220),
+            ],
+          ),
+        ),
+      );
+}
+
+/// Arkusz wyboru awatara. Zwraca wybrany indeks.
+class _AvatarPicker extends StatelessWidget {
+  const _AvatarPicker({required this.current});
+
+  final int current;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Twój awatar', style: hand(30, color: inkA)),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 14,
+                runSpacing: 14,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (var i = 0; i < avatarCount; i++)
+                    Semantics(
+                      button: true,
+                      selected: i == current,
+                      label: 'Awatar: ${avatarNames[i]}',
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(context, i),
+                        child: DoodleAvatar(index: i, size: 68, selected: i == current),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+}

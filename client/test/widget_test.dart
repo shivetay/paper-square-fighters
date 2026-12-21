@@ -1,10 +1,314 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paper_square_fighters/main.dart';
+import 'package:paper_square_fighters/menu_screen.dart';
+import 'package:paper_square_fighters/training_screen.dart';
+import 'package:paper_square_fighters/ui/avatars.dart';
+import 'package:paper_square_fighters/ui/match_hud.dart';
+import 'package:paper_square_fighters/ui/notebook.dart';
+import 'package:paper_square_fighters/ui/painters.dart';
 
 void main() {
-  testWidgets('menu pokazuje tryby gry', (tester) async {
+  setUpAll(() async {
+    registerFontLicenses();
+    // Prawdziwy Patrick Hand zamiast fontu testowego, żeby szerokości tekstu były jak na telefonie.
+    final font = FontLoader('PatrickHand')..addFont(rootBundle.load('assets/fonts/PatrickHand-Regular.ttf'));
+    await font.load();
+  });
+
+  testWidgets('menu pokazuje tryby gry i pasek gracza', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());
     expect(find.text('Szybki mecz'), findsOneWidget);
-    expect(find.text('Trening z botem'), findsOneWidget);
+    expect(find.text('Gra z botem'), findsOneWidget);
+    expect(find.text('Ranking'), findsOneWidget);
+    expect(find.byTooltip('Ustawienia'), findsOneWidget);
   });
+
+  testWidgets('wybór awatara zmienia awatar w pasku', (tester) async {
+    await tester.pumpWidget(const PaperSquareFightersApp());
+    await tester.tap(find.bySemanticsLabel('Profil: zmień awatar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Twój awatar'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Awatar: robot'));
+    await tester.pumpAndSettle();
+    final bar = tester.widget<DoodleAvatar>(find.byType(DoodleAvatar));
+    expect(bar.index, avatarNames.indexOf('robot'));
+  });
+
+  testWidgets('arkusz awatarów przewija się na niskim ekranie', (tester) async {
+    tester.view.physicalSize = const Size(812, 300);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const PaperSquareFightersApp());
+    await tester.tap(find.bySemanticsLabel('Profil: zmień awatar'));
+    await tester.pumpAndSettle();
+
+    final last = find.bySemanticsLabel('Awatar: ${avatarNames.last}');
+    await tester.ensureVisible(last);
+    await tester.pumpAndSettle();
+    await tester.tap(last);
+    await tester.pumpAndSettle();
+    final bar = tester.widget<DoodleAvatar>(find.byType(DoodleAvatar));
+    expect(bar.index, avatarCount - 1);
+  });
+
+  testWidgets('poziom bota trafia do gry offline z botem', (tester) async {
+    await tester.pumpWidget(const PaperSquareFightersApp());
+    await tester.tap(find.bySemanticsLabel('trudny'));
+    await tester.pump();
+    expect(tester.getSemantics(find.bySemanticsLabel('trudny')), isSemantics(isSelected: true));
+    expect(tester.getSemantics(find.bySemanticsLabel('normalny')), isSemantics(isSelected: false));
+
+    await tester.tap(find.text('Gra z botem'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final screen = tester.widget<TrainingScreen>(find.byType(TrainingScreen));
+    expect(screen.botSigmaMs, botSigmaMs['hard']);
+    expect(screen.botFace, BotFace.terminator);
+  });
+
+  testWidgets('poziomy bota to same twarze, wybrany na czerwono i zakreślony', (tester) async {
+    await tester.pumpWidget(const PaperSquareFightersApp());
+    for (final label in ['łatwy', 'normalny', 'trudny']) {
+      expect(find.text(label), findsNothing);
+    }
+    final faces = tester.widgetList<BotAvatar>(find.byType(BotAvatar)).toList();
+    expect(faces.map((f) => f.face), [BotFace.friendly, BotFace.neutral, BotFace.terminator]);
+    expect(faces.map((f) => f.ink), [pencil, inkB, pencil]);
+
+    await tester.tap(find.bySemanticsLabel('trudny'));
+    await tester.pump();
+    expect(tester.widgetList<BotAvatar>(find.byType(BotAvatar)).map((f) => f.ink), [pencil, pencil, inkB]);
+  });
+
+  testWidgets('poziomy bota mieszczą się przy dużym tekście na wąskim ekranie', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(const PaperSquareFightersApp());
+    expect(tester.takeException(), isNull);
+    expect(find.bySemanticsLabel('trudny'), findsOneWidget);
+  });
+
+  testWidgets('cele dotyku w menu mają co najmniej 48×48', (tester) async {
+    await tester.pumpWidget(const PaperSquareFightersApp());
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  });
+
+  testWidgets('cele dotyku w arkuszu awatarów i ustawieniach mają co najmniej 48×48', (tester) async {
+    await tester.pumpWidget(const PaperSquareFightersApp());
+    await tester.tap(find.bySemanticsLabel('Profil: zmień awatar'));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+    await tester.tapAt(const Offset(10, 10)); // zamknij arkusz
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ustawienia'));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  });
+
+  testWidgets('ustawienia pokazują licencje, a font Patrick Hand ma swoją', (tester) async {
+    await tester.pumpWidget(const PaperSquareFightersApp());
+    await tester.tap(find.byTooltip('Ustawienia'));
+    await tester.pumpAndSettle();
+    expect(find.text('Licencje'), findsOneWidget);
+
+    final licenses = await tester.runAsync(() => LicenseRegistry.licenses.toList());
+    final patrick = licenses!.where((l) => l.packages.contains('Patrick Hand'));
+    expect(patrick, isNotEmpty);
+    expect(patrick.first.paragraphs.map((p) => p.text).join('\n'), contains('SIL OPEN FONT LICENSE'));
+  });
+
+  // Rozmiary i skale z review #56: na niskim ekranie z dużym tekstem „OK” wychodziło poza ekran.
+  for (final (size, scale) in [
+    (const Size(375, 812), 1.0),
+    (const Size(568, 320), 1.3),
+    (const Size(812, 300), 1.3),
+    (const Size(375, 480), 2.0),
+    (const Size(812, 375), 2.0),
+  ]) {
+    testWidgets('kartka „Brak połączenia” mieści OK na ekranie ${size.width.toInt()}×${size.height.toInt()} '
+        'przy skali tekstu $scale', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showTornNote(context,
+                title: 'Brak połączenia', message: 'Nie udało się połączyć z serwerem. Spróbuj za chwilę.'),
+            child: const Text('pokaż'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('pokaż'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull); // bez przepełnienia układu
+      expect(find.text('Brak połączenia'), findsOneWidget);
+
+      final ok = tester.getRect(find.bySemanticsLabel('OK'));
+      expect(ok.top >= 0 && ok.bottom <= size.height && ok.left >= 0 && ok.right <= size.width, isTrue,
+          reason: 'OK poza ekranem: $ok');
+      expect(ok.width >= 48 && ok.height >= 48, isTrue);
+
+      await tester.tap(find.bySemanticsLabel('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Brak połączenia'), findsNothing);
+    });
+  }
+
+  group('ekran meczu z botem', () {
+    // Ekran meczu odświeża się co klatkę (Ticker), więc zamiast pumpAndSettle są stałe kroki czasu.
+    Future<void> openMatch(WidgetTester tester, {int avatar = 4}) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(home: TrainingScreen(avatar: avatar)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    Future<void> leave(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox()); // zatrzymuje Ticker i timery dymków
+      await tester.pump(const Duration(seconds: 3));
+    }
+
+    testWidgets('awatar gracza w lewym dolnym rogu, bot w prawym górnym', (tester) async {
+      await openMatch(tester);
+      final me = find.bySemanticsLabel('Ty');
+      final bot = find.bySemanticsLabel('Przeciwnik: Bot');
+      expect(tester.widget<DoodleAvatar>(find.descendant(of: me, matching: find.byType(DoodleAvatar))).index, 4);
+      expect(tester.widget<BotAvatar>(find.descendant(of: bot, matching: find.byType(BotAvatar))).face,
+          BotFace.neutral);
+      final meRect = tester.getRect(me), botRect = tester.getRect(bot);
+      expect(meRect.left < 40 && meRect.bottom > 812 - 100, isTrue, reason: 'awatar gracza: $meRect');
+      expect(botRect.right > 375 - 40 && botRect.top < 100, isTrue, reason: 'awatar bota: $botRect');
+      await leave(tester);
+    });
+
+    for (final (level, face) in [('easy', BotFace.friendly), ('normal', BotFace.neutral), ('hard', BotFace.terminator)]) {
+      testWidgets('bot na poziomie $level ma twarz ${face.name}', (tester) async {
+        tester.view.physicalSize = const Size(375, 812);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(home: TrainingScreen(botFace: botFaceForLevel[level]!)));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.widget<BotAvatar>(find.byType(BotAvatar)).face, face);
+        await leave(tester);
+      });
+    }
+
+    testWidgets('wiadomość z listy pokazuje dymek nad awatarem i blokuje kolejną na chwilę', (tester) async {
+      await openMatch(tester);
+      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+      await tester.pump();
+      for (final text in quickMessageText.values) {
+        expect(find.bySemanticsLabel(text), findsOneWidget);
+      }
+
+      await tester.tap(find.bySemanticsLabel('GG'));
+      await tester.pump();
+      expect(find.text('Szybki jesteś!'), findsNothing, reason: 'lista zamknięta po wyborze');
+      final bubble = find.byType(SpeechBubble);
+      expect(bubble, findsOneWidget);
+      expect(tester.getRect(bubble).bottom <= tester.getRect(find.bySemanticsLabel('Ty')).top, isTrue);
+
+      // W czasie odstępu przycisk nie otwiera listy.
+      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+      await tester.pump();
+      expect(find.text('Szybki jesteś!'), findsNothing);
+
+      // Po odstępie (2 s) można wysłać kolejną, a dymek znika po 2,5 s.
+      await tester.pump(const Duration(milliseconds: 2100));
+      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+      await tester.pump();
+      expect(find.text('Szybki jesteś!'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości')); // zamyka listę
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.descendant(of: find.bySemanticsLabel('Ty'), matching: find.byType(SpeechBubble)), findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('cele dotyku na ekranie meczu mają co najmniej 48×48', (tester) async {
+      await openMatch(tester);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+      await tester.pump();
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await leave(tester);
+    });
+  });
+
+  // Z review #57: na niskim i wąskim ekranie lista wiadomości wychodziła poza ekran albo wchodziła na pole TAP.
+  // Pole TAP: 150 dp w grze z botem, 170 dp online.
+  for (final tapSize in [150.0, 170.0]) {
+    for (final (size, scale) in [
+      (const Size(320, 568), 1.0),
+      (const Size(320, 568), 1.3),
+      (const Size(360, 800), 1.3),
+      (const Size(375, 812), 1.0),
+      (const Size(568, 320), 1.0),
+      (const Size(568, 320), 1.3),
+      (const Size(812, 300), 1.3),
+      (const Size(812, 375), 1.0),
+    ]) {
+      testWidgets('lista wiadomości mieści się i nie zasłania pola TAP $tapSize na '
+          '${size.width.toInt()}×${size.height.toInt()} przy skali $scale', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        final chat = ChatController();
+        addTearDown(chat.dispose);
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: SafeArea(
+              child: MatchLayout(
+                top: const SizedBox(),
+                board: const SizedBox(),
+                bottomHeight: tapSize + 8 + 40,
+                bottom: MatchBottomBar(
+                  result: const SizedBox(),
+                  avatar: 0,
+                  chat: chat,
+                  actionSize: tapSize,
+                  action: SizedBox.square(key: const Key('tap'), dimension: tapSize),
+                ),
+              ),
+            ),
+          ),
+        ));
+        await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+        await tester.pump();
+        expect(tester.takeException(), isNull); // bez przepełnienia układu
+
+        final sheet = tester.getRect(
+            find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TornPagePainter));
+        final tap = tester.getRect(find.byKey(const Key('tap')));
+        expect(sheet.top >= 0 && sheet.left >= 0 && sheet.right <= size.width, isTrue, reason: 'kartka: $sheet');
+        expect(sheet.overlaps(tap), isFalse, reason: 'kartka $sheet, pole TAP $tap');
+
+        // Każdą wiadomość da się wybrać, w razie potrzeby po przewinięciu listy.
+        final gg = find.bySemanticsLabel('GG');
+        await tester.ensureVisible(gg);
+        await tester.pump();
+        await tester.tap(gg);
+        await tester.pump();
+        expect(find.byType(SpeechBubble), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+      });
+    }
+  }
 }

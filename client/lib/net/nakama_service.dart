@@ -92,8 +92,6 @@ class NakamaService {
     return vsBot;
   }
 
-  Future<void> playBot(String level) async => _join(await createBotMatch(level));
-
   /// Tworzy mecz z botem na serwerze; wejść do niego może tylko ten gracz.
   Future<String> createBotMatch(String level) async {
     final res = await _socket.rpc(id: 'create_bot_match', payload: jsonEncode({'level': level}));
