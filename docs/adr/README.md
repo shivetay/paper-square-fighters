@@ -19,3 +19,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0008 | [Wzrost rzędami od bazy i piramida z kratek z Momentu](0008-wzrost-rzedami-od-bazy.md) | przyjęty | 2026-12-21 |
 | 0009 | [Tryb Szał (ciągłe tapowanie)](0009-tryb-szal-ciagle-tapowanie.md) | przyjęty | 2026-12-21 |
 | 0010 | [Interfejs gry tylko po angielsku](0010-interfejs-tylko-po-angielsku.md) | przyjęty | 2026-12-21 |
+| 0011 | [Ranking punktowy zerowany raz w roku](0011-ranking-punktowy-roczny.md) | przyjęty | 2026-12-21 |

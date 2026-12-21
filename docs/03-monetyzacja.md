@@ -12,7 +12,7 @@
 | Reklamy nagradzane (opt-in) | Przychód od większości, która nic nie kupi | 1 |
 | „Bez reklam” (IAP) | Prosty zakup dla osób, które nie lubią reklam | 2 |
 | Interstitial (pełnoekranowe) | Ostrożnie, z limitami | 3 |
-| Karnet sezonowy | Dopiero przy stabilnej bazie graczy | Później |
+| Karnet sezonowy | Dopiero przy stabilnej bazie graczy. Zależy od sezonów, których ranking nie ma ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)); wymaga nowej decyzji | Później |
 | Banery | **Nie** | — |
 
 ### Dlaczego nie banery
@@ -40,7 +40,7 @@ Uwagi projektowe:
 
 - **Edytor kolorów** jako jednorazowy zakup (odblokowanie na zawsze) zamiast płacenia za każdy kolor. Prosty, uczciwy, dobrze się sprzedaje jako pierwszy zakup.
 - Kolor przeciwnika: gracz zawsze widzi czytelny kontrast. Jeśli obaj wybiorą podobny kolor, klient pokazuje przeciwnikowi jego kolor alternatywny. Kosmetyka nie może obniżać czytelności.
-- Kosmetyki zdobywalne też za grę (ligi, sezony, wyzwania dzienne), żeby darmowi gracze mieli się czym chwalić.
+- Kosmetyki zdobywalne też za grę (wyzwania dzienne, wynik w rocznym rankingu punktowym), żeby darmowi gracze mieli się czym chwalić.
 - Zakup przechodzi przez Google Play lub App Store. Nakama waliduje paragon i zapisuje kosmetyk po stronie serwera; klient niczego sam sobie nie przyznaje ([ADR 0004](adr/0004-platnosci-sklepy-i-reklamy-ssv.md)).
 
 ### Proponowane ceny (Polska / USA)
@@ -99,7 +99,7 @@ Nagrodę przyznaje serwer: Google wywołuje endpoint Nakamy (SSV), a serwer spra
 1. Prototyp i beta: zero monetyzacji, mierzymy zabawę i retencję.
 2. Wydanie miękkie (1–2 kraje): edytor kolorów, kilka narzędzi, reklama nagradzana „skrzynka dnia”.
 3. Pełne wydanie: sklep z kosmetykami, „Bez reklam”, ostrożne interstitiale.
-4. Po stabilizacji: sezony i karnet sezonowy, mediacja reklam.
+4. Po stabilizacji: karnet sezonowy (wymaga decyzji o sezonach, [ADR 0011](adr/0011-ranking-punktowy-roczny.md)), mediacja reklam.
 
 ## Źródła
 
