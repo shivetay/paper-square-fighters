@@ -576,4 +576,48 @@ void main() {
       expect(SearchDoodlePainter(116).shouldRepaint(SearchDoodlePainter(100)), isTrue);
     });
   });
+
+  // Wynik Momentu nad TAP-em (trening TAP 150, online TAP 170): dwa wiersze mieszczą się w całości.
+  for (final tap in [150.0, 170.0]) {
+    for (final size in [const Size(320, 568), const Size(375, 812), const Size(568, 320), const Size(812, 300)]) {
+      // Online na 812×300 paski (76 + TAP 170) są wyższe niż ekran już na main; układ na Stacku z #62 to naprawia.
+      if (tap == 170 && size.height == 300) continue;
+      for (final scale in [1.0, 1.3]) {
+        testWidgets('wynik Momentu widać w całości nad TAP ${tap.toInt()} na '
+            '${size.width.toInt()}×${size.height.toInt()} przy skali $scale', (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final chat = ChatController();
+          addTearDown(chat.dispose);
+          const text = 'Bot +4\nTy: PERFEKT! (22 ms). Bot: PERFEKT! (9 ms)';
+          await tester.pumpWidget(MaterialApp(
+            home: Scaffold(
+              body: MatchLayout(
+                top: const SizedBox(),
+                board: const SizedBox(),
+                bottomHeight: tap + 8 + resultSlotHeight,
+                bottom: MatchBottomBar(
+                  result: MatchResultText(text, style: hand(19)),
+                  avatar: 0,
+                  chat: chat,
+                  actionSize: tap,
+                  action: SizedBox.square(key: const Key('tap'), dimension: tap),
+                ),
+              ),
+            ),
+          ));
+          expect(tester.takeException(), isNull);
+          final r = tester.getRect(find.text(text));
+          final tapRect = tester.getRect(find.byKey(const Key('tap')));
+          final slotTop = size.height - (tap + 8 + resultSlotHeight);
+          expect(r.left >= 0 && r.right <= size.width, isTrue, reason: 'wynik $r');
+          expect(r.top >= slotTop - 0.5 && r.bottom <= tapRect.top + 0.5, isTrue, reason: 'wynik $r, TAP $tapRect');
+          expect(r.height, greaterThan(28), reason: 'tekst nie może się zmniejszyć do nieczytelnego');
+        });
+      }
+    }
+  }
 }

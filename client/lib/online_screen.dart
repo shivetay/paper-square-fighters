@@ -8,7 +8,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'game/board.dart';
-import 'game/moment.dart' show Grade, gradeLabel;
+import 'game/moment.dart' show Grade, TapResult, describeMoment;
 import 'net/nakama_service.dart';
 import 'ui/avatars.dart';
 import 'ui/countdown.dart';
@@ -202,17 +202,17 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   void _showMomentResult(Map<String, dynamic> b) {
     final mine = me == playerA ? 'A' : 'B';
     final theirs = me == playerA ? 'B' : 'A';
-    String fmt(String side) {
-      final g = Grade.values.byName(b['grades'][side] as String);
-      final off = b['offsets'][side];
-      return off == null ? 'brak tapu' : '${gradeLabel[g]} (${(off as num).round()} ms)';
-    }
+    TapResult tap(String side) =>
+        TapResult(Grade.values.byName(b['grades'][side] as String), (b['offsets'][side] as num?)?.round());
 
     final winner = (b['winner'] as num).toInt();
-    final cells = (b['cells'] as num).toInt();
-    final who = vsBot ? 'Bot' : 'Rywal';
-    final head = winner == 0 ? 'Nikt nic nie zyskuje' : winner == me ? 'Ty +$cells' : '$who +$cells';
-    lastResult = '$head\nTy: ${fmt(mine)}. $who: ${fmt(theirs)}';
+    lastResult = describeMoment(
+      mine: tap(mine),
+      theirs: tap(theirs),
+      iWon: winner == 0 ? null : winner == me,
+      cells: (b['cells'] as num).toInt(),
+      who: vsBot ? 'Bot' : 'Rywal',
+    );
     lastResultColor = winner == 0 ? Colors.black87 : winner == me ? inkA : inkB;
   }
 
@@ -277,12 +277,10 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               leftMs: phase == 'countdown' ? phaseEndsAt - now : null,
               sinceStartMs: phase == 'fight' ? now - phaseStartedAt : null,
             ),
-            bottomHeight: 170 + 8 + 48,
+            bottomHeight: 170 + 8 + resultSlotHeight,
             bottom: MatchBottomBar(
-              result: Center(
-                child: Text(end?.$1 ?? (status.isNotEmpty ? status : lastResult ?? ''),
-                    textAlign: TextAlign.center, style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
-              ),
+              result: MatchResultText(end?.$1 ?? (status.isNotEmpty ? status : lastResult ?? ''),
+                  style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
               avatar: widget.avatar,
               chat: _myChat,
               actionSize: 170,
