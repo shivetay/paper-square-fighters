@@ -53,7 +53,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       // Wybór z urządzenia ma pierwszeństwo (mógł powstać offline); bez niego bierzemy awatar z serwera.
       final local = gameSettings.avatar;
       if (local == null) {
-        if (p.avatar != null) gameSettings.avatar = p.avatar;
+        if (p.avatar != null) await gameSettings.setAvatar(p.avatar);
       } else if (local != p.avatar) {
         await widget.source.setAvatar(local);
       }
@@ -94,7 +94,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _pickAvatar(int i) async {
-    setState(() => gameSettings.avatar = i);
+    final saved = gameSettings.setAvatar(i);
+    setState(() {});
+    await saved;
     try {
       await widget.source.setAvatar(i);
     } catch (e) {

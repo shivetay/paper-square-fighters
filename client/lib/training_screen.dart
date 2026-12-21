@@ -173,12 +173,9 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   void _onTap() {
     final m = _current;
     if (m == null || _playerTap.containsKey(m.id)) return; // poza Momentem tap nic nie robi
-    // Trening ocenia lokalnie, więc PERFECT! czuć od razu przy tapie. Ocena jest ta sama co przy rozstrzygnięciu.
-    if (gradeTap(m, _t).grade == Grade.perfect) {
-      gameFeedback.perfect();
-    } else {
-      gameFeedback.tap();
-    }
+    gameFeedback.tap();
+    // Trening ocenia lokalnie, więc PERFECT! czuć od razu po tapie. Ocena jest ta sama co przy rozstrzygnięciu.
+    if (gradeTap(m, _t).grade == Grade.perfect) gameFeedback.perfect();
     _playerTap[m.id] = _t;
   }
 

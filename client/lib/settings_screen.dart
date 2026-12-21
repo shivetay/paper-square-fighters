@@ -37,7 +37,7 @@ class SettingsScreen extends StatelessWidget {
     try {
       await profile().deleteAccount();
       await (forgetDevice ?? appDeviceId.forget)();
-      gameSettings.avatar = null;
+      await gameSettings.setAvatar(null);
     } catch (e) {
       if (kDebugMode) debugPrint('Nakama: $e');
       if (context.mounted) {
@@ -100,12 +100,12 @@ class SettingsScreen extends StatelessWidget {
                       _Toggle(
                         label: 'Sound',
                         value: gameSettings.sound,
-                        onChanged: (on) => gameSettings.sound = on,
+                        onChanged: gameSettings.setSound,
                       ),
                       _Toggle(
                         label: 'Vibration',
                         value: gameSettings.vibration,
-                        onChanged: (on) => gameSettings.vibration = on,
+                        onChanged: gameSettings.setVibration,
                       ),
                     ],
                   ),

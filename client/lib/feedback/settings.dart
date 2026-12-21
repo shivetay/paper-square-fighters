@@ -28,22 +28,24 @@ class GameSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  set sound(bool on) {
+  /// Zmienia ustawienie od razu, a kończy się, gdy zapis na urządzeniu się powiedzie.
+  Future<void> setSound(bool on) async {
     _sound = on;
-    _prefs?.setBool(_soundKey, on);
     notifyListeners();
+    await _prefs?.setBool(_soundKey, on);
   }
 
-  set avatar(int? index) {
-    _avatar = index;
-    index == null ? _prefs?.remove(_avatarKey) : _prefs?.setInt(_avatarKey, index);
-    notifyListeners();
-  }
-
-  set vibration(bool on) {
+  Future<void> setVibration(bool on) async {
     _vibration = on;
-    _prefs?.setBool(_vibrationKey, on);
     notifyListeners();
+    await _prefs?.setBool(_vibrationKey, on);
+  }
+
+  /// null kasuje wybór (po usunięciu konta).
+  Future<void> setAvatar(int? index) async {
+    _avatar = index;
+    notifyListeners();
+    await (index == null ? _prefs?.remove(_avatarKey) : _prefs?.setInt(_avatarKey, index));
   }
 }
 

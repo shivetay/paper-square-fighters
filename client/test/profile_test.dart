@@ -129,7 +129,7 @@ void main() {
     });
 
     testWidgets('awatar wybrany offline trafia na serwer przy następnym otwarciu', (tester) async {
-      gameSettings.avatar = 3;
+      await gameSettings.setAvatar(3);
       final p = FakeProfile(profile: const Profile(nick: 'Anna', avatar: 1));
       await open(tester, p);
       expect(p.calls, ['avatar:3']);
@@ -174,7 +174,7 @@ void main() {
 
     testWidgets('dopiero po dwóch potwierdzeniach', (tester) async {
       p = FakeProfile();
-      gameSettings.avatar = 3;
+      await gameSettings.setAvatar(3);
       await open(tester);
       await press(tester, 'Delete');
       expect(p.calls, isEmpty);
