@@ -38,12 +38,12 @@ class SettingsScreen extends StatelessWidget {
                       _Toggle(
                         label: 'Sound',
                         value: gameSettings.sound,
-                        onChanged: (on) => gameSettings.sound = on,
+                        onChanged: gameSettings.setSound,
                       ),
                       _Toggle(
                         label: 'Vibration',
                         value: gameSettings.vibration,
-                        onChanged: (on) => gameSettings.vibration = on,
+                        onChanged: gameSettings.setVibration,
                       ),
                     ],
                   ),

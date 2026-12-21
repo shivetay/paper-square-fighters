@@ -230,9 +230,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
 
     final winner = (b['winner'] as num).toInt();
     final cells = (b['cells'] as num).toInt();
-    // Ocena przychodzi z serwera, więc PERFECT! czuć dopiero z wynikiem Momentu.
-    if (tap(mine).grade == Grade.perfect) gameFeedback.perfect();
-    if (winner == me && cells > 0) gameFeedback.squaresWon();
+    gameFeedback.momentResult(perfect: tap(mine).grade == Grade.perfect, squaresWon: winner == me && cells > 0);
     lastResult = describeMoment(
       mine: tap(mine),
       theirs: tap(theirs),

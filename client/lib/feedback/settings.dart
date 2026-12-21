@@ -22,16 +22,17 @@ class GameSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  set sound(bool on) {
+  /// Zmienia ustawienie od razu, a kończy się, gdy zapis na urządzeniu się powiedzie.
+  Future<void> setSound(bool on) async {
     _sound = on;
-    _prefs?.setBool(_soundKey, on);
     notifyListeners();
+    await _prefs?.setBool(_soundKey, on);
   }
 
-  set vibration(bool on) {
+  Future<void> setVibration(bool on) async {
     _vibration = on;
-    _prefs?.setBool(_vibrationKey, on);
     notifyListeners();
+    await _prefs?.setBool(_vibrationKey, on);
   }
 }
 
