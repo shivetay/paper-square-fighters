@@ -45,7 +45,8 @@ równym `perfectAt` zaraz po `MOMENT`…”) i propozycja poprawki. Nie zgłasza
 - [ ] `matchJoinAttempt` nie wpuszcza trzeciego gracza ani obcego do prywatnego meczu; ponowne
       dołączenie trafia w ten sam slot, nie tworzy drugiego.
 - [ ] Limit rozmiaru i częstotliwości wiadomości na gracza (SYNC, TAP, REMATCH); tryb Szał:
-      15 tapów/s w oknie przesuwnym.
+      `TAP {n}` z `n` całkowitym 0–2, najwyżej 12 tapów/s w oknie przesuwnym, osobny limit 12 TAP/s
+      obok ogólnego 8/s; flaga równego tapowania bez userId w logu.
 - [ ] Logika zasad pozostaje deterministyczna (testy determinizmu przechodzą); losowość tylko
       z ziarna meczu.
 

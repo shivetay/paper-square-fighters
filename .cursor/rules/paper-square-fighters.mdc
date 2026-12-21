@@ -17,7 +17,7 @@ przeczytaj odpowiedni skill z `.claude/skills/`:
 - `user-data-privacy/SKILL.md`: konta, dane graczy, logi, usługi zewnętrzne, sekrety;
 - `security-review/SKILL.md`: każde review i sprawdzenie własnej zmiany przed zgłoszeniem.
 
-Twarde zasady: klient wysyła tylko `{momentId, at}`; serwer waliduje każdą wiadomość i sam zapisuje
+Twarde zasady: klient wysyła tylko `{momentId, at}` (w Szale `{n}`); serwer waliduje każdą wiadomość i sam zapisuje
 ranking; w kliencie tylko publiczny klucz serwera; bez sekretów w repo i bez danych osobowych w logach.
 
 ## Przepływ pracy
