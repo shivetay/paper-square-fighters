@@ -621,3 +621,76 @@ class _MatchBottomBarState extends State<MatchBottomBar> {
     );
   }
 }
+
+enum MatchOutcome { win, loss, draw }
+
+/// Jak skończył się mecz, z kodu `reason` serwera.
+const matchHowText = {'ko': 'przez nokaut', 'cells': 'na kratki', 'final': 'w Finale', 'forfeit': 'walkowerem'};
+
+/// Tytuł wyniku i kolor długopisu, którym jest napisany.
+const matchOutcomeTitle = {
+  MatchOutcome.win: ('Wygrana!', inkA),
+  MatchOutcome.loss: ('Przegrana', inkB),
+  MatchOutcome.draw: ('Remis', Colors.black87),
+};
+
+/// Co gracz wybrał na kartce po meczu.
+enum AfterMatch { menu, next }
+
+/// Kartka po meczu: wynik, sposób, kratki obu stron i przyciski „Menu” oraz „Następny mecz”.
+/// Nie zamyka się cofnięciem: gracz wybiera jedno z dwóch.
+Future<AfterMatch?> showMatchResult(
+  BuildContext context, {
+  required MatchOutcome outcome,
+  required String how,
+  required int myScore,
+  required int theirScore,
+  required Widget myAvatar,
+  required Widget rivalAvatar,
+}) {
+  final (title, color) = matchOutcomeTitle[outcome]!;
+  return showTornPage<AfterMatch>(
+    context,
+    maxWidth: 360,
+    allowBack: false,
+    content: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: hand(36, color: color)),
+        if (how.isNotEmpty) Text(how, style: hand(22, color: pencil)),
+        const SizedBox(height: 10),
+        Semantics(
+          label: 'Kratki: ty $myScore, rywal $theirScore',
+          excludeSemantics: true,
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              myAvatar,
+              Text.rich(TextSpan(style: hand(34), children: [
+                TextSpan(text: '$myScore', style: const TextStyle(color: inkA)),
+                const TextSpan(text: ' : ', style: TextStyle(color: pencil)),
+                TextSpan(text: '$theirScore', style: const TextStyle(color: inkB)),
+              ])),
+              rivalAvatar,
+            ],
+          ),
+        ),
+      ],
+    ),
+    buttons: [
+      Builder(
+        builder: (context) =>
+            InkButton(label: 'Menu', width: 84, seed: 43, onPressed: () => Navigator.pop(context, AfterMatch.menu)),
+      ),
+      Builder(
+        builder: (context) => InkButton(
+            label: 'Następny mecz',
+            primary: true,
+            width: 190,
+            seed: 47,
+            onPressed: () => Navigator.pop(context, AfterMatch.next)),
+      ),
+    ],
+  );
+}

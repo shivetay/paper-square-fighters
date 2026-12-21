@@ -33,6 +33,7 @@ Dalej opisany jest tryb Moment. Zasady Szału są na końcu dokumentu.
 | Faza | Czas | Co się dzieje |
 |---|---|---|
 | Lobby | 0–5 s | Przeciwnicy widzą nazwy, awatary i ranking |
+| Gotowość | do 5 s | Tylko szybki mecz z człowiekiem: obaj klikają „Gotowy!”, inaczej mecz przepada bez wyniku ([ADR 0006](adr/0006-potwierdzenie-gotowosci-przed-meczem.md)) |
 | Odliczanie | 3 s | 3, 2, 1, START! |
 | Walka | 30 s | Teren rośnie sam, co kilka sekund przychodzi Moment |
 | Finał | 1 Moment | Tylko przy remisie w kratkach: jeden Moment, kto wygra, wygrywa mecz |
