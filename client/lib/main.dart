@@ -1,14 +1,21 @@
 // Paper Square Fighters: menu, trening offline i mecz online przez Nakamę.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'feedback/game_feedback.dart';
+import 'feedback/settings.dart';
 import 'menu_screen.dart';
 import 'ui/painters.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
+  await gameSettings.load();
+  unawaited(gameFeedback.init()); // dźwięki ładują się w tle, menu nie czeka
   runApp(const PaperSquareFightersApp());
 }
 
