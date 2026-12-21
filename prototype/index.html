@@ -94,7 +94,7 @@ const isBase = (b       , [x, y]      ) =>
 /**
  * Wybiera kratkę, którą zajmie gracz p, albo null.
  * attack=true: kratki przeciwnika mają pierwszeństwo (wygrany Moment, tryb Szał).
- * attack=false: tylko puste kratki (wzrost automatyczny w trybie Moment).
+ * attack=false: tylko puste kratki (wzrost automatyczny w trybie Moment), rzędami od bazy.
  */
 function pickTarget(b       , p       , attack = true)              {
   const opp = opponent(p);
@@ -112,7 +112,7 @@ function pickTarget(b       , p       , attack = true)              {
       if (owner === p || isBase(b, c)) continue;
       if (!attack && owner !== EMPTY) continue;
       if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
-      const [px, py] = b.bases[p];
+      const py = b.bases[p][1];
       const key = attack
         ? [
             owner === opp ? 0 : 1, // 1. kratka przeciwnika ma pierwszeństwo
@@ -121,8 +121,8 @@ function pickTarget(b       , p       , attack = true)              {
             leftFirst(x), // 4. stała kolejność
           ]
         : [
-            Math.abs(x - px) + Math.abs(y - py), // wzrost: najbliżej własnej bazy (zwarta plama)
-            Math.abs(x - mid),
+            Math.abs(y - py), // wzrost rzędami: najpierw cały rząd bazy, potem kolejny (ADR 0008)
+            Math.abs(x - mid), // w rzędzie od środka na boki
             leftFirst(x),
           ];
       if (!bestKey || lexLess(key, bestKey)) {

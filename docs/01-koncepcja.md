@@ -43,7 +43,8 @@ Dalej opisany jest tryb Moment. Zasady Szału są na końcu dokumentu.
 
 - Teren obu graczy rośnie sam, **1 kratka co 0,6 s**, w tym samym rytmie dla obu.
 - Kratka wybierana jest według [reguły wyboru kratki](#reguła-wyboru-kratki).
-- Przy równym wzroście fronty spotykają się mniej więcej na środku i tam stają. Ruszyć je mogą tylko Momenty.
+- Teren rośnie rzędami od bazy, od środka na boki. Przy obecnym tempie w meczu wypełniają się około 3 rzędy z każdej strony, resztę kartki zdobywają Momenty.
+- Gdy fronty się spotkają, stają. Ruszyć je mogą tylko Momenty.
 
 ## Moment
 
@@ -82,8 +83,8 @@ Ani wzrost automatyczny, ani wygrany Moment nie pozwalają wybrać kratki. Wybie
 
 **Wzrost automatyczny** zajmuje tylko puste kratki z granicy:
 
-1. Najbliżej **własnej bazy** (odległość Manhattan), więc teren rośnie zwartą plamą, a nie cienkim klinem.
-2. Remis: bliżej środkowej kolumny.
+1. **Rzędami od bazy:** najpierw cały rząd bazy, potem rząd wyżej (dla B niżej), więc teren to pas przez całą szerokość kartki ([ADR 0008](adr/0008-wzrost-rzedami-od-bazy.md)).
+2. W rzędzie: bliżej środkowej kolumny, czyli od środka na boki.
 3. Dalszy remis: najpierw lewa, potem prawa strona (z perspektywy gracza).
 
 Gdy pustych kratek na granicy brak, wzrost stoi. Front przesuwają tylko Momenty.
@@ -101,7 +102,7 @@ Gdy pustych kratek na granicy brak, wzrost stoi. Front przesuwają tylko Momenty
 
 PERFEKT daje więc 3 kratki do przodu i 2 na boki przy czubku, DOBRZE 2 i 1, OK 1 i 1. Front się poszerza, a nie wbija linię. W trybie Szał każdy tap to jedna kratka według reguły ataku.
 
-Symulacja (300 meczów z botem na scenariusz) pokazuje, że przy wyrównanych Momentach mecz zwykle kończy się na punkty (np. 49:32), a nokaut jest nagrodą za wyraźną przewagę: gracz dużo precyzyjniejszy od rywala nokautuje w ok. 2 na 3 meczach, średnio po ok. 27 s.
+Symulacja (300 meczów z botem na scenariusz, ze wzrostem rzędami) pokazuje, że przy wyrównanych Momentach mecz prawie zawsze kończy się na punkty (np. 52:38), a nokaut jest nagrodą za wyraźną przewagę: gracz dużo precyzyjniejszy od rywala nokautuje w mniej więcej co drugim meczu, średnio po ok. 28 s.
 
 ### Kratka przejęta
 

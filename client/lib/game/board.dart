@@ -54,7 +54,7 @@ class Board {
         final side = p == playerA ? x : w - 1 - x;
         final key = attack
             ? [owner == opp ? 0 : 1, (x - ob.x).abs() + (y - ob.y).abs(), (x - mid).abs(), side]
-            : [(x - pb.x).abs() + (y - pb.y).abs(), (x - mid).abs(), side];
+            : [(y - pb.y).abs(), (x - mid).abs(), side]; // wzrost rzędami od bazy, od środka na boki (ADR 0008)
         if (bestKey == null || _lexLess(key, bestKey)) {
           best = c;
           bestKey = key;

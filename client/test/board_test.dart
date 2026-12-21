@@ -58,4 +58,25 @@ void main() {
     expect(b.isKnockedOut(playerB), isTrue);
     expect(moments, lessThanOrEqualTo(12));
   });
+
+  // Wzrost rzędami od bazy (ADR 0008).
+  test('wzrost wypełnia najpierw cały rząd bazy od środka na boki, potem rząd wyżej', () {
+    final b = Board();
+    for (var i = 0; i < 4; i++) {
+      b.grow(playerA);
+    }
+    expect(cellsOf(b, playerA), ['4,17', '5,17', '6,17', '7,17', '8,17']);
+    for (var i = 0; i < 8; i++) {
+      b.grow(playerA);
+    }
+    expect(cellsOf(b, playerA).length, b.w);
+    expect(cellsOf(b, playerA).every((c) => c.endsWith(',17')), isTrue);
+    b.grow(playerA);
+    expect(cellsOf(b, playerA).where((c) => c.endsWith(',16')), ['6,16']);
+    final c = Board();
+    for (var i = 0; i < 12; i++) {
+      c.grow(playerB);
+    }
+    expect(cellsOf(c, playerB).length == c.w && cellsOf(c, playerB).every((x) => x.endsWith(',0')), isTrue);
+  });
 }

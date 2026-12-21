@@ -93,3 +93,18 @@ test('same wygrane PERFEKTY nadal prowadzą do nokautu', () => {
   assert.ok(isKnockedOut(b, PLAYER_B));
   assert.ok(moments <= 12, `za dużo Momentów do KO: ${moments}`);
 });
+
+// Wzrost rzędami od bazy (ADR 0008). Te same przypadki są w client/test/board_test.dart.
+test('wzrost wypełnia najpierw cały rząd bazy od środka na boki, potem rząd wyżej', () => {
+  const b = createBoard();
+  for (let i = 0; i < 4; i++) grow(b, PLAYER_A);
+  assert.deepEqual(cells(b, PLAYER_A), ['4,17', '5,17', '6,17', '7,17', '8,17']);
+  for (let i = 0; i < 8; i++) grow(b, PLAYER_A);
+  assert.equal(cells(b, PLAYER_A).length, b.w, 'cały rząd bazy');
+  assert.ok(cells(b, PLAYER_A).every((c) => c.endsWith(',17')));
+  grow(b, PLAYER_A);
+  assert.deepEqual(cells(b, PLAYER_A).filter((c) => c.endsWith(',16')), ['6,16']);
+  const c = createBoard();
+  for (let i = 0; i < 12; i++) grow(c, PLAYER_B);
+  assert.ok(cells(c, PLAYER_B).every((x) => x.endsWith(',0')) && cells(c, PLAYER_B).length === c.w);
+});
