@@ -13,6 +13,7 @@ import 'net/nakama_service.dart';
 import 'ui/avatars.dart';
 import 'ui/board_view.dart';
 import 'ui/countdown.dart';
+import 'ui/frenzy_hud.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
@@ -21,9 +22,12 @@ import 'ui/tap_button.dart';
 
 /// Szybki mecz: kolejka, a bez przeciwnika mecz z botem na serwerze.
 class OnlineScreen extends StatefulWidget {
-  const OnlineScreen({super.key, required this.host, this.avatar = 0});
+  const OnlineScreen({super.key, required this.host, this.avatar = 0, this.mode = GameMode.moment});
 
   final String host;
+
+  /// Moment albo Szał (ADR 0009): osobne kolejki matchmakera.
+  final GameMode mode;
 
   /// Awatar gracza wybrany w menu.
   final int avatar;
@@ -64,6 +68,14 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   Set<String> readyIds = {}; // kto potwierdził gotowość według serwera
   bool _readySent = false;
 
+  // Szał: tapy zbierane przez 100 ms i wysyłane paczką {n}; licznik tapów/s dla gracza.
+  final _rate = TapRate();
+  int _batch = 0;
+  Timer? _batchTimer;
+
+  bool get _frenzy => widget.mode == GameMode.frenzy;
+  bool get _fighting => phase == 'fight' || phase == 'overtime';
+
   // Wiadomości widzi na razie tylko gracz: wysyłanie do rywala wymaga opcode'u na serwerze (osobna zmiana).
   final _myChat = ChatController();
 
@@ -91,7 +103,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
 
   Future<void> _search(String text) async {
     setState(() => status = text);
-    await net.findMatch();
+    await net.findMatch(mode: widget.mode);
     if (mounted && phase == 'lobby') setState(() => status = 'Rywal znaleziony, zaraz start');
   }
 
@@ -137,6 +149,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
           phaseStartedAt = net.serverNow;
           phaseEndsAt = phaseStartedAt + ((b['seconds'] as num?) ?? 0).toInt() * 1000;
           if (phase == 'fight') HapticFeedback.mediumImpact(); // START!
+          if (_frenzy && phase == 'fight') {
+            _batchTimer ??= Timer.periodic(const Duration(milliseconds: 100), (_) => _sendBatch());
+          }
           if (phase == 'ready') {
             HapticFeedback.heavyImpact(); // rywal znaleziony: trzeba potwierdzić
             readyTotalMs = phaseEndsAt - phaseStartedAt;
@@ -168,6 +183,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
           outcome = result;
           phase = 'end';
           moment = null;
+          _batchTimer?.cancel();
           // Kartka z wynikiem chwilę po końcu, żeby było widać ostatni stan planszy.
           _resultCard = Timer(const Duration(milliseconds: 800), () => _showResult(result, reason));
       }
@@ -194,7 +210,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     if (choice == AfterMatch.next) {
       // „Następny mecz” online: nowe wyszukiwanie w kolejce. Rewanż z tym samym rywalem to etap 2.
       Navigator.pushReplacement(
-          context, MaterialPageRoute<void>(builder: (_) => OnlineScreen(host: widget.host, avatar: widget.avatar)));
+          context,
+          MaterialPageRoute<void>(
+              builder: (_) => OnlineScreen(host: widget.host, avatar: widget.avatar, mode: widget.mode)));
     } else {
       Navigator.pop(context);
     }
@@ -218,6 +236,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   }
 
   void _onTap() {
+    if (_frenzy) return _onFrenzyTap();
     final m = moment;
     if (m == null || tapped || phase == 'end') return;
     tapped = true;
@@ -225,8 +244,23 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     net.tap(m.id, DateTime.now().millisecondsSinceEpoch);
   }
 
+  /// Szał: od razu wibracja, a tap trafia do najbliższej paczki. Kratki wybiera serwer.
+  void _onFrenzyTap() {
+    if (!_fighting) return;
+    HapticFeedback.selectionClick();
+    _batch++;
+    _rate.add(DateTime.now().millisecondsSinceEpoch);
+  }
+
+  void _sendBatch() {
+    if (_batch == 0) return;
+    net.frenzyTaps(_batch);
+    _batch = 0;
+  }
+
   @override
   void dispose() {
+    _batchTimer?.cancel();
     _ticker.dispose();
     _resultCard?.cancel();
     _myChat.dispose();
@@ -249,9 +283,11 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       'countdown' => '', // cyfry odliczania są na planszy
       'fight' => '0:${secs.toString().padLeft(2, '0')}',
       'final' => 'FINAŁ',
+      'overtime' => frenzyClock(phaseEndsAt - now, overtime: true),
       'end' => 'KONIEC',
       _ => '',
     };
+    final rate = _frenzy && _fighting ? tapRateText(_rate.perSecond(DateTime.now().millisecondsSinceEpoch)) : null;
     final mine = scores[me == playerA ? 0 : 1];
     final theirs = scores[me == playerA ? 1 : 0];
     final end = outcome == null ? null : matchOutcomeTitle[outcome]!;
@@ -279,7 +315,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
             ),
             bottomHeight: 170 + 8 + resultSlotHeight,
             bottom: MatchBottomBar(
-              result: MatchResultText(end?.$1 ?? (status.isNotEmpty ? status : lastResult ?? ''),
+              result: MatchResultText(end?.$1 ?? (status.isNotEmpty ? status : rate ?? lastResult ?? ''),
                   style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
               avatar: widget.avatar,
               chat: _myChat,
@@ -287,7 +323,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               action: DoodleTapButton(
                 size: 170,
                 onTap: _onTap,
-                active: m != null && !tapped,
+                active: _frenzy ? _fighting : m != null && !tapped,
                 ring: ring,
                 power: m?.power ?? 1,
                 faint: m != null && now < m.startAt,

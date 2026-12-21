@@ -101,6 +101,9 @@ class FrenzyMatch {
   /// Czas bieżącej fazy w ms.
   int get phaseMs => _phaseTick * frenzyTickMs;
 
+  /// Czas walki (od startu, łącznie z dogrywką), w którym przypada następny tick.
+  int get nextTickMs => _tick * frenzyTickMs;
+
   /// Tap gracza: liczy się w najbliższym ticku, po końcu meczu nie.
   void tap() {
     if (result == null) _pending++;
