@@ -56,7 +56,7 @@ const isBase = (b: Board, [x, y]: Cell) =>
 /**
  * Wybiera kratkę, którą zajmie gracz p, albo null.
  * attack=true: kratki przeciwnika mają pierwszeństwo (wygrany Moment, tryb Szał).
- * attack=false: tylko puste kratki (wzrost automatyczny w trybie Moment).
+ * attack=false: tylko puste kratki (wzrost automatyczny w trybie Moment), rzędami od bazy.
  */
 export function pickTarget(b: Board, p: Owner, attack = true): Cell | null {
   const opp = opponent(p);
@@ -74,7 +74,7 @@ export function pickTarget(b: Board, p: Owner, attack = true): Cell | null {
       if (owner === p || isBase(b, c)) continue;
       if (!attack && owner !== EMPTY) continue;
       if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
-      const [px, py] = b.bases[p];
+      const py = b.bases[p][1];
       const key = attack
         ? [
             owner === opp ? 0 : 1, // 1. kratka przeciwnika ma pierwszeństwo
@@ -83,8 +83,8 @@ export function pickTarget(b: Board, p: Owner, attack = true): Cell | null {
             leftFirst(x), // 4. stała kolejność
           ]
         : [
-            Math.abs(x - px) + Math.abs(y - py), // wzrost: najbliżej własnej bazy (zwarta plama)
-            Math.abs(x - mid),
+            Math.abs(y - py), // wzrost rzędami: najpierw cały rząd bazy, potem kolejny (ADR 0008)
+            Math.abs(x - mid), // w rzędzie od środka na boki
             leftFirst(x),
           ];
       if (!bestKey || lexLess(key, bestKey)) {
@@ -101,10 +101,46 @@ function lexLess(a: number[], b: number[]) {
   return false;
 }
 
+/**
+ * Następna kratka piramidy pod czubkiem [tip], od podstawy. Najmniejsza suma rzędu od własnej bazy
+ * i odległości od kolumny czubka, potem kratka przeciwnika przed pustą, bliżej środka, lewa przed prawą.
+ * Zbocza rosną od krawędzi kartki w stronę czubka (ADR 0008).
+ */
+export function pickSlope(b: Board, p: Owner, tip: Cell): Cell | null {
+  const opp = opponent(p);
+  const py = b.bases[p][1];
+  const mid = Math.floor(b.w / 2);
+  const leftFirst = (x: number) => (p === PLAYER_A ? x : b.w - 1 - x);
+  let best: Cell | null = null;
+  let bestKey: number[] | null = null;
+  for (let y = 0; y < b.h; y++) {
+    for (let x = 0; x < b.w; x++) {
+      const c: Cell = [x, y];
+      const owner = get(b, c);
+      if (owner === p || isBase(b, c)) continue;
+      if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
+      const key = [
+        Math.abs(y - py) + Math.abs(x - tip[0]),
+        owner === opp ? 0 : 1,
+        Math.abs(x - mid),
+        leftFirst(x),
+      ];
+      if (!bestKey || lexLess(key, bestKey)) {
+        best = c;
+        bestKey = key;
+      }
+    }
+  }
+  return best;
+}
+
 /** Gracz p zajmuje jedną kratkę według reguły wyboru. Zwraca listę zmienionych kratek. */
 export function claim(b: Board, p: Owner, attack = true): Change[] {
   const target = pickTarget(b, p, attack);
-  if (!target) return [];
+  return target ? claimAt(b, p, target) : [];
+}
+
+function claimAt(b: Board, p: Owner, target: Cell): Change[] {
   const opp = opponent(p);
   const wasOpp = get(b, target) === opp;
   set(b, target, p);
@@ -121,10 +157,30 @@ export function claim(b: Board, p: Owner, attack = true): Change[] {
 /** Wzrost automatyczny (tryb Moment): jedna pusta kratka. */
 export const grow = (b: Board, p: Owner): Change[] => claim(b, p, false);
 
-/** Gracz p zajmuje n kratek po kolei, atakując front. */
+/**
+ * Wygrany Moment (i bonus): gracz p przesuwa czubek o ⌈2n/3⌉ kratek do przodu według reguły ataku
+ * (PERFEKT 4, DOBRZE 2, OK 2), a potem zamalowuje całą piramidę pod czubkiem: każdą kratkę, dla której
+ * rząd od własnej bazy + odległość od kolumny czubka jest mniejsza niż rząd czubka (zbocza 45°, do krawędzi
+ * kartki). Kolejność według pickSlope, kratki przeciwnika z odcinaniem jak zwykle. ADR 0008.
+ */
 export function claimMany(b: Board, p: Owner, n: number): Change[] {
   const out: Change[] = [];
-  for (let i = 0; i < n; i++) out.push(...claim(b, p));
+  let tip: Cell | null = null;
+  const forward = Math.ceil((2 * n) / 3);
+  for (let i = 0; i < forward; i++) {
+    const t = pickTarget(b, p);
+    if (!t) break;
+    tip = t;
+    out.push(...claimAt(b, p, t));
+  }
+  if (!tip) return out;
+  const py = b.bases[p][1];
+  const top = Math.abs(tip[1] - py);
+  for (;;) {
+    const c = pickSlope(b, p, tip);
+    if (!c || Math.abs(c[1] - py) + Math.abs(c[0] - tip[0]) >= top) break;
+    out.push(...claimAt(b, p, c));
+  }
   return out;
 }
 

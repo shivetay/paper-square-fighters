@@ -94,7 +94,7 @@ const isBase = (b       , [x, y]      ) =>
 /**
  * Wybiera kratkę, którą zajmie gracz p, albo null.
  * attack=true: kratki przeciwnika mają pierwszeństwo (wygrany Moment, tryb Szał).
- * attack=false: tylko puste kratki (wzrost automatyczny w trybie Moment).
+ * attack=false: tylko puste kratki (wzrost automatyczny w trybie Moment), rzędami od bazy.
  */
 function pickTarget(b       , p       , attack = true)              {
   const opp = opponent(p);
@@ -112,7 +112,7 @@ function pickTarget(b       , p       , attack = true)              {
       if (owner === p || isBase(b, c)) continue;
       if (!attack && owner !== EMPTY) continue;
       if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
-      const [px, py] = b.bases[p];
+      const py = b.bases[p][1];
       const key = attack
         ? [
             owner === opp ? 0 : 1, // 1. kratka przeciwnika ma pierwszeństwo
@@ -121,8 +121,8 @@ function pickTarget(b       , p       , attack = true)              {
             leftFirst(x), // 4. stała kolejność
           ]
         : [
-            Math.abs(x - px) + Math.abs(y - py), // wzrost: najbliżej własnej bazy (zwarta plama)
-            Math.abs(x - mid),
+            Math.abs(y - py), // wzrost rzędami: najpierw cały rząd bazy, potem kolejny (ADR 0008)
+            Math.abs(x - mid), // w rzędzie od środka na boki
             leftFirst(x),
           ];
       if (!bestKey || lexLess(key, bestKey)) {
@@ -139,10 +139,46 @@ function lexLess(a          , b          ) {
   return false;
 }
 
+/**
+ * Następna kratka piramidy pod czubkiem [tip], od podstawy. Najmniejsza suma rzędu od własnej bazy
+ * i odległości od kolumny czubka, potem kratka przeciwnika przed pustą, bliżej środka, lewa przed prawą.
+ * Zbocza rosną od krawędzi kartki w stronę czubka (ADR 0008).
+ */
+function pickSlope(b       , p       , tip      )              {
+  const opp = opponent(p);
+  const py = b.bases[p][1];
+  const mid = Math.floor(b.w / 2);
+  const leftFirst = (x        ) => (p === PLAYER_A ? x : b.w - 1 - x);
+  let best              = null;
+  let bestKey                  = null;
+  for (let y = 0; y < b.h; y++) {
+    for (let x = 0; x < b.w; x++) {
+      const c       = [x, y];
+      const owner = get(b, c);
+      if (owner === p || isBase(b, c)) continue;
+      if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
+      const key = [
+        Math.abs(y - py) + Math.abs(x - tip[0]),
+        owner === opp ? 0 : 1,
+        Math.abs(x - mid),
+        leftFirst(x),
+      ];
+      if (!bestKey || lexLess(key, bestKey)) {
+        best = c;
+        bestKey = key;
+      }
+    }
+  }
+  return best;
+}
+
 /** Gracz p zajmuje jedną kratkę według reguły wyboru. Zwraca listę zmienionych kratek. */
 function claim(b       , p       , attack = true)           {
   const target = pickTarget(b, p, attack);
-  if (!target) return [];
+  return target ? claimAt(b, p, target) : [];
+}
+
+function claimAt(b       , p       , target      )           {
   const opp = opponent(p);
   const wasOpp = get(b, target) === opp;
   set(b, target, p);
@@ -159,10 +195,30 @@ function claim(b       , p       , attack = true)           {
 /** Wzrost automatyczny (tryb Moment): jedna pusta kratka. */
 const grow = (b       , p       )           => claim(b, p, false);
 
-/** Gracz p zajmuje n kratek po kolei, atakując front. */
+/**
+ * Wygrany Moment (i bonus): gracz p przesuwa czubek o ⌈2n/3⌉ kratek do przodu według reguły ataku
+ * (PERFEKT 4, DOBRZE 2, OK 2), a potem zamalowuje całą piramidę pod czubkiem: każdą kratkę, dla której
+ * rząd od własnej bazy + odległość od kolumny czubka jest mniejsza niż rząd czubka (zbocza 45°, do krawędzi
+ * kartki). Kolejność według pickSlope, kratki przeciwnika z odcinaniem jak zwykle. ADR 0008.
+ */
 function claimMany(b       , p       , n        )           {
   const out           = [];
-  for (let i = 0; i < n; i++) out.push(...claim(b, p));
+  let tip              = null;
+  const forward = Math.ceil((2 * n) / 3);
+  for (let i = 0; i < forward; i++) {
+    const t = pickTarget(b, p);
+    if (!t) break;
+    tip = t;
+    out.push(...claimAt(b, p, t));
+  }
+  if (!tip) return out;
+  const py = b.bases[p][1];
+  const top = Math.abs(tip[1] - py);
+  for (;;) {
+    const c = pickSlope(b, p, tip);
+    if (!c || Math.abs(c[1] - py) + Math.abs(c[0] - tip[0]) >= top) break;
+    out.push(...claimAt(b, p, c));
+  }
   return out;
 }
 
@@ -386,9 +442,15 @@ class Match {
     if (out.winner === 1) this.stats.lost++;
     if (a.grade === 'perfect') this.stats.perfect++;
 
-    const gainA = (out.winner === 0 ? out.cells : 0) + out.bonus[0];
-    const gainB = (out.winner === 1 ? out.cells : 0) + out.bonus[1];
-    const changes = [...claimMany(this.board, PLAYER_A, gainA), ...claimMany(this.board, PLAYER_B, gainB)];
+    // Jak na serwerze (match.ts): najpierw kratki zwycięzcy, potem osobno bonusy za falstart. claimMany dzieli
+    // kratki na marsz do przodu i poszerzenie, więc jedno wywołanie z sumą dałoby inny kształt.
+    const changes = [];
+    if (out.winner !== null) changes.push(...claimMany(this.board, out.winner === 0 ? PLAYER_A : PLAYER_B, out.cells));
+    if (out.bonus[0]) changes.push(...claimMany(this.board, PLAYER_A, out.bonus[0]));
+    if (out.bonus[1]) changes.push(...claimMany(this.board, PLAYER_B, out.bonus[1]));
+    // Ile kratek każdy faktycznie zamalował (czubek i piramida), jak MOMENT_RESULT.cells na serwerze (ADR 0008).
+    const gainA = changes.filter(([, , o]) => o === PLAYER_A).length;
+    const gainB = changes.filter(([, , o]) => o === PLAYER_B).length;
     events.push({ type: 'moment', a, b, winner: out.winner, gainA, gainB, changes });
     if (this.phase === 'finale') this.end(out.winner, 'finale');
   }

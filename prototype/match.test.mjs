@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PLAYER_A, PLAYER_B, score } from '../server/src/board.ts';
+import { claimMany, PLAYER_A, PLAYER_B, score } from '../server/src/board.ts';
 import { rng } from '../server/src/moment.ts';
 import { BOTS, Match } from './match.js';
 
@@ -50,4 +50,19 @@ test('liczy się tylko pierwszy tap w Momencie, a poza nim żaden', () => {
   const m = match.moments[0];
   assert.equal(match.tap(m.perfectAt).grade, 'perfect');
   assert.equal(match.tap(m.perfectAt + 5), null);
+});
+
+test('kratki zwycięzcy i bonus za falstart idą osobno, jak na serwerze', () => {
+  const match = new Match({ seed: 3, sigma: 1000 });
+  match.gauss = () => -1; // bot tapuje 1000 ms za wcześnie: falstart, gracz dostaje bonus
+  const m = match.moments[0];
+  match.playerTap = m.perfectAt + 70; // DOBRZE
+  const expected = { ...match.board, cells: [...match.board.cells] };
+  claimMany(expected, PLAYER_A, 3);
+  claimMany(expected, PLAYER_A, 1);
+  const before = score(match.board, PLAYER_A);
+  const events = [];
+  match.resolve(m, events);
+  assert.deepEqual(match.board.cells, expected.cells);
+  assert.equal(events[0].gainA, score(match.board, PLAYER_A) - before, 'wynik podaje zamalowane kratki, nie siłę oceny');
 });
