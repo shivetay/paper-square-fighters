@@ -41,6 +41,7 @@ Uwagi projektowe:
 - **Edytor kolorów** jako jednorazowy zakup (odblokowanie na zawsze) zamiast płacenia za każdy kolor. Prosty, uczciwy, dobrze się sprzedaje jako pierwszy zakup.
 - Kolor przeciwnika: gracz zawsze widzi czytelny kontrast. Jeśli obaj wybiorą podobny kolor, klient pokazuje przeciwnikowi jego kolor alternatywny. Kosmetyka nie może obniżać czytelności.
 - Kosmetyki zdobywalne też za grę (ligi, sezony, wyzwania dzienne), żeby darmowi gracze mieli się czym chwalić.
+- Zakup przechodzi przez Google Play lub App Store. Nakama waliduje paragon i zapisuje kosmetyk po stronie serwera; klient niczego sam sobie nie przyznaje ([ADR 0004](adr/0004-platnosci-sklepy-i-reklamy-ssv.md)).
 
 ### Proponowane ceny (Polska / USA)
 
@@ -70,6 +71,8 @@ Miejsca:
 3. **Podwójne Kredki po meczu** (jeśli wprowadzimy walutę).
 
 Nigdy: reklama za coś, co wpływa na wynik czy ranking (np. „ochrona przed spadkiem rankingu”).
+
+Nagrodę przyznaje serwer: Google wywołuje endpoint Nakamy (SSV), a serwer sprawdza podpis przed przyznaniem nagrody. Plik `app-ads.txt` leży na domenie gry ([ADR 0004](adr/0004-platnosci-sklepy-i-reklamy-ssv.md)).
 
 ### Interstitial — tylko z limitami
 

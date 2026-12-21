@@ -31,6 +31,7 @@
 - TestFlight + Google Play test zamknięty.
 - Analityka, Crashlytics.
 - Mierzymy D1/D7, długość sesji, liczbę meczów na sesję.
+- Test obciążeniowy na docelowym serwerze: boty grające pełne mecze, przed wydaniem miękkim ([ADR 0001](adr/0001-hosting-hostinger-vps.md)).
 
 ## Etap 5. Wydanie miękkie
 

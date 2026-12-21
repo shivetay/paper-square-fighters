@@ -8,10 +8,10 @@
 | Rendering planszy | `CustomPainter` (bez silnika gier) | Siatka 13×18 nie potrzebuje Flame; mniej zależności |
 | Backend | **Nakama** (open source, Heroic Labs) | Gotowy matchmaking, mecze realtime liczone na serwerze, rankingi, znajomi, konta |
 | Logika meczu | Moduł TypeScript uruchamiany w Nakamie | Serwer jest jedynym źródłem prawdy |
-| Baza | PostgreSQL (lub CockroachDB) | Wymagana przez Nakamę |
-| Hosting | Na start VPS z Dockerem (np. Hetzner), później Heroic Cloud | Tanio na starcie, prosta migracja |
+| Baza | PostgreSQL (lub CockroachDB) na VPS, w prywatnej sieci Dockera | Wymagana przez Nakamę; zasady bezpieczeństwa: [ADR 0002](adr/0002-bezpieczenstwo-postgres-i-sekretow.md) |
+| Hosting | VPS Hostinger (KVM) z Docker Compose: Nakama, PostgreSQL, Caddy (HTTPS); później Heroic Cloud | Tanio na starcie, dane w UE, prosta migracja; [ADR 0001](adr/0001-hosting-hostinger-vps.md) |
 | Reklamy | Google AdMob, później mediacja AppLovin MAX | Patrz [monetyzacja](03-monetyzacja.md) |
-| Zakupy | `in_app_purchase` + walidacja paragonów w Nakamie | Nakama ma wbudowaną walidację Apple/Google |
+| Zakupy | `in_app_purchase` + walidacja paragonów w Nakamie; uprawnienia zapisuje tylko serwer | Nakama ma wbudowaną walidację Apple/Google; [ADR 0004](adr/0004-platnosci-sklepy-i-reklamy-ssv.md) |
 | Analityka | Firebase Analytics + Crashlytics | Darmowe, standard |
 
 Alternatywa rozważona: **Supabase** (Realtime + Edge Functions). Prostsze, ale brak autorytatywnej pętli meczu na serwerze i matchmakingu. Trzeba by je pisać samemu, a w grze opartej na szybkości tapów to klucz do uczciwości.
@@ -89,7 +89,7 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 ## Konta
 
 - Start bez rejestracji: konto urządzenia (`authenticateDevice`).
-- Opcjonalne powiązanie z Apple / Google, żeby nie stracić postępu i kosmetyków.
+- Opcjonalne powiązanie z Google (Android) i Apple (iOS), żeby nie stracić postępu i kosmetyków. Gdy na iOS jest logowanie Google, jest też Sign in with Apple (wytyczna App Store 4.8) ([ADR 0003](adr/0003-logowanie-konto-urzadzenia-google-apple.md)).
 - Nick unikalny, filtrowany pod kątem wulgaryzmów.
 
 ## Struktura repo
@@ -118,7 +118,7 @@ Logika planszy i Momentu istnieje w dwóch językach (TS na serwerze, Dart w kli
 |---|---|
 | Apple Developer Program | 99 USD / rok |
 | Google Play Console | 25 USD jednorazowo |
-| VPS pod Nakamę (4 vCPU, 8 GB) | ok. 10–20 EUR / mies. |
+| VPS pod Nakamę: Hostinger KVM 2 (2 vCPU, 8 GB) | ok. 876 zł / rok przy odnowieniu ([ADR 0001](adr/0001-hosting-hostinger-vps.md)) |
 | Domena pod linki wyzwań | ok. 50 zł / rok |
 
-Jedna instancja Nakamy obsłuży na start tysiące równoczesnych meczów 1v1 przy 10 Hz.
+Szacunek, nie pomiar: jedna instancja Nakamy na KVM 2 obsłuży kilka setek równoczesnych meczów 1v1 przy 10 Hz (ok. 500–1000 graczy online). Do potwierdzenia testem obciążeniowym przed wydaniem ([ADR 0001](adr/0001-hosting-hostinger-vps.md)).
