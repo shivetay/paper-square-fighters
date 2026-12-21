@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paper_square_fighters/main.dart';
 import 'package:paper_square_fighters/menu_screen.dart';
 import 'package:paper_square_fighters/training_screen.dart';
 import 'package:paper_square_fighters/ui/avatars.dart';
+import 'package:paper_square_fighters/ui/notebook.dart';
 
 void main() {
   setUpAll(() async {
@@ -105,5 +107,23 @@ void main() {
     final patrick = licenses!.where((l) => l.packages.contains('Patrick Hand'));
     expect(patrick, isNotEmpty);
     expect(patrick.first.paragraphs.map((p) => p.text).join('\n'), contains('SIL OPEN FONT LICENSE'));
+  });
+
+  testWidgets('kartka z komunikatem zamyka się przyciskiem', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showTornNote(context, title: 'Brak połączenia', message: 'Spróbuj za chwilę.'),
+          child: const Text('pokaż'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('pokaż'));
+    await tester.pumpAndSettle();
+    expect(find.text('Brak połączenia'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Brak połączenia'), findsNothing);
   });
 }

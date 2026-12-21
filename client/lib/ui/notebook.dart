@@ -288,3 +288,104 @@ class _UnderlinePainter extends CustomPainter {
   @override
   bool shouldRepaint(_UnderlinePainter old) => old.color != color;
 }
+
+/// Komunikat na kartce wydartej z zeszytu. Zamyka się przyciskiem [button].
+Future<void> showTornNote(BuildContext context, {required String title, required String message, String button = 'OK'}) =>
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black38,
+      builder: (context) => Center(
+        child: Transform.rotate(
+          angle: -0.03,
+          child: SizedBox(
+            width: 300,
+            child: CustomPaint(
+              painter: const _TornPagePainter(seed: 5),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(marginX + 12, 40, 20, 22),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: hand(30, color: inkB)),
+                      const SizedBox(height: 8),
+                      Text(message, style: hand(22, color: inkA)),
+                      const SizedBox(height: 20),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: InkButton(
+                          label: button,
+                          width: 120,
+                          seed: 19,
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+/// Kartka w kratkę z poszarpaną górną krawędzią (wydarta z zeszytu) i cieniem.
+class _TornPagePainter extends CustomPainter {
+  const _TornPagePainter({required this.seed});
+
+  final int seed;
+
+  Path _outline(Size size) {
+    final rng = Random(seed);
+    const top = 14.0;
+    final path = Path()..moveTo(0, size.height);
+    path.lineTo(0, top + rng.nextDouble() * 6);
+    // Poszarpana krawędź: drobne, nieregularne ząbki.
+    for (var x = 0.0; x < size.width; x += 5 + rng.nextDouble() * 6) {
+      path.lineTo(x, top - 6 + rng.nextDouble() * 12);
+    }
+    path
+      ..lineTo(size.width, top + rng.nextDouble() * 6)
+      ..lineTo(size.width, size.height)
+      ..close();
+    return path;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = _outline(size);
+    canvas.drawShadow(outline, Colors.black, 6, false);
+    canvas.drawPath(outline, Paint()..color = paper);
+    canvas.save();
+    canvas.clipPath(outline);
+    final grid = Paint()
+      ..color = gridLine
+      ..strokeWidth = 1;
+    for (var x = gridStep; x < size.width; x += gridStep) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    }
+    for (var y = gridStep; y < size.height; y += gridStep) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    final margin = Paint()
+      ..color = marginLine
+      ..strokeWidth = 1.5;
+    canvas.drawLine(const Offset(marginX, 0), Offset(marginX, size.height), margin);
+    canvas.drawLine(const Offset(marginX + 3, 0), Offset(marginX + 3, size.height), margin);
+    canvas.restore();
+    // Lekko szara linia wzdłuż rozdarcia, jak włókna papieru.
+    canvas.drawPath(
+        outline,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = Colors.black12);
+  }
+
+  @override
+  bool shouldRepaint(_TornPagePainter old) => old.seed != seed;
+}

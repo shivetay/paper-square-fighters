@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'game/board.dart';
 import 'game/moment.dart' show Grade, gradeLabel;
 import 'net/nakama_service.dart';
+import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
 /// Szybki mecz: kolejka, a bez przeciwnika mecz z botem na serwerze.
@@ -63,7 +65,12 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       await net.findMatch();
       if (mounted && phase == 'lobby') setState(() => status = 'Czekam na start...');
     } catch (e) {
-      if (mounted) setState(() => status = 'Brak połączenia z ${widget.host}: $e');
+      // Graczowi bez adresu serwera i treści wyjątku; szczegóły tylko w konsoli buildu debug.
+      if (kDebugMode) debugPrint('Nakama: $e');
+      if (!mounted) return;
+      setState(() => status = '');
+      await showTornNote(context, title: 'Brak połączenia', message: 'Nie udało się połączyć z serwerem. Spróbuj za chwilę.');
+      if (mounted) Navigator.pop(context); // bez serwera nie ma meczu: wracamy do menu
     }
   }
 
