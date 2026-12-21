@@ -13,3 +13,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0002 | [Bezpieczeństwo PostgreSQL i sekretów na produkcji](0002-bezpieczenstwo-postgres-i-sekretow.md) | proponowany | 2026-12-20 |
 | 0003 | [Logowanie: konto urządzenia z powiązaniem Google i Apple](0003-logowanie-konto-urzadzenia-google-apple.md) | proponowany | 2026-12-20 |
 | 0004 | [Płatności: zakupy w sklepach i reklamy AdMob z weryfikacją na serwerze](0004-platnosci-sklepy-i-reklamy-ssv.md) | proponowany | 2026-12-20 |
+| 0005 | [Wydania Android przez GitHub Actions na test wewnętrzny Google Play](0005-wydania-android-test-wewnetrzny.md) | proponowany | 2026-12-21 |

@@ -56,8 +56,8 @@ uruchomienia są w `README.md`, mapa kodu w `AGENTS.md`. Tu są zasady, których
 
 ## Weryfikacja przed zgłoszeniem „gotowe”
 
-Uruchamiasz tylko to, na co diff może wpłynąć. Gdy powstanie CI, będzie siatką bezpieczeństwa,
-ale do tego czasu lokalne sprawdzenie jest jedynym.
+Uruchamiasz tylko to, na co diff może wpłynąć. CI (`.github/workflows/ci.yml`) jest siatką
+bezpieczeństwa, nie zastępuje lokalnego sprawdzenia.
 
 | Diff dotyka | Co uruchomić |
 |---|---|
@@ -67,6 +67,7 @@ ale do tego czasu lokalne sprawdzenie jest jedynym.
 | `client/lib/net/` | `flutter analyze`, `flutter test`, `dart run tool/online_smoke.dart` przy działającym serwerze |
 | `client/lib/` (ekrany, rysowanie) | `flutter analyze`, `flutter test` i zrzut ekranu (`flutter build web` i podgląd albo emulator) |
 | `prototype/` | `node prototype/build.mjs`, `node --test prototype/match.test.mjs` |
+| `tools/`, `.github/workflows/`, `client/android/` | `python -m unittest discover -s tools -p "test_*.py"`, `python tools/version.py check`; przy `client/android/` także `flutter build apk --debug` |
 
 W podsumowaniu i w PR piszesz, co uruchomiłeś, a co pominąłeś i dlaczego. Gdy czegoś nie dało się
 uruchomić (brak serwera, Fluttera, telefonu), piszesz to wprost i nie twierdzisz, że działa.
