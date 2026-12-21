@@ -11,6 +11,7 @@ import 'game/board.dart';
 import 'game/moment.dart' show Grade, gradeLabel;
 import 'net/nakama_service.dart';
 import 'ui/avatars.dart';
+import 'ui/board_view.dart';
 import 'ui/countdown.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
@@ -266,12 +267,11 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               rivalAvatar: _rivalAvatar(52),
               rivalName: vsBot ? 'Bot' : 'Rywal',
             ),
-            board: AspectRatio(
-              aspectRatio: board.w / board.h,
-              child: Opacity(
-                opacity: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
-                child: CustomPaint(painter: BoardPainter(board, me: me)),
-              ),
+            board: (field) => BoardView(
+              board: board,
+              me: me,
+              field: field,
+              dim: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
             ),
             overlay: DoodleCountdown(
               leftMs: phase == 'countdown' ? phaseEndsAt - now : null,

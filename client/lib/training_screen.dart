@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'game/board.dart';
 import 'game/moment.dart';
 import 'ui/avatars.dart';
+import 'ui/board_view.dart';
 import 'ui/countdown.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
@@ -245,12 +246,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
             rivalName: 'Bot',
             rivalChat: _botChat,
           ),
-          board: AspectRatio(
-            aspectRatio: board.w / board.h,
-            child: Opacity(
-              opacity: ring != null ? 0.7 : 1, // plansza przygasa w trakcie Momentu
-              child: CustomPaint(painter: BoardPainter(board)),
-            ),
+          board: (field) => BoardView(
+            board: board,
+            field: field,
+            dim: ring != null ? 0.7 : 1, // plansza przygasa w trakcie Momentu
           ),
           overlay: DoodleCountdown(
             leftMs: phase == Phase.countdown ? -_t : null,

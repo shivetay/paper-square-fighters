@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paper_square_fighters/main.dart';
 import 'package:paper_square_fighters/menu_screen.dart';
 import 'package:paper_square_fighters/training_screen.dart';
+import 'package:paper_square_fighters/game/board.dart';
 import 'package:paper_square_fighters/ui/avatars.dart';
+import 'package:paper_square_fighters/ui/board_view.dart';
 import 'package:paper_square_fighters/ui/countdown.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
@@ -303,7 +307,7 @@ void main() {
             body: SafeArea(
               child: MatchLayout(
                 top: const SizedBox(),
-                board: const SizedBox(),
+                board: (_) => const SizedBox(),
                 bottomHeight: tapSize + 8 + 40,
                 bottom: MatchBottomBar(
                   result: const SizedBox(),
@@ -574,6 +578,74 @@ void main() {
     test('kształty rysują się w czasie, a nie stoją w miejscu', () {
       expect(SearchDoodlePainter(100).shouldRepaint(SearchDoodlePainter(100)), isFalse);
       expect(SearchDoodlePainter(116).shouldRepaint(SearchDoodlePainter(100)), isTrue);
+    });
+  });
+
+  group('plansza w zeszycie', () {
+    test('kratki są kwadratowe, a pole gry tak duże, jak się da, i na środku', () {
+      for (final area in [
+        const Rect.fromLTWH(0, 76, 375, 500),
+        const Rect.fromLTWH(0, 76, 800, 300),
+        const Rect.fromLTWH(0, 0, 320, 900),
+      ]) {
+        final g = boardGeometry(area, 13, 18);
+        expect(g.field.width, closeTo(g.cell * 13, 0.001));
+        expect(g.field.height, closeTo(g.cell * 18, 0.001));
+        expect(g.field.width == area.width || g.field.height == area.height, isTrue, reason: 'wypełnia jeden wymiar');
+        expect(
+            area.inflate(0.001).contains(g.field.topLeft) && area.inflate(0.001).contains(g.field.bottomRight), isTrue);
+        expect((g.field.center - area.center).distance, lessThan(0.001));
+      }
+    });
+
+    test('zdobyte kratki dopisują się po kolei od bazy, przejęte najpierw są wymazywane', () {
+      final board = Board();
+      final anims = BoardAnimations()..sync(board, 0);
+      expect(anims.anims, isEmpty, reason: 'nowa plansza rysuje się od razu');
+      final far = 5 * board.w + board.bases[playerA]!.x; // dalej od bazy A
+      final near = (board.h - 2) * board.w + board.bases[playerA]!.x; // tuż nad bazą A
+      board.cells[far] = playerA;
+      board.cells[near] = playerA;
+      anims.sync(board, 1000);
+      expect(anims.anims[near]!.startMs, 1000);
+      expect(anims.anims[far]!.startMs, 1000 + staggerMs);
+      expect(anims.anims[near]!.durationMs(), drawMs);
+
+      board.cells[near] = playerB; // rywal przejmuje kratkę
+      anims.sync(board, 2000);
+      expect(anims.anims[near]!.from, playerA);
+      expect(anims.anims[near]!.durationMs(), eraseMs + drawMs);
+
+      expect(anims.prune(2000 + eraseMs + drawMs), isFalse, reason: 'po czasie animacje znikają');
+      anims.sync(Board(), 3000);
+      expect(anims.anims, isEmpty, reason: 'rewanż: nowa plansza bez animacji');
+    });
+
+    test('kreskowanie kratki jest stałe między klatkami i mieści się w kratce', () {
+      const r = Rect.fromLTWH(10, 10, 30, 30);
+      final a = hatchPath(r, Random(42), 30).getBounds();
+      final b = hatchPath(r, Random(42), 30).getBounds();
+      expect(a, b);
+      expect(r.inflate(2).contains(a.topLeft) && r.inflate(2).contains(a.bottomRight), isTrue, reason: '$a');
+    });
+
+    testWidgets('plansza rysuje się na całym ekranie, także po zmianie właściciela kratki', (tester) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final board = Board();
+      Widget view() =>
+          MaterialApp(home: BoardView(board: board, field: const EdgeInsets.only(top: 76, bottom: 226), me: playerB));
+      await tester.pumpWidget(view());
+      board.cells[3] = playerA;
+      board.cells[board.cells.length - 3] = playerB;
+      await tester.pumpWidget(view());
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(BoardView)), const Size(375, 812));
+      await tester.pump(const Duration(milliseconds: 600)); // animacje się kończą, zegar staje
+      await tester.pump(); // ostatnie przerysowanie po zatrzymaniu zegara
+      expect(tester.binding.hasScheduledFrame, isFalse);
     });
   });
 }
