@@ -114,7 +114,7 @@ Kratka zabrana przeciwnikowi zmienia kolor od razu. Jeśli przez to fragment ter
 ## Odczucia (game feel)
 
 - Zapowiedź Momentu: plansza przygasa, okrąg ołówkiem, narastający szelest.
-- Tap: wibracja, ocena wypisana odręcznie nad przyciskiem („PERFEKT!”).
+- Tap: wibracja. Po Momencie nad przyciskiem odręczny wynik: kto zyskał ile kratek i oba tapy z odchyleniem (np. „Bot +4 / Ty: PERFEKT! (22 ms). Bot: PERFEKT! (9 ms)”).
 - Wygrany Moment: kratki zamalowują się seriami pociągnięć, front drży.
 - Ostatnie 5 sekund: tykanie zegara, czerwony margines.
 - Nokaut: kartka „gnie się”, stempel „KO!” w kolorze zwycięzcy.

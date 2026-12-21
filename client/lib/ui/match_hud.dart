@@ -558,6 +558,21 @@ class MatchTopBar extends StatelessWidget {
 }
 
 /// Pasek u dołu: wynik ostatniego Momentu nad paskiem, awatar gracza z wiadomościami w lewym dolnym rogu
+/// Wysokość miejsca na wynik Momentu nad przyciskiem TAP: dwa wiersze `hand(19)` przy skali tekstu 1,3.
+const resultSlotHeight = 60.0;
+
+/// Wynik Momentu albo meczu nad przyciskiem TAP. Za długi lub za wysoki tekst zmniejsza się, zamiast znikać.
+class MatchResultText extends StatelessWidget {
+  const MatchResultText(this.text, {super.key, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) =>
+      Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, textAlign: TextAlign.center, style: style)));
+}
+
 /// i przycisk [action] (TAP albo „Rewanż”/„Menu”) po prawej, z dala od krawędzi ekranu.
 class MatchBottomBar extends StatefulWidget {
   const MatchBottomBar({

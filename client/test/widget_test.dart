@@ -629,9 +629,9 @@ void main() {
       expect(r.inflate(2).contains(a.topLeft) && r.inflate(2).contains(a.bottomRight), isTrue, reason: '$a');
     });
 
-    // Prawdziwe paski meczu: trening (TAP 150, wynik 40) i online (TAP 170, wynik 48). Na 812×300 online paski
+    // Prawdziwe paski meczu: trening (TAP 150) i online (TAP 170), wynik resultSlotHeight. Na 812×300 online paski
     // zajmują więcej niż ekran i pole gry ma ujemną wysokość: malowanie musi się skończyć.
-    for (final (tap, result) in [(150.0, 40.0), (170.0, 48.0)]) {
+    for (final tap in [150.0, 170.0]) {
       for (final size in [const Size(812, 300), const Size(568, 320), const Size(320, 568), const Size(375, 812)]) {
         testWidgets('plansza w układzie meczu (TAP ${tap.toInt()}) na ${size.width.toInt()}×${size.height.toInt()}',
             (tester) async {
@@ -644,7 +644,7 @@ void main() {
               body: MatchLayout(
                 top: const SizedBox(),
                 board: (field) => BoardView(board: board, field: field),
-                bottomHeight: tap + 8 + result,
+                bottomHeight: tap + 8 + resultSlotHeight,
                 bottom: const SizedBox(),
               ),
             ),
@@ -674,4 +674,46 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
   });
+
+  // Wynik Momentu nad TAP-em (trening TAP 150, online TAP 170): dwa wiersze mieszczą się w całości.
+  for (final tap in [150.0, 170.0]) {
+    for (final size in [const Size(320, 568), const Size(375, 812), const Size(568, 320), const Size(812, 300)]) {
+      for (final scale in [1.0, 1.3]) {
+        testWidgets('wynik Momentu widać w całości nad TAP ${tap.toInt()} na '
+            '${size.width.toInt()}×${size.height.toInt()} przy skali $scale', (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final chat = ChatController();
+          addTearDown(chat.dispose);
+          const text = 'Bot +4\nTy: PERFEKT! (22 ms). Bot: PERFEKT! (9 ms)';
+          await tester.pumpWidget(MaterialApp(
+            home: Scaffold(
+              body: MatchLayout(
+                top: const SizedBox(),
+                board: (_) => const SizedBox(),
+                bottomHeight: tap + 8 + resultSlotHeight,
+                bottom: MatchBottomBar(
+                  result: MatchResultText(text, style: hand(19)),
+                  avatar: 0,
+                  chat: chat,
+                  actionSize: tap,
+                  action: SizedBox.square(key: const Key('tap'), dimension: tap),
+                ),
+              ),
+            ),
+          ));
+          expect(tester.takeException(), isNull);
+          final r = tester.getRect(find.text(text));
+          final tapRect = tester.getRect(find.byKey(const Key('tap')));
+          final slotTop = size.height - (tap + 8 + resultSlotHeight);
+          expect(r.left >= 0 && r.right <= size.width, isTrue, reason: 'wynik $r');
+          expect(r.top >= slotTop - 0.5 && r.bottom <= tapRect.top + 0.5, isTrue, reason: 'wynik $r, TAP $tapRect');
+          expect(r.height, greaterThan(28), reason: 'tekst nie może się zmniejszyć do nieczytelnego');
+        });
+      }
+    }
+  }
 }
