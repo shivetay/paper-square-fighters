@@ -1,0 +1,219 @@
+name: Wydanie
+
+# Po tagu vX.Y.Z (zwykle z tag-release.yml): testy, debug APK do testów i GitHub Release z opisem
+# z CHANGELOG.md, a do tego podpisany AAB do Google Play, wgrany od razu na test wewnętrzny.
+# Uruchomienie ręczne (workflow_dispatch) buduje APK i AAB jako artefakty, bez Release;
+# na test wewnętrzny wgrywa tylko z zaznaczonym play_internal. Proces opisuje docs/WYDANIE.md.
+#
+# Debug APK (com.papersquare.paper_square_fighters.debug) instaluje się obok wersji ze sklepu i łączy
+# z serwerem testowym (zmienna repozytorium NAKAMA_HOST_TEST). AAB łączy z NAKAMA_HOST. Pusta zmienna
+# zostawia domyślny adres z client/lib/main.dart, a gracz może go zmienić w menu.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      play_internal:
+        description: "Wgraj AAB na test wewnętrzny w Google Play (z tagu wgrywa się zawsze)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.50.3"
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  apk:
+    name: Debug APK
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # tworzenie GitHub Release
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag zgodny z wersją
+        if: github.ref_type == 'tag'
+        run: python3 tools/version.py check --tag "${GITHUB_REF_NAME}"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Budowa debug APK
+        working-directory: client
+        env:
+          NAKAMA_HOST: ${{ vars.NAKAMA_HOST_TEST }}
+        run: |
+          VERSION=$(python3 ../tools/version.py current)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          flutter pub get
+          flutter build apk --debug --dart-define=NAKAMA_HOST="${NAKAMA_HOST}"
+          mkdir -p ../build
+          cp build/app/outputs/flutter-apk/app-debug.apk "../build/psf-${VERSION}-debug.apk"
+          ls -la ../build/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: psf-${{ env.VERSION }}-debug-apk
+          path: build/*.apk
+          retention-days: 30
+
+      - name: GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/version.py notes > build/notes.md
+          gh release create "${GITHUB_REF_NAME}" build/*.apk \
+            --title "Paper Square Fighters ${VERSION}" --notes-file build/notes.md \
+            $([[ "$VERSION" == 0.* ]] && echo --prerelease)
+
+  # Podpisany pakiet AAB do Google Play. Tylko z tagu albo ręcznie, bo potrzebuje klucza wysyłania
+  # (upload key) z sekretów repozytorium. Google podpisuje aplikację własnym kluczem (Play App Signing),
+  # więc utrata klucza wysyłania nie blokuje aktualizacji: resetujesz go w Play Console.
+  aab:
+    name: AAB do Google Play
+    needs: test
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      built: ${{ steps.keys.outputs.ok }}
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag zgodny z wersją
+        if: github.ref_type == 'tag'
+        run: python3 tools/version.py check --tag "${GITHUB_REF_NAME}"
+
+      - name: Sekrety klucza wysyłania
+        id: keys
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::warning::Brak sekretów ANDROID_UPLOAD_KEYSTORE_BASE64/ANDROID_UPLOAD_KEY_ALIAS/ANDROID_UPLOAD_KEY_PASSWORD: pomijam AAB"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/upload.keystore"
+          # Hasło przez nazwę zmiennej (-storepass:env), nie w linii poleceń: nie widać go w liście procesów.
+          export UPLOAD_STORE_PASS="${STORE_PASSWORD:-$KEY_PASSWORD}"
+          keytool -list -keystore "$RUNNER_TEMP/upload.keystore" -storepass:env UPLOAD_STORE_PASS \
+            -alias "$KEY_ALIAS" > /dev/null \
+            || { echo "::error::Keystore, alias albo hasło się nie zgadzają"; exit 1; }
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v6
+        if: steps.keys.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        if: steps.keys.outputs.ok == 'true'
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      # build.gradle.kts czyta klucz z tych zmiennych; bez nich podpisałby AAB kluczem debug.
+      - name: Budowa AAB
+        id: build
+        if: steps.keys.outputs.ok == 'true'
+        working-directory: client
+        env:
+          NAKAMA_HOST: ${{ vars.NAKAMA_HOST }}
+          ANDROID_UPLOAD_KEYSTORE_PATH: ${{ runner.temp }}/upload.keystore
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+        run: |
+          VERSION=$(python3 ../tools/version.py current)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          flutter pub get
+          flutter build appbundle --release --dart-define=NAKAMA_HOST="${NAKAMA_HOST}"
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          # AAB podpisany kluczem debug Google Play odrzuci: sprawdzamy, że podpisał go klucz wysyłania.
+          jarsigner -verify -verbose -certs "$AAB" > "$RUNNER_TEMP/aab-certs.txt"
+          if grep -q "CN=Android Debug" "$RUNNER_TEMP/aab-certs.txt"; then
+            echo "::error::AAB podpisany kluczem debug"; exit 1
+          fi
+          mkdir -p ../build
+          cp "$AAB" "../build/psf-${VERSION}.aab"
+          ls -la ../build/
+
+      - name: Usunięcie klucza z runnera
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.keystore"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.keys.outputs.ok == 'true'
+        with:
+          name: psf-${{ env.VERSION }}-google-play-aab
+          path: build/*.aab
+          retention-days: 30
+
+  # Wgranie AAB na test wewnętrzny w Google Play: z tagu zawsze, ręcznie tylko z zaznaczonym play_internal.
+  # Wydanie od razu „completed” z opisem z docs/opisy-play/X.Y.Z.md (pl-PL, en-US, en-GB), a bez tego
+  # pliku z CHANGELOG.md (tylko pl-PL). Konto usługi nie ma uprawnień do produkcji, a skrypt nie przyjmuje
+  # tej ścieżki: produkcję promujesz ręcznie w Play Console. Klucz JSON jest sekretem środowiska
+  # `google-play`, które w ustawieniach repo dopuszcza tylko tagi v*, więc gałąź ani PR go nie odczyta.
+  play-internal:
+    name: Test wewnętrzny w Google Play
+    needs: aab
+    if: >-
+      needs.aab.outputs.built == 'true' &&
+      (github.ref_type == 'tag' || inputs.play_internal)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: google-play
+    env:
+      VERSION: ${{ needs.aab.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Biblioteki Google
+        run: python3 -m pip install --disable-pip-version-check -r tools/requirements-play.txt
+
+      - name: Opis wydania
+        run: |
+          mkdir -p build
+          python3 tools/version.py notes > build/notes.md \
+            || echo "Wersja testowa ${VERSION}." > build/notes.md
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: psf-${{ env.VERSION }}-google-play-aab
+          path: build
+
+      - name: Wgranie na test wewnętrzny
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python3 tools/play_upload.py --aab "build/psf-${VERSION}.aab" --notes build/notes.md \
+            --player-notes "docs/opisy-play/${VERSION}.md" --track internal --status completed --name "$VERSION"

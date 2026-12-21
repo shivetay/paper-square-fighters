@@ -28,7 +28,7 @@
 
 ## Etap 4. Beta zamknięta (2–4 tygodnie)
 
-- TestFlight + Google Play test zamknięty.
+- TestFlight + Google Play test zamknięty. Test wewnętrzny Google Play i debug APK działają już wcześniej ([ADR 0005](adr/0005-wydania-android-test-wewnetrzny.md), [WYDANIE](WYDANIE.md)).
 - Analityka, Crashlytics.
 - Mierzymy D1/D7, długość sesji, liczbę meczów na sesję.
 - Test obciążeniowy na docelowym serwerze: boty grające pełne mecze, przed wydaniem miękkim ([ADR 0001](adr/0001-hosting-hostinger-vps.md)).

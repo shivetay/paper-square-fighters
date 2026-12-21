@@ -1,8 +1,29 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Klucz wysyłania do Google Play (upload key, docs/WYDANIE.md). W CI ze zmiennych środowiska
+// (sekrety ANDROID_UPLOAD_*), lokalnie z android/key.properties (w .gitignore). Bez klucza build
+// release podpisuje się kluczem debug, żeby `flutter run --release` działał; takiego AAB Google Play
+// nie przyjmie, a release.yml sprawdza sekrety przed budową.
+val keyProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun signingValue(env: String, prop: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() } ?: keyProperties.getProperty(prop)
+
+val uploadStoreFile = signingValue("ANDROID_UPLOAD_KEYSTORE_PATH", "storeFile")
+val uploadKeyAlias = signingValue("ANDROID_UPLOAD_KEY_ALIAS", "keyAlias")
+val uploadKeyPassword = signingValue("ANDROID_UPLOAD_KEY_PASSWORD", "keyPassword")
+// Keystore z keytool -genkeypair ma zwykle to samo hasło do magazynu i do klucza.
+val uploadStorePassword = signingValue("ANDROID_UPLOAD_STORE_PASSWORD", "storePassword") ?: uploadKeyPassword
+val hasUploadKey = listOf(uploadStoreFile, uploadKeyAlias, uploadKeyPassword).all { !it.isNullOrBlank() }
 
 android {
     namespace = "com.papersquare.paper_square_fighters"
@@ -15,25 +36,35 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.papersquare.paper_square_fighters"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
+        // Wersja z pubspec.yaml (X.Y.Z+N), N = MAJOR*10000 + MINOR*100 + PATCH (tools/version.py).
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "Paper Square Fighters"
+    }
+
+    signingConfigs {
+        if (hasUploadKey) {
+            create("upload") {
+                storeFile = file(uploadStoreFile!!)
+                storePassword = uploadStorePassword
+                keyAlias = uploadKeyAlias
+                keyPassword = uploadKeyPassword
+            }
+        }
     }
 
     buildTypes {
+        // Debug APK dla testerów: osobna aplikacja obok wersji ze sklepu.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            manifestPlaceholders["appLabel"] = "PSF debug"
+        }
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasUploadKey) "upload" else "debug")
         }
     }
 }

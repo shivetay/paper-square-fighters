@@ -32,6 +32,7 @@ Odliczanie 3, 2, 1, START! Teren obu graczy rośnie sam. Co kilka sekund przycho
 | [03 Monetyzacja](docs/03-monetyzacja.md) | Kosmetyki, edytor kolorów, awatary, jakie reklamy i gdzie, ceny |
 | [04 Roadmapa](docs/04-roadmapa.md) | Etapy od prototypu do wydania w sklepach |
 | [05 Konkurencja](docs/05-konkurencja.md) | Podobne gry i czym się różnimy |
+| [Wydanie](docs/WYDANIE.md) | Debug APK do testów, AAB na test wewnętrzny Google Play, konfiguracja kluczy |
 
 ## Struktura repozytorium
 
@@ -40,6 +41,8 @@ prototype/   grywalny prototyp w przeglądarce
 client/   aplikacja Flutter (iOS, Android)
 server/   moduł gry dla Nakamy (TypeScript): logika meczu, ranking
 docs/     dokumentacja projektowa
+tools/    wersja, changelog i wgrywanie do Google Play (Python)
+.github/  CI i wydania (GitHub Actions)
 docker-compose.yml   lokalny serwer Nakama + PostgreSQL
 ```
 
@@ -86,4 +89,4 @@ i trening offline. Test meczu online bez ekranu: `dart run tool/online_smoke.dar
 
 ## Status
 
-Etap 1: grywalny prototyp. Działa mecz online przez Nakamę (gracz vs gracz i gracz vs bot na serwerze), trening offline we Flutterze i prototyp w przeglądarce. Plansza 13×18 w proporcjach A4. Do zrobienia w etapie 1: dźwięk, animacje zamalowywania, testy z graczami (patrz [roadmapa](docs/04-roadmapa.md)).
+Etap 1: grywalny prototyp. Działa mecz online przez Nakamę (gracz vs gracz i gracz vs bot na serwerze), trening offline we Flutterze i prototyp w przeglądarce. Plansza 13×18 w proporcjach A4. Wydania Android gotowe: tag `vX.Y.Z` buduje debug APK do testów i wgrywa AAB na test wewnętrzny Google Play ([docs/WYDANIE.md](docs/WYDANIE.md)); CI sprawdza serwer, klienta i prototyp przy każdym PR. Do zrobienia w etapie 1: dźwięk, animacje zamalowywania, testy z graczami (patrz [roadmapa](docs/04-roadmapa.md)).

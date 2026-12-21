@@ -11,3 +11,7 @@ client/pubspec.lock
 
 # Lokalny serwer bez Dockera (server/run-local.ps1)
 .local/
+
+# Narzędzia wydania (tools/) i buildy z CI
+__pycache__/
+/build/

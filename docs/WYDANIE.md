@@ -1,0 +1,115 @@
+# Wydanie aplikacji (Android)
+
+Jak powstaje wersja do testów i wersja do Google Play. iOS (TestFlight) dojdzie osobno. Decyzja:
+[ADR 0005](adr/0005-wydania-android-test-wewnetrzny.md).
+
+## Co powstaje
+
+| Build | Identyfikator | Serwer | Podpis | Dokąd trafia |
+|---|---|---|---|---|
+| Debug APK | `com.papersquare.paper_square_fighters.debug`, nazwa „PSF debug” | `NAKAMA_HOST_TEST` | klucz debug | artefakt Actions i GitHub Release (z tagu) |
+| AAB | `com.papersquare.paper_square_fighters` | `NAKAMA_HOST` | klucz wysyłania (upload key) | test wewnętrzny w Google Play |
+
+Debug APK instaluje się obok wersji ze sklepu. Jest w trybie debug Fluttera, więc działa wolniej:
+nadaje się do sprawdzenia ekranów i połączenia, a nie do oceny płynności i odczucia tapu. To sprawdzasz
+na wersji z testu wewnętrznego.
+
+Wersja jest w `client/pubspec.yaml` jako `X.Y.Z+N`, gdzie `N` (versionCode) = `MAJOR*10000 + MINOR*100 + PATCH`.
+Pilnuje tego `tools/version.py`, a CI sprawdza zgodność z `CHANGELOG.md`.
+
+## Przebieg wydania
+
+1. **Actions → Przygotuj wydanie → Run workflow**, wersja `patch`, `minor`, `major` albo `X.Y.Z`.
+   Workflow podbija wersję w `pubspec.yaml`, dopisuje do `CHANGELOG.md` sekcję ze scalonych PR-ów od
+   ostatniego tagu i otwiera PR „Wydanie X.Y.Z” z gałęzi `chore/wydanie-X.Y.Z`.
+2. W tym PR popraw changelog, jeśli trzeba, i dodaj `docs/opisy-play/X.Y.Z.md` (opis dla graczy,
+   [zasady](opisy-play/README.md)).
+3. **Merge PR-a do `main`** (tylko właściciel). Workflow **Tag wydania** tworzy tag `vX.Y.Z` i uruchamia
+   **Wydanie**.
+4. **Wydanie**: testy (`ci.yml`), debug APK, GitHub Release z APK i opisem z changelogu, podpisany AAB
+   i wgranie go na test wewnętrzny jako wydanie „completed”. Testerzy dostają aktualizację ze sklepu
+   po kilku minutach.
+5. Dalej ręcznie w Play Console: promocja na test zamknięty, a później na produkcję. Konto usługi
+   z CI nie ma do tego uprawnień.
+
+Lokalnie zamiast kroku 1: `python tools/version.py bump minor`, commit, PR. Tag ręczny (`git tag vX.Y.Z`
+i push) też uruchamia Wydanie.
+
+**Build bez wydania:** Actions → Wydanie → Run workflow na dowolnej gałęzi buduje debug APK i AAB jako
+artefakty. Opcja `play_internal` wgrywa AAB na test wewnętrzny, ale tylko z tagu (środowisko
+`google-play` nie dopuszcza gałęzi), a Google Play przyjmie każdy versionCode tylko raz.
+
+**Lokalnie:**
+
+```powershell
+cd client; flutter build apk --debug --dart-define=NAKAMA_HOST=192.168.1.10
+```
+
+```powershell
+cd client; flutter build appbundle --release
+```
+
+AAB podpisze się kluczem wysyłania z `client/android/key.properties` (poza gitem), a bez tego pliku
+kluczem debug, którego Google Play nie przyjmie.
+
+## Jednorazowa konfiguracja
+
+Robi ją właściciel. Nic z tego nie trafia do repozytorium.
+
+### 1. Klucz wysyłania (upload key)
+
+```powershell
+keytool -genkeypair -v -keystore psf-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Plik i hasło trzymaj poza repo (menedżer haseł plus kopia zapasowa). Przy Play App Signing Google podpisuje
+aplikację własnym kluczem, a zgubiony klucz wysyłania resetujesz w Play Console.
+
+Do lokalnych buildów `client/android/key.properties`:
+
+```properties
+storeFile=C:/sciezka/do/psf-upload.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+### 2. Aplikacja w Play Console
+
+1. Utwórz aplikację „Paper Square Fighters”, gra, bezpłatna.
+2. Pierwszy AAB wgraj ręcznie na test wewnętrzny (API nie przyjmie pakietu, dopóki aplikacja nie ma
+   żadnej wersji). AAB weź z artefaktu workflow Wydanie uruchomionego ręcznie albo zbuduj lokalnie.
+   Przy tym kroku włącz Play App Signing.
+3. Test wewnętrzny → Testerzy: utwórz listę e-maili (do 100 osób) i wyślij im link do dołączenia.
+
+Identyfikator `com.papersquare.paper_square_fighters` po pierwszym wgraniu jest trwały.
+
+### 3. Konto usługi dla CI
+
+1. Google Cloud: projekt, włączone **Google Play Android Developer API**, konto usługi i klucz JSON.
+2. Play Console → Użytkownicy i uprawnienia → zaproś e-mail konta usługi, tylko dla tej aplikacji, z
+   uprawnieniem „Publikuj w ścieżkach testowych” (bez produkcji).
+
+### 4. GitHub (Settings repozytorium)
+
+| Gdzie | Nazwa | Wartość |
+|---|---|---|
+| Secrets → Actions | `ANDROID_UPLOAD_KEYSTORE_BASE64` | `[Convert]::ToBase64String([IO.File]::ReadAllBytes("psf-upload.jks"))` |
+| Secrets → Actions | `ANDROID_UPLOAD_KEY_ALIAS` | `upload` |
+| Secrets → Actions | `ANDROID_UPLOAD_KEY_PASSWORD` | hasło klucza |
+| Secrets → Actions | `ANDROID_UPLOAD_STORE_PASSWORD` | hasło magazynu (puste = to samo co klucza) |
+| Environments → `google-play` → Secrets | `PLAY_SERVICE_ACCOUNT_JSON` | cała zawartość klucza JSON konta usługi |
+| Environments → `google-play` | Deployment branches and tags | tylko tagi `v*` |
+| Variables → Actions | `NAKAMA_HOST_TEST` | adres serwera testowego dla debug APK (opcjonalnie) |
+| Variables → Actions | `NAKAMA_HOST` | adres serwera dla wersji ze sklepu (opcjonalnie) |
+| Actions → General | Allow GitHub Actions to create pull requests | włączone (PR „Wydanie X.Y.Z”) |
+
+Bez sekretów klucza job AAB kończy się ostrzeżeniem i nic nie wgrywa. Bez `PLAY_SERVICE_ACCOUNT_JSON`
+AAB powstaje jako artefakt, a wgranie jest pomijane z ostrzeżeniem.
+
+## Czego jeszcze brakuje przed testami z ludźmi spoza domu
+
+- Serwer testowy dostępny z internetu ([ADR 0001](adr/0001-hosting-hostinger-vps.md)). Klient łączy się
+  dziś bez TLS (`ssl: false` w `nakama_service.dart`) i z kluczem `defaultkey`, więc publiczny serwer
+  wymaga osobnej zmiany: TLS przez Caddy i własny klucz serwera.
+- Ikona i nazwa w sklepie, polityka prywatności (Play wymaga jej przy kontach graczy).
