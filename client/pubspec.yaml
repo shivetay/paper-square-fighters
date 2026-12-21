@@ -9,7 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_soloud: ^5.6.1
   nakama: ^1.4.0
+  shared_preferences: ^2.5.6
   # Etap 2: nakama: ^1.3.0
   # Etap 5: google_mobile_ads, in_app_purchase
 
@@ -23,6 +25,8 @@ flutter:
   assets:
     # Licencja OFL musi jechać razem z fontem; pokazuje ją ekran Licencje w ustawieniach.
     - assets/fonts/OFL.txt
+    # Efekty dźwiękowe generuje tools/sounds.py.
+    - assets/sounds/
   fonts:
     - family: PatrickHand
       fonts:

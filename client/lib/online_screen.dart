@@ -5,8 +5,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 
+import 'feedback/game_feedback.dart';
 import 'game/board.dart';
 import 'game/moment.dart' show Grade, TapResult, describeMoment;
 import 'net/nakama_service.dart';
@@ -48,7 +48,10 @@ class _Moment {
 
 class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderStateMixin {
   late final NakamaService net = NakamaService(widget.host, deviceId: NakamaService.appDeviceId);
-  late final Ticker _ticker = createTicker((_) => setState(() {}));
+  late final Ticker _ticker = createTicker((_) {
+    if (phase == 'countdown') gameFeedback.countdown(phaseEndsAt - net.serverNow);
+    setState(() {});
+  });
   StreamSubscription<MatchMessage>? _sub;
 
   final board = Board();
@@ -109,7 +112,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   }
 
   void _onReady() {
-    HapticFeedback.lightImpact();
+    gameFeedback.confirm();
     net.ready();
     setState(() => _readySent = true);
   }
@@ -149,12 +152,12 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
           phase = b['phase'] as String;
           phaseStartedAt = net.serverNow;
           phaseEndsAt = phaseStartedAt + ((b['seconds'] as num?) ?? 0).toInt() * 1000;
-          if (phase == 'fight') HapticFeedback.mediumImpact(); // START!
+          if (phase == 'fight') gameFeedback.fightStart();
           if (_frenzy && phase == 'fight') {
             _batchTimer ??= Timer.periodic(const Duration(milliseconds: 100), (_) => _sendBatch());
           }
           if (phase == 'ready') {
-            HapticFeedback.heavyImpact(); // rywal znaleziony: trzeba potwierdzić
+            gameFeedback.opponentFound();
             readyTotalMs = phaseEndsAt - phaseStartedAt;
           }
           final sides = (b['sides'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -182,6 +185,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
                   ? MatchOutcome.win
                   : MatchOutcome.loss;
           outcome = result;
+          gameFeedback.matchEnd(won: winner == null ? null : winner == net.userId);
           phase = 'end';
           moment = null;
           _batchTimer?.cancel();
@@ -230,11 +234,15 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
         TapResult(Grade.values.byName(b['grades'][side] as String), (b['offsets'][side] as num?)?.round());
 
     final winner = (b['winner'] as num).toInt();
+    final cells = (b['cells'] as num).toInt();
+    // Ocena przychodzi z serwera, więc PERFECT! czuć dopiero z wynikiem Momentu.
+    if (tap(mine).grade == Grade.perfect) gameFeedback.perfect();
+    if (winner == me && cells > 0) gameFeedback.squaresWon();
     lastResult = describeMoment(
       mine: tap(mine),
       theirs: tap(theirs),
       iWon: winner == 0 ? null : winner == me,
-      cells: (b['cells'] as num).toInt(),
+      cells: cells,
       who: vsBot ? 'Bot' : 'Opponent',
     );
     lastResultColor = winner == 0 ? Colors.black87 : winner == me ? inkA : inkB;
@@ -245,14 +253,14 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     final m = moment;
     if (m == null || tapped || phase == 'end') return;
     tapped = true;
-    HapticFeedback.lightImpact();
+    gameFeedback.tap();
     net.tap(m.id, DateTime.now().millisecondsSinceEpoch);
   }
 
   /// Szał: od razu wibracja, a tap trafia do najbliższej paczki. Kratki wybiera serwer.
   void _onFrenzyTap() {
     if (!_fighting) return;
-    HapticFeedback.selectionClick();
+    gameFeedback.frenzyTap();
     _batch++;
     _rate.add(DateTime.now().millisecondsSinceEpoch);
   }
