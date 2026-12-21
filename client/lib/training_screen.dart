@@ -5,8 +5,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 
+import 'feedback/game_feedback.dart';
 import 'game/board.dart';
 import 'game/moment.dart';
 import 'ui/avatars.dart';
@@ -98,9 +98,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     final ms = elapsed.inMilliseconds; // Ticker liczy od zera po każdym start()
     setState(() {
       _t = ms - countdownMs;
+      if (phase == Phase.countdown) gameFeedback.countdown(-_t);
       if (phase == Phase.countdown && _t >= 0) {
         phase = Phase.fight;
-        HapticFeedback.mediumImpact(); // START!
+        gameFeedback.fightStart();
       }
       if (phase == Phase.fight || phase == Phase.finale) _step();
     });
@@ -133,6 +134,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       final out = resolveMoment(m, a, b);
       // Ile kratek zwycięzca faktycznie zamalował (czubek i piramida), a nie siła oceny (ADR 0008).
       final gained = out.winner == null ? 0 : board.claimMany(out.winner == 0 ? playerA : playerB, out.cells);
+      if (out.winner == 0 && gained > 0) gameFeedback.squaresWon();
       board.claimMany(playerA, out.bonus[0]);
       board.claimMany(playerB, out.bonus[1]);
       lastResult = describeMoment(
@@ -171,7 +173,12 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   void _onTap() {
     final m = _current;
     if (m == null || _playerTap.containsKey(m.id)) return; // poza Momentem tap nic nie robi
-    HapticFeedback.lightImpact();
+    // Trening ocenia lokalnie, więc PERFECT! czuć od razu przy tapie. Ocena jest ta sama co przy rozstrzygnięciu.
+    if (gradeTap(m, _t).grade == Grade.perfect) {
+      gameFeedback.perfect();
+    } else {
+      gameFeedback.tap();
+    }
     _playerTap[m.id] = _t;
   }
 
@@ -187,6 +194,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   void _finish(MatchOutcome outcome, String how) {
     phase = Phase.end;
     _outcome = outcome;
+    gameFeedback.matchEnd(won: outcome == MatchOutcome.draw ? null : outcome == MatchOutcome.win);
     _ticker.stop();
     // Kartka z wynikiem chwilę po końcu, żeby było widać ostatni stan planszy.
     _resultCard = Timer(const Duration(milliseconds: 800), () => _showResult(outcome, how));

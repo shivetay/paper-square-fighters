@@ -5,8 +5,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 
+import 'feedback/game_feedback.dart';
 import 'game/board.dart';
 import 'game/frenzy.dart';
 import 'ui/avatars.dart';
@@ -74,7 +74,8 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
       _clockMs = elapsed.inMilliseconds; // Ticker liczy od zera po każdym start()
       final wasCountdown = _t < 0;
       _t = _clockMs - countdownMs;
-      if (wasCountdown && _t >= 0) HapticFeedback.mediumImpact(); // START!
+      if (_t < 0) gameFeedback.countdown(-_t);
+      if (wasCountdown && _t >= 0) gameFeedback.fightStart();
       // Tick po ticku co 100 ms czasu walki, jak pętla meczu na serwerze.
       while (_t >= 0 && match.result == null && match.nextTickMs <= _t) {
         match.step();
@@ -86,7 +87,7 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
 
   void _onTap() {
     if (!_fighting) return;
-    HapticFeedback.selectionClick();
+    gameFeedback.frenzyTap();
     match.tap();
     _rate.add(_clockMs);
   }
@@ -98,6 +99,7 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
             ? MatchOutcome.loss
             : MatchOutcome.draw;
     _outcome = outcome;
+    gameFeedback.matchEnd(won: outcome == MatchOutcome.draw ? null : outcome == MatchOutcome.win);
     _ticker.stop();
     // Kartka z wynikiem chwilę po końcu, żeby było widać ostatni stan planszy.
     _resultCard = Timer(const Duration(milliseconds: 800), () => _showResult(outcome, result.reason));
