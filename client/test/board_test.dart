@@ -43,7 +43,14 @@ void main() {
     expect(gained, greaterThan(5));
   });
 
-  test('pierwsza kratka grotu to ta sama kratka co zwykły atak', () {
+  test('Moment Finałowy (10): czubek 7 do przodu i cała piramida pod nim', () {
+    final all = cellsOf(Board()..claimMany(playerA, 10), playerA);
+    expect(all.length, 50);
+    expect(['6,10', '6,11', '5,12', '6,12', '7,12'].every(all.contains), isTrue);
+    expect(all.contains('6,9'), isFalse);
+  });
+
+  test('pierwsza kratka z Momentu to ta sama kratka co zwykły atak', () {
     final a = Board(), b = Board();
     for (var i = 0; i < 6; i++) {
       a.grow(playerA);

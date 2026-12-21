@@ -25,7 +25,7 @@ liczby. Tryb Szał zostaje przy jednej kratce na tap według reguły ataku. Odci
 
 ## Rozważane opcje
 
-Symulacja: 300 meczów z botem na scenariusz w silniku prototypu (`prototype/match.js`); „70 vs 70” to
+Symulacja: 300 meczów z botem na scenariusz w silniku prototypu (`prototype/match.js`, z bonusem za falstart liczonym osobno, jak na serwerze); „70 vs 70” to
 typowy błąd tapu gracza i bota w ms.
 
 | Reguła | Równi (70/70): KO | Lepszy (35/70): KO | Dużo lepszy (20/140): KO | Śr. wynik na punkty (równi) |

@@ -79,7 +79,16 @@ test('claimMany zwraca wszystkie kratki zamalowane przez gracza (czubek i pirami
   assert.ok(score(b, PLAYER_A) - before > 5, 'piramida daje więcej kratek niż siła oceny');
 });
 
-test('pierwsza kratka grotu to ta sama kratka co zwykły atak', () => {
+test('Moment Finałowy (10): czubek 7 do przodu i cała piramida pod nim', () => {
+  const c = createBoard();
+  claimMany(c, PLAYER_A, 10);
+  const all = cells(c, PLAYER_A);
+  assert.equal(all.length, 50);
+  assert.ok(['6,10', '6,11', '5,12', '6,12', '7,12'].every((x) => all.includes(x)), 'czubek i wierzchołek piramidy');
+  assert.ok(!all.includes('6,9'));
+});
+
+test('pierwsza kratka z Momentu to ta sama kratka co zwykły atak', () => {
   const a = createBoard();
   const b = createBoard();
   for (let i = 0; i < 6; i++) grow(a, PLAYER_A), grow(b, PLAYER_A);
