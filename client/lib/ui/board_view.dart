@@ -19,8 +19,9 @@ const staggerMs = 25;
 const maxStaggerMs = 300;
 
 /// Położenie pola gry: kwadratowe kratki tak duże, jak się da, pole na środku obszaru [area].
+/// Przy obszarze bez miejsca (paski zajmują cały ekran) kratka ma bok 0.
 ({Rect field, double cell}) boardGeometry(Rect area, int w, int h) {
-  final cell = min(area.width / w, area.height / h);
+  final cell = max(0.0, min(area.width / w, area.height / h));
   final field = Rect.fromCenter(center: area.center, width: cell * w, height: cell * h);
   return (field: field, cell: cell);
 }
@@ -198,17 +199,14 @@ class BoardDoodlePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final g = boardGeometry(field.deflateRect(Offset.zero & size), board.w, board.h);
     final f = g.field, cell = g.cell;
+    if (cell < 1) {
+      // Paski zajmują cały ekran (np. telefon w poziomie): sama kartka, bez pola gry. Krok 0 zapętliłby kratkę.
+      _notebook(canvas, size, Offset.zero, gridStep);
+      return;
+    }
 
     // Kratka zeszytu przez cały ekran, zgrana z kratkami planszy.
-    final grid = Paint()
-      ..color = gridLine
-      ..strokeWidth = 1;
-    for (var x = f.left - ((f.left / cell).floor()) * cell; x <= size.width; x += cell) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-    }
-    for (var y = f.top - ((f.top / cell).floor()) * cell; y <= size.height; y += cell) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
+    _notebook(canvas, size, f.topLeft, cell);
     // Pole gry obwiedzione ołówkiem.
     canvas.drawPath(
         wobblyRect(f.inflate(2), 77, amp: 1.6),
@@ -291,6 +289,19 @@ class BoardDoodlePainter extends CustomPainter {
       k == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
     }
     return path..close();
+  }
+
+  /// Kratka zeszytu o kroku [step] (> 0) przez cały ekran, przechodząca przez punkt [origin].
+  static void _notebook(Canvas canvas, Size size, Offset origin, double step) {
+    final grid = Paint()
+      ..color = gridLine
+      ..strokeWidth = 1;
+    for (var x = origin.dx - (origin.dx / step).floor() * step; x <= size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    }
+    for (var y = origin.dy - (origin.dy / step).floor() * step; y <= size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
   }
 
   @override

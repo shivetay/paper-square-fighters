@@ -629,6 +629,32 @@ void main() {
       expect(r.inflate(2).contains(a.topLeft) && r.inflate(2).contains(a.bottomRight), isTrue, reason: '$a');
     });
 
+    // Prawdziwe paski meczu: trening (TAP 150, wynik 40) i online (TAP 170, wynik 48). Na 812×300 online paski
+    // zajmują więcej niż ekran i pole gry ma ujemną wysokość: malowanie musi się skończyć.
+    for (final (tap, result) in [(150.0, 40.0), (170.0, 48.0)]) {
+      for (final size in [const Size(812, 300), const Size(568, 320), const Size(320, 568), const Size(375, 812)]) {
+        testWidgets('plansza w układzie meczu (TAP ${tap.toInt()}) na ${size.width.toInt()}×${size.height.toInt()}',
+            (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final board = Board()..cells[3] = playerB;
+          await tester.pumpWidget(MaterialApp(
+            home: Scaffold(
+              body: MatchLayout(
+                top: const SizedBox(),
+                board: (field) => BoardView(board: board, field: field),
+                bottomHeight: tap + 8 + result,
+                bottom: const SizedBox(),
+              ),
+            ),
+          ));
+          await tester.pump(const Duration(milliseconds: 600));
+          expect(tester.takeException(), isNull);
+        }, timeout: const Timeout(Duration(seconds: 10)));
+      }
+    }
+
     testWidgets('plansza rysuje się na całym ekranie, także po zmianie właściciela kratki', (tester) async {
       tester.view.physicalSize = const Size(375, 812);
       tester.view.devicePixelRatio = 1;
