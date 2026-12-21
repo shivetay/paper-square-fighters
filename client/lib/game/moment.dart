@@ -76,6 +76,23 @@ MomentOutcome resolveMoment(MomentSpec m, TapResult a, TapResult b) {
   return MomentOutcome(winner, cells, bonus);
 }
 
+/// Opis wyniku Momentu dla gracza: kto zyskał i oba tapy z odchyleniem, żeby było widać,
+/// dlaczego PERFEKT czasem nic nie daje (rywal też trafił PERFEKT, ale bliżej). [iWon]: null = nikt.
+String describeMoment(
+    {required TapResult mine,
+    required TapResult theirs,
+    required bool? iWon,
+    required int cells,
+    required String who}) {
+  String fmt(TapResult t) => t.offset == null ? 'brak tapu' : '${gradeLabel[t.grade]} (${t.offset} ms)';
+  final head = iWon == null
+      ? 'Nikt nic nie zyskuje'
+      : iWon
+          ? 'Ty +$cells'
+          : '$who +$cells';
+  return '$head\nTy: ${fmt(mine)}. $who: ${fmt(theirs)}';
+}
+
 /// Harmonogram Momentów 30-sekundowej walki (jak DEFAULT_SCHEDULE na serwerze).
 List<MomentSpec> schedule(Random r, {int fightMs = 30000}) {
   final out = <MomentSpec>[];
