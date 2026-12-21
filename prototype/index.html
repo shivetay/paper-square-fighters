@@ -666,7 +666,7 @@ function say(big, small, cls = '') {
   $('msg').replaceChildren(b, small);
 }
 
-const ms = (r) => (r.offset === null ? 'brak tapu' : `${LABEL[r.grade]} (${Math.round(r.offset)} ms)`);
+const ms = (r) => (r.offset === null ? 'no tap' : `${LABEL[r.grade]} (${Math.round(r.offset)} ms)`);
 
 function onTap(e) {
   if (!match) return;
@@ -767,7 +767,7 @@ function draw(now, t) {
     : t < 0 ? '' : clock(FIGHT_MS - t);
   if (frenzy && match.phase !== 'end') {
     tapTimes = tapTimes.filter((at) => now - at < 1000);
-    say(`${tapTimes.length} taps/s`, match.phase === 'overtime' ? 'Overtime: tap = 2 squares' : '', 'a');
+    say(`${tapTimes.length} ${tapTimes.length === 1 ? 'tap' : 'taps'}/s`, match.phase === 'overtime' ? 'Overtime: tap = 2 squares' : '', 'a');
   }
 
   // Plansza

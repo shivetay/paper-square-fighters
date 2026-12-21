@@ -32,7 +32,7 @@ nowym ekranie.
    | Moment | Moment |
    | Gotowy! | Ready! |
    | Szybki mecz | Quick match |
-   | Trening | Training |
+   | Trening (przycisk w menu) | Play vs bot |
    | Ustawienia | Settings |
 
 ## Rozważane opcje
