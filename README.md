@@ -84,9 +84,9 @@ flutter run -d chrome       # przeglądarka, do szybkich testów
 Na telefonie w tej samej sieci wpisz w ustawieniach adres IP komputera z serwerem (pole jest tylko
 w buildzie debug) albo uruchom `flutter run --dart-define=NAKAMA_HOST=192.168.x.x`.
 
-Menu ma szybki mecz (kolejka, po 10 s bot na serwerze), mecz z botem na serwerze (3 poziomy)
-i trening offline. Test meczu online bez ekranu: `dart run tool/online_smoke.dart` w `client/`.
+Menu ma szybki mecz (kolejka, po 10 s bot na serwerze) i grę z botem offline (3 poziomy,
+wybierane twarzą bota). Test meczu online bez ekranu: `dart run tool/online_smoke.dart` w `client/`.
 
 ## Status
 
-Etap 1: grywalny prototyp. Działa mecz online przez Nakamę (gracz vs gracz i gracz vs bot na serwerze), trening offline we Flutterze i prototyp w przeglądarce. Plansza 13×18 w proporcjach A4. Ekran główny ma wygląd zeszytu (kratka, margines, odręczny font Patrick Hand) i pasek gracza z rankingiem, ustawieniami i rysowanym awatarem; trwały profil i prawdziwy ranking przyjdą w etapie 2. Wydania Android gotowe: tag `vX.Y.Z` buduje debug APK do testów i wgrywa AAB na test wewnętrzny Google Play ([docs/WYDANIE.md](docs/WYDANIE.md)); CI sprawdza serwer, klienta i prototyp przy każdym PR. Do zrobienia w etapie 1: dźwięk, animacje zamalowywania, testy z graczami (patrz [roadmapa](docs/04-roadmapa.md)).
+Etap 1: grywalny prototyp. Działa mecz online przez Nakamę (gracz vs gracz i gracz vs bot na serwerze), trening offline we Flutterze i prototyp w przeglądarce. Plansza 13×18 w proporcjach A4. Ekran główny ma wygląd zeszytu (kratka, margines, odręczny font Patrick Hand) i pasek gracza z rankingiem, ustawieniami i rysowanym awatarem; trwały profil i prawdziwy ranking przyjdą w etapie 2. Ekran meczu pokazuje awatary obu stron, twarz bota zależną od poziomu i szybkie wiadomości z gotowej listy (na razie widoczne tylko u nadawcy). Wydania Android gotowe: tag `vX.Y.Z` buduje debug APK do testów i wgrywa AAB na test wewnętrzny Google Play ([docs/WYDANIE.md](docs/WYDANIE.md)); CI sprawdza serwer, klienta i prototyp przy każdym PR. Do zrobienia w etapie 1: dźwięk, animacje zamalowywania, testy z graczami (patrz [roadmapa](docs/04-roadmapa.md)).

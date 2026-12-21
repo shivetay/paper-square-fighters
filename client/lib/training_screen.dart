@@ -73,6 +73,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     _botTap.clear();
     lastResult = null;
     endText = null;
+    _botReply?.cancel(); // spóźniona odpowiedź bota nie wchodzi w rewanż
     if (_ticker.isActive) _ticker.stop();
     _ticker.start();
     setState(() {});
