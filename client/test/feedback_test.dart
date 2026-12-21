@@ -42,9 +42,9 @@ void main() {
   });
 
   testWidgets('wyłączone ustawienia wyciszają dźwięk i wibracje', (tester) async {
-    final settings = GameSettings()
-      ..sound = false
-      ..vibration = false;
+    final settings = GameSettings();
+    await settings.setSound(false);
+    await settings.setVibration(false);
     final out = _Recorder();
     GameFeedback(settings, out)
       ..tap()
@@ -60,10 +60,30 @@ void main() {
 
   testWidgets('wyłączone wibracje nie wyciszają dźwięku', (tester) async {
     final out = _Recorder();
-    GameFeedback(GameSettings()..vibration = false, out).perfect();
+    final settings = GameSettings();
+    await settings.setVibration(false);
+    GameFeedback(settings, out).perfect();
     await tester.pump(const Duration(milliseconds: 150));
     expect(out.played, [Sfx.perfect]);
     expect(haptics, isEmpty);
+  });
+
+  testWidgets('wynik Momentu z serwera: PERFECT! i długopis tylko, gdy przyszły w wyniku', (tester) async {
+    final out = _Recorder();
+    final f = GameFeedback(GameSettings(), out);
+    f.tap(); // online przy samym tapie tylko lekka wibracja, bez oceny
+    expect(out.played, [Sfx.tap]);
+    expect(haptics, ['HapticFeedbackType.lightImpact']);
+
+    f.momentResult(perfect: true, squaresWon: true);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(out.played, [Sfx.tap, Sfx.perfect, Sfx.pen]);
+    expect(haptics.skip(1), ['HapticFeedbackType.heavyImpact', 'HapticFeedbackType.heavyImpact']);
+
+    f.momentResult(perfect: false, squaresWon: false);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(out.played, [Sfx.tap, Sfx.perfect, Sfx.pen], reason: 'bez PERFECT! i bez kratek nic nie gra');
+    expect(haptics.length, 3);
   });
 
   test('odliczanie: tik tylko przy zmianie cyfry, START zeruje licznik', () {
@@ -92,7 +112,7 @@ void main() {
     final first = GameSettings();
     await first.load();
     expect((first.sound, first.vibration), (true, true));
-    first.sound = false;
+    await first.setSound(false);
     final again = GameSettings();
     await again.load();
     expect((again.sound, again.vibration), (false, true));
@@ -100,10 +120,9 @@ void main() {
 
   testWidgets('ekran Settings: przełączniki Sound i Vibration', (tester) async {
     await gameSettings.load();
-    addTearDown(() {
-      gameSettings
-        ..sound = true
-        ..vibration = true;
+    addTearDown(() async {
+      await gameSettings.setSound(true);
+      await gameSettings.setVibration(true);
     });
     await tester.pumpWidget(MaterialApp(home: SettingsScreen(host: TextEditingController())));
     expect(find.text('Sound'), findsOneWidget);

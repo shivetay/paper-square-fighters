@@ -101,6 +101,13 @@ class GameFeedback {
     });
   }
 
+  /// Wynik Momentu przysłany przez serwer (online). PERFECT! czuć dopiero tu, bo tap ocenia serwer;
+  /// przy samym tapie jest tylko [tap].
+  void momentResult({required bool perfect, required bool squaresWon}) {
+    if (perfect) this.perfect();
+    if (squaresWon) this.squaresWon();
+  }
+
   /// Gracz wygrał Moment i jego kratki się zamalowują.
   void squaresWon() => _sound(Sfx.pen);
 
