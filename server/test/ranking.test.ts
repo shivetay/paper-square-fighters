@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   awardRankedPoints,
+  createLeaderboards,
   LEADERBOARDS,
   matchKind,
   pairKey,
@@ -10,6 +11,7 @@ import {
   pairAllows,
   pointsFor,
   RankedPlayer,
+  RESET_SCHEDULE,
 } from '../src/ranking';
 
 const HOUR = 60 * 60 * 1000;
@@ -193,4 +195,28 @@ test('błąd zapisu nie rzuca wyjątku: brak punktów w wyniku i log bez danych 
   assert.equal(awardRankedPoints(f.nk, log, 'm1', 'moment', players(), 'u-a', 1000), null);
   assert.equal(lines.length, 1);
   assert.doesNotMatch(lines[0], /u-a|u-b|anna|bartek/);
+});
+
+test('tablice: authoritative, malejąco, sumowanie, zerowanie raz w roku i miejsca włączone', () => {
+  const calls: unknown[][] = [];
+  const nk = { leaderboardCreate: (...args: unknown[]) => calls.push(args) } as unknown as nkruntime.Nakama;
+  createLeaderboards(nk, fakeLog().log);
+  assert.deepEqual(calls, [
+    [LEADERBOARDS.moment, true, 'descending', 'increment', RESET_SCHEDULE, null, true],
+    [LEADERBOARDS.frenzy, true, 'descending', 'increment', RESET_SCHEDULE, null, true],
+  ]);
+});
+
+test('błąd tworzenia jednej tablicy nie blokuje drugiej', () => {
+  const made: string[] = [];
+  const nk = {
+    leaderboardCreate: (id: string) => {
+      if (id === LEADERBOARDS.moment) throw new Error('boom');
+      made.push(id);
+    },
+  } as unknown as nkruntime.Nakama;
+  const { log, lines } = fakeLog();
+  createLeaderboards(nk, log);
+  assert.deepEqual(made, [LEADERBOARDS.frenzy]);
+  assert.equal(lines.length, 1);
 });

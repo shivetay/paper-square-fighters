@@ -9,6 +9,30 @@ export const LEADERBOARDS: { [m in Mode]: string } = { moment: 'moment_points', 
 /** Zerowanie o północy z 31.12 na 01.01 czasu polskiego (31.12 zawsze CET, UTC+1). */
 export const RESET_SCHEDULE = '0 23 31 12 *';
 
+/**
+ * Tworzy tablice trybów: zapis tylko z serwera (authoritative), punkty i wygrane (subscore) się sumują,
+ * zerowanie raz w roku, miejsca włączone (bez nich Nakama zwraca rank 0 dla własnego rekordu i sąsiadów).
+ * Wartości enumów jako tekst: const enum z typów Nakamy nie istnieje w runtime JS.
+ * leaderboardCreate nie zmienia istniejącej tablicy: tablicę utworzoną bez miejsc trzeba usunąć ręcznie.
+ */
+export function createLeaderboards(nk: nkruntime.Nakama, logger: nkruntime.Logger): void {
+  for (const id of [LEADERBOARDS.moment, LEADERBOARDS.frenzy]) {
+    try {
+      nk.leaderboardCreate(
+        id,
+        true,
+        'descending' as nkruntime.SortOrder,
+        'increment' as nkruntime.Operator,
+        RESET_SCHEDULE,
+        null,
+        true,
+      );
+    } catch (e) {
+      logger.error(`leaderboard ${id}: nie udało się utworzyć`);
+    }
+  }
+}
+
 /** Ta sama para dostaje punkty najwyżej za tyle meczów w oknie kroczącym (osobno w każdej tablicy). */
 export const PAIR_LIMIT = 3;
 export const PAIR_WINDOW_MS = 24 * 60 * 60 * 1000;
