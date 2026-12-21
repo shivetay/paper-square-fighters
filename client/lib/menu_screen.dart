@@ -46,6 +46,8 @@ class _MenuScreenState extends State<MenuScreen> {
   Future<void> _editProfile() async {
     final picked = await showModalBottomSheet<int>(
       context: context,
+      // Na niskim ekranie (poziomo) arkusz rośnie do pełnej wysokości i przewija się.
+      isScrollControlled: true,
       backgroundColor: paper,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
       builder: (_) => _AvatarPicker(current: _avatar),
@@ -187,7 +189,7 @@ class _AvatarPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,

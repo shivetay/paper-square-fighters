@@ -199,8 +199,8 @@ class CircledChoice<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) => Wrap(
+        alignment: WrapAlignment.center,
         children: [
           for (final (i, (key, label)) in options.indexed)
             Semantics(

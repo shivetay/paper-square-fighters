@@ -7,7 +7,8 @@ name: Wydanie
 #
 # Debug APK (com.papersquare.paper_square_fighters.debug) instaluje się obok wersji ze sklepu i łączy
 # z serwerem testowym (zmienna repozytorium NAKAMA_HOST_TEST). AAB łączy z NAKAMA_HOST. Pusta zmienna
-# zostawia domyślny adres z client/lib/main.dart, a gracz może go zmienić w menu.
+# zostawia domyślny adres z defaultHost() w client/lib/menu_screen.dart (na Androidzie 10.0.2.2).
+# Zmienić go w ustawieniach da się tylko w debug APK; w AAB pola adresu nie ma.
 on:
   push:
     tags: ["v*.*.*"]

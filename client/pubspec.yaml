@@ -20,6 +20,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # Licencja OFL musi jechać razem z fontem; pokazuje ją ekran Licencje w ustawieniach.
+    - assets/fonts/OFL.txt
   fonts:
     - family: PatrickHand
       fonts:

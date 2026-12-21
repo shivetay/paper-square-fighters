@@ -1,11 +1,25 @@
 // Paper Square Fighters: menu, trening offline i mecz online przez Nakamę.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'menu_screen.dart';
 import 'ui/painters.dart';
 
-void main() => runApp(const PaperSquareFightersApp());
+void main() {
+  registerFontLicenses();
+  runApp(const PaperSquareFightersApp());
+}
+
+/// Font Patrick Hand jest na licencji OFL, która wymaga dołączenia jej tekstu do każdej kopii fontu.
+/// Tekst trafia do ekranu Licencje w ustawieniach.
+void registerFontLicenses() => LicenseRegistry.addLicense(_fontLicenses);
+
+Stream<LicenseEntry> _fontLicenses() async* {
+  final ofl = await rootBundle.loadString('assets/fonts/OFL.txt');
+  yield LicenseEntryWithLineBreaks(const ['Patrick Hand'], ofl);
+}
 
 class PaperSquareFightersApp extends StatelessWidget {
   const PaperSquareFightersApp({super.key});

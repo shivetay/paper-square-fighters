@@ -81,8 +81,8 @@ flutter run                 # telefon lub emulator Androida (serwer pod 10.0.2.2
 flutter run -d chrome       # przeglądarka, do szybkich testów
 ```
 
-Na telefonie w tej samej sieci wpisz w menu adres IP komputera z serwerem albo uruchom
-`flutter run --dart-define=NAKAMA_HOST=192.168.x.x`.
+Na telefonie w tej samej sieci wpisz w ustawieniach adres IP komputera z serwerem (pole jest tylko
+w buildzie debug) albo uruchom `flutter run --dart-define=NAKAMA_HOST=192.168.x.x`.
 
 Menu ma szybki mecz (kolejka, po 10 s bot na serwerze), mecz z botem na serwerze (3 poziomy)
 i trening offline. Test meczu online bez ekranu: `dart run tool/online_smoke.dart` w `client/`.

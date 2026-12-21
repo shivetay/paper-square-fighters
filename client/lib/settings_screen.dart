@@ -1,4 +1,4 @@
-// Ustawienia. Na razie tylko adres serwera, widoczny wyłącznie w buildzie debug.
+// Ustawienia: licencje, a w buildzie debug także adres serwera.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +38,15 @@ class SettingsScreen extends StatelessWidget {
                   )
                 else
                   Text('Dźwięk, wibracje i tryb dla leworęcznych pojawią się tu wkrótce.', style: hand(22, color: pencil)),
+                const SizedBox(height: 24),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                    onPressed: () => showLicensePage(context: context, applicationName: 'Paper Square Fighters'),
+                    child: Text('Licencje', style: hand(22, color: inkA)),
+                  ),
+                ),
               ],
             ),
           ),
