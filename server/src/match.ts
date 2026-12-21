@@ -16,6 +16,7 @@ import {
 } from './board';
 import { FRENZY_OVERTIME_MS, frenzyBotTaps, frenzyFirst, frenzyTick, frenzyVerdict } from './frenzy';
 import { GRADE_WINDOWS, gradeTap, MomentSpec, resolveMoment, schedule } from './moment';
+import { awardRankedPoints, MatchKind, matchKind, Mode, PointsResult } from './ranking';
 import {
   allowFrenzyTaps,
   allowMessage,
@@ -55,7 +56,6 @@ export const OP = {
   READY: 11, // klient → serwer bez treści: „Gotowy!”; serwer → klienci {ready: userId[]}
 } as const;
 
-type Mode = 'moment' | 'frenzy';
 type Phase = 'lobby' | 'ready' | 'countdown' | 'fight' | 'final' | 'overtime' | 'end' | 'dropped';
 
 interface PlayerSlot {
@@ -94,6 +94,7 @@ interface State {
   final: MomentSpec | null;
   players: { [userId: string]: PlayerSlot };
   private: boolean;
+  kind: MatchKind; // tylko 'ranked' (matchmaker, dwóch ludzi) daje punkty
   botSigmaMs: number | null; // mecz z botem w Momencie: odchylenie tapu bota w ms
   botTapsPerS: number | null; // mecz z botem w Szale: tempo bota
   openMomentId: number | null; // ogłoszony, jeszcze nierozstrzygnięty Moment: tylko dla niego tap się liczy
@@ -109,6 +110,12 @@ type Log = nkruntime.Logger;
 type Nk = nkruntime.Nakama;
 type Disp = nkruntime.MatchDispatcher;
 type Pres = nkruntime.Presence;
+/** Kontekst Nakamy potrzebny w `finish` do zapisu rankingu. */
+interface Env {
+  ctx: Ctx;
+  logger: Log;
+  nk: Nk;
+}
 
 const send = (d: Disp, op: number, data: unknown, to?: Pres[]) =>
   d.broadcastMessage(op, JSON.stringify(data), to ?? null);
@@ -141,6 +148,7 @@ export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: stri
     final: null,
     players: {},
     private: params?.private === 'true',
+    kind: 'ranked',
     botSigmaMs: mode === 'moment' && sigma > 0 ? sigma : null,
     botTapsPerS: mode === 'frenzy' && rate > 0 ? rate : null,
     openMomentId: null,
@@ -152,8 +160,8 @@ export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: stri
   state.readyCheck = !state.private && !vsBot;
   // Bot zajmuje górę planszy (B), człowiek dołącza jako A.
   if (vsBot) state.players[BOT_ID] = newSlot(null, PLAYER_B);
-  const kind = vsBot ? 'bot' : state.private ? 'challenge' : 'ranked';
-  return { state, tickRate: TICK_RATE, label: JSON.stringify({ mode, kind }) };
+  state.kind = matchKind(state.private, vsBot);
+  return { state, tickRate: TICK_RATE, label: JSON.stringify({ mode, kind: state.kind }) };
 }
 
 function parseAllowed(players: string | undefined): string[] {
@@ -202,6 +210,7 @@ export function matchLeave(_ctx: Ctx, _logger: Log, _nk: Nk, _d: Disp, tick: num
 
 export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, state: State, messages: nkruntime.MatchMessage[]) {
   const now = Date.now();
+  const env: Env = { ctx, logger, nk };
   const elapsed = () => (tick - state.phaseStartTick) / TICK_RATE;
   const slots = Object.values(state.players);
 
@@ -218,7 +227,7 @@ export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, 
   for (const s of slots) {
     if (s.disconnectedAtTick !== null && (tick - s.disconnectedAtTick) / TICK_RATE > DISCONNECT_GRACE_S) {
       if (state.phase === 'lobby') return null;
-      return finish(d, tick, state, opponent(s.side), 'forfeit');
+      return finish(env, d, tick, state, opponent(s.side), 'forfeit');
     }
   }
 
@@ -273,8 +282,8 @@ export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, 
     state.lastGrowthMs = now;
   }
 
-  if (state.mode === 'moment') return loopMoment(d, tick, state, now);
-  return loopFrenzy(d, tick, state, elapsed() * 1000);
+  if (state.mode === 'moment') return loopMoment(env, d, tick, state, now);
+  return loopFrenzy(env, d, tick, state, elapsed() * 1000);
 }
 
 // ---------- Tryb Moment ----------
@@ -299,7 +308,7 @@ function sendPing(d: Disp, state: State, now: number) {
   if (to.length) send(d, OP.PING, { s: now }, to);
 }
 
-function loopMoment(d: nkruntime.MatchDispatcher, tick: number, state: State, now: number) {
+function loopMoment(env: Env, d: nkruntime.MatchDispatcher, tick: number, state: State, now: number) {
   if (state.phase !== 'fight' && state.phase !== 'final') return { state };
   const changes: Change[] = [];
   const t = now - state.fightStartMs;
@@ -327,20 +336,20 @@ function loopMoment(d: nkruntime.MatchDispatcher, tick: number, state: State, no
     const winnerSide = resolveAndApply(d, state, m, changes);
     if (state.phase === 'final') {
       broadcastDelta(d, tick, state, changes);
-      return finish(d, tick, state, winnerSide, winnerSide ? 'final' : 'draw');
+      return finish(env, d, tick, state, winnerSide, winnerSide ? 'final' : 'draw');
     }
     state.nextResolve++;
   }
 
   broadcastDelta(d, tick, state, changes);
   for (const side of [PLAYER_A, PLAYER_B] as Owner[]) {
-    if (isKnockedOut(state.board, side)) return finish(d, tick, state, opponent(side), 'ko');
+    if (isKnockedOut(state.board, side)) return finish(env, d, tick, state, opponent(side), 'ko');
   }
 
   if (state.phase === 'fight' && t >= FIGHT_S * 1000 && state.nextResolve >= state.moments.length) {
     const a = score(state.board, PLAYER_A);
     const b = score(state.board, PLAYER_B);
-    if (a !== b) return finish(d, tick, state, a > b ? PLAYER_A : PLAYER_B, 'cells');
+    if (a !== b) return finish(env, d, tick, state, a > b ? PLAYER_A : PLAYER_B, 'cells');
     // Remis w kratkach: Finał, jeden Moment rozstrzyga mecz.
     setPhase(d, tick, state, 'final');
     const startAt = t + ANNOUNCE_AHEAD_MS;
@@ -402,7 +411,7 @@ function acceptFrenzyTap(ctx: Ctx, logger: Log, state: State, s: PlayerSlot, bod
   }
 }
 
-function loopFrenzy(d: nkruntime.MatchDispatcher, tick: number, state: State, elapsedMs: number) {
+function loopFrenzy(env: Env, d: nkruntime.MatchDispatcher, tick: number, state: State, elapsedMs: number) {
   if (!fighting(state)) return { state };
   const overtime = state.phase === 'overtime';
   const bot = state.players[BOT_ID];
@@ -421,7 +430,7 @@ function loopFrenzy(d: nkruntime.MatchDispatcher, tick: number, state: State, el
   broadcastDelta(d, tick, state, frenzyTick(state.board, taps, first, overtime));
   const verdict = frenzyVerdict(state.board, overtime, elapsedMs);
   if (verdict === 'overtime') setPhase(d, tick, state, 'overtime');
-  else if (verdict) return finish(d, tick, state, verdict.winner, verdict.reason);
+  else if (verdict) return finish(env, d, tick, state, verdict.winner, verdict.reason);
   return { state };
 }
 
@@ -471,11 +480,22 @@ function gauss() {
   return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 }
 
-function finish(d: nkruntime.MatchDispatcher, tick: number, state: State, winner: Owner, reason: string) {
+function finish(env: Env, d: nkruntime.MatchDispatcher, tick: number, state: State, winner: Owner, reason: string) {
   setPhase(d, tick, state, 'end');
-  const winnerId = Object.keys(state.players).find((id) => state.players[id].side === winner) ?? null;
-  // TODO etap 2: aktualizacja Glicko-2 i leaderboardów (tylko gdy !state.private), osobno dla trybu.
-  send(d, OP.RESULT, { winner: winnerId, reason });
+  const ids = Object.keys(state.players);
+  const winnerId = ids.find((id) => state.players[id].side === winner) ?? null;
+  const result: { winner: string | null; reason: string; points?: PointsResult } = { winner: winnerId, reason };
+  // Ranking (ADR 0011): tylko mecz z matchmakera; finish kończy mecz, więc zapis jest raz na mecz.
+  if (state.kind === 'ranked' && ids.length === 2) {
+    const players = ids.map((id) => ({
+      userId: id,
+      username: state.players[id].presence?.username ?? '',
+      flagged: state.players[id].flagged,
+    }));
+    const points = awardRankedPoints(env.nk, env.logger, env.ctx.matchId ?? '', state.mode, players, winnerId, Date.now());
+    if (points) result.points = points;
+  }
+  send(d, OP.RESULT, result);
   return null; // kończy mecz
 }
 

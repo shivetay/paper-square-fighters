@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 import 'frenzy_training_screen.dart';
 import 'game/frenzy.dart';
 import 'net/nakama_service.dart' show GameMode;
+import 'net/ranking.dart';
 import 'online_screen.dart';
+import 'ranking_screen.dart';
 import 'settings_screen.dart';
 import 'training_screen.dart';
 import 'ui/avatars.dart';
@@ -28,7 +30,10 @@ String defaultHost() {
 const botSigmaMs = {'easy': 140.0, 'normal': 70.0, 'hard': 35.0};
 
 class MenuScreen extends StatefulWidget {
-  const MenuScreen({super.key});
+  const MenuScreen({super.key, this.rankingSource = NakamaRanking.new});
+
+  /// Źródło tablic rankingu dla adresu serwera; w testach atrapa.
+  final RankingSource Function(String host) rankingSource;
 
   @override
   State<MenuScreen> createState() => _MenuScreenState();
@@ -42,13 +47,57 @@ class _MenuScreenState extends State<MenuScreen> {
   String _botLevel = 'normal';
   GameMode _mode = GameMode.moment;
 
+  /// Własne punkty w wybranym trybie; null = jeszcze nie wiadomo albo brak serwera.
+  int? _points;
+  RankingSource? _ranking;
+  String? _rankingHost;
+  int _pointsRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPoints();
+  }
+
   @override
   void dispose() {
     _host.dispose();
     super.dispose();
   }
 
-  void _open(Widget screen) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
+  /// Źródło rankingu dla bieżącego adresu serwera (adres można zmienić w ustawieniach).
+  RankingSource _source() {
+    final host = _host.text.trim();
+    if (_ranking == null || _rankingHost != host) {
+      _ranking = widget.rankingSource(host);
+      _rankingHost = host;
+    }
+    return _ranking!;
+  }
+
+  Future<void> _loadPoints() async {
+    final request = ++_pointsRequest;
+    setState(() => _points = null);
+    int? points;
+    try {
+      points = await _source().myPoints(_mode);
+    } catch (e) {
+      // Bez serwera pasek pokazuje „—”; szczegóły tylko w konsoli buildu debug.
+      if (kDebugMode) debugPrint('Nakama: $e');
+    }
+    if (mounted && request == _pointsRequest) setState(() => _points = points);
+  }
+
+  void _setMode(GameMode mode) {
+    setState(() => _mode = mode);
+    _loadPoints();
+  }
+
+  /// Po powrocie z meczu albo rankingu punkty mogły się zmienić.
+  Future<void> _open(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
+    if (mounted) _loadPoints();
+  }
 
   Future<void> _editProfile() async {
     final picked = await showModalBottomSheet<int>(
@@ -69,6 +118,9 @@ class _MenuScreenState extends State<MenuScreen> {
             child: Column(
               children: [
                 _TopBar(
+                  points: _points,
+                  mode: _mode,
+                  onRanking: () => _open(RankingScreen(source: _source(), mode: _mode)),
                   avatar: _avatar,
                   onAvatar: _editProfile,
                   onSettings: () => _open(SettingsScreen(host: _host)),
@@ -85,7 +137,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           CircledChoice<GameMode>(
                             options: const [(GameMode.moment, 'Moment'), (GameMode.frenzy, 'Frenzy')],
                             value: _mode,
-                            onChanged: (mode) => setState(() => _mode = mode),
+                            onChanged: _setMode,
                           ),
                           const SizedBox(height: 16),
                           InkButton(
@@ -129,10 +181,20 @@ class _MenuScreenState extends State<MenuScreen> {
       );
 }
 
-/// Pasek u góry: ranking po lewej, ustawienia i awatar w prawym rogu.
+/// Pasek u góry: własne punkty rankingu po lewej (tap otwiera ranking), ustawienia i awatar w prawym rogu.
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.avatar, required this.onAvatar, required this.onSettings});
+  const _TopBar({
+    required this.points,
+    required this.mode,
+    required this.onRanking,
+    required this.avatar,
+    required this.onAvatar,
+    required this.onSettings,
+  });
 
+  final int? points;
+  final GameMode mode;
+  final VoidCallback onRanking;
   final int avatar;
   final VoidCallback onAvatar;
   final VoidCallback onSettings;
@@ -142,18 +204,28 @@ class _TopBar extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(marginX + 12, 6, 10, 0),
         child: Row(
           children: [
-            // Etap 2: rating Glicko-2 z leaderboardu global_rating, zapisywany tylko przez serwer.
+            // Punkty z tablicy trybu wybranego przełącznikiem (ADR 0011); zapisuje je tylko serwer.
             Semantics(
-              label: 'Ranking: none yet',
+              button: true,
+              label: 'Ranking: ${points == null ? 'unknown' : pointsText(points!)} in ${mode == GameMode.frenzy ? 'Frenzy' : 'Moment'}. '
+                  'Open ranking',
               excludeSemantics: true,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text('Ranking', style: hand(20, color: pencil)),
-                  const SizedBox(width: 8),
-                  Text('—', style: hand(28, color: inkA)),
-                ],
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onRanking,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text('Ranking', style: hand(20, color: pencil)),
+                      const SizedBox(width: 8),
+                      Text(points == null ? '—' : pointsText(points!), style: hand(28, color: inkA)),
+                    ],
+                  ),
+                ),
               ),
             ),
             const Spacer(),

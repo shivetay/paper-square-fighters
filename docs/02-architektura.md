@@ -47,7 +47,7 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 | 1 `TAP` | klient → serwer | `{momentId, at}`; w trybie Szał `{n}`: liczba tapów z ostatnich 100 ms, 0–2 (obcina do zakresu, wartość nie będącą liczbą całkowitą odrzuca), co 100 ms ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)) |
 | 2 `STATE_DELTA` | serwer → klienci | `{t, changes:[[x,y,owner]], scores:[a,b]}` |
 | 3 `PHASE` | serwer → klienci | `ready` / `countdown` / `fight` / `final` (Moment) / `overtime` (Szał, dogrywka przy remisie) / `end` + czas; `dropped` + `requeue` (mecz przepadł) |
-| 4 `RESULT` | serwer → klienci | zwycięzca, powód (`ko`/`cells`/`final`/`draw`/`forfeit`), zmiana rankingu |
+| 4 `RESULT` | serwer → klienci | zwycięzca, powód (`ko`/`cells`/`final`/`draw`/`forfeit`), w meczu rankingowym pole `points: {<userId>: {gained, total, blocked?}}`; `blocked` (`pair_limit`/`flagged`) mówi, czemu mecz nie dał punktów ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)) |
 | 5 `REMATCH` | klient ↔ serwer | prośba o rewanż |
 | 6 `SYNC` | klient ↔ serwer | `{c}` → `{c, s}` (czas klienta, czas serwera) |
 | 7 `MOMENT` | serwer → klienci | `{id, startAt, perfectAt, durationMs, power}` |
@@ -78,14 +78,23 @@ w 10 s, mecz przepada bez wyniku i walkowera (`PHASE dropped`). Do kolejki wraca
 
 ## Ranking
 
-- System **Glicko-2** (lepszy od Elo przy małej liczbie meczów nowych graczy).
-- Start: 1500. Widoczne ligi zależne od ratingu: Ołówek < 1300, Długopis 1300–1599, Flamaster 1600–1899, Marker 1900–2199, Złote Pióro ≥ 2200.
-- Rankingi Nakamy (`leaderboards`):
-  - `global_rating` — wszech czasów, operator `set`.
-  - `season_<n>` — resetowany co sezon (cron w definicji leaderboardu).
-  - Opcjonalnie `country_<kod>` — ranking krajowy.
-- Matchmaking: zapytanie z zakresem ratingu ±100, poszerzane co 3 s, po 10 s bot.
-- Tryb Szał na razie działa w osobnej kolejce matchmakera (`mode: frenzy`) bez rankingu. Osobne leaderboardy (`frenzy_rating`, `frenzy_season_<n>`) dochodzą w etapie 2 ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)).
+Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
+
+- Punkty za mecz z matchmakera (dwóch ludzi): wygrana 3, remis 1, przegrana i walkower 0. Wynik nigdy nie spada.
+- Mecz z botem, wyzwanie (prywatny) i mecz `dropped` nie dają punktów.
+- Ta sama para graczy dostaje punkty najwyżej za 3 mecze na dobę; kolejne rozgrywają się bez punktów.
+  Licznik jest osobny dla każdej tablicy i liczony w oknie kroczącym 24 h. Historia par leży w storage
+  `ranking_pairs` należącym do serwera (`permissionRead: 0`, `permissionWrite: 0`), klucz to tryb i posortowane userId.
+- Mecz Szału z flagą autoklikera nie daje punktów nikomu; log do przeglądu bez danych osobowych.
+- Rankingi Nakamy (`leaderboards`), osobne dla trybów, operator `incr`, sortowanie malejąco:
+  - `moment_points` — tryb Moment.
+  - `frenzy_points` — tryb Szał.
+  - Oba zerowane raz w roku harmonogramem `0 23 31 12 *` (UTC), czyli o północy z 31.12 na 01.01 czasu polskiego zimą. Każdy zaczyna rok od 0.
+- Remis punktowy: wyżej więcej wygranych (`subscore` = liczba wygranych); przy równej liczbie wygranych wyżej ten, kto pierwszy doszedł do wyniku.
+- Zapis tylko przez serwer w `finish`, raz na mecz (`server/src/ranking.ts`). Błąd zapisu nie przerywa meczu: `RESULT` idzie wtedy bez `points`.
+- Klient czyta tablice wprost przez API Nakamy (odczyt leaderboardu jest publiczny, zapis do tablic authoritative tylko z serwera), bez osobnego RPC.
+- Matchmaking bez rankingu: pierwszy wolny rywal z kolejki (#15). Po 10 s bot.
+- Brak sezonów i lig. Glicko-2 i dobór po ratingu odrzucone.
 
 ## Znajomi i wyzwania
 

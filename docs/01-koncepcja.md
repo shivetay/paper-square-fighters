@@ -9,7 +9,7 @@ Pojedynek 1v1 na kartce w kratkę: twoje kratki same rosną w stronę przeciwnik
 | Tryb | Opis | Kiedy |
 |---|---|---|
 | **Moment** (tryb główny) | Pojedyncze tapy w kluczowych momentach. Liczy się wyczucie czasu, nie szybkość palca | Wersja 1 |
-| **Szał** (tryb alternatywny) | Ciągłe tapowanie: każdy tap zamalowuje kratkę, wygrywa szybszy palec | Etap 1 (w toku), bez rankingu do etapu 2 ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)) |
+| **Szał** (tryb alternatywny) | Ciągłe tapowanie: każdy tap zamalowuje kratkę, wygrywa szybszy palec | Etap 1 (w toku), ranking punktowy od etapu 2 ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)) |
 
 Dalej opisany jest tryb Moment. Zasady Szału są w sekcji [Tryb Szał](#tryb-szał).
 
@@ -128,17 +128,17 @@ Kratka zabrana przeciwnikowi zmienia kolor od razu. Jeśli przez to fragment ter
 - Wygrany Moment: kratki zamalowują się seriami pociągnięć, front drży.
 - Ostatnie 5 sekund: tykanie zegara, czerwony margines.
 - Nokaut: kartka „gnie się”, stempel „KO!” w kolorze zwycięzcy.
-- Ekran końca: wynik, statystyka Momentów (np. 5/7 wygranych, 2× PERFEKT), zmiana rankingu, „Rewanż”, „Wyzwij znajomego”.
+- Ekran końca: wynik, statystyka Momentów (np. 5/7 wygranych, 2× PERFEKT), zmiana punktów rankingu (np. „+3 · 42 pts”, [ADR 0011](adr/0011-ranking-punktowy-roczny.md)), „Rewanż”, „Wyzwij znajomego”.
 
 ## Tryby rozgrywki
 
 | Tryb | Opis | Ranking |
 |---|---|---|
-| Szybki mecz | Matchmaking z graczem o podobnym rankingu. Przełącznik „Moment / Szał” w menu | Tak (Szał bez rankingu do etapu 2, [ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)) |
+| Szybki mecz | Matchmaking z pierwszym wolnym rywalem. Przełącznik „Moment / Szał” w menu | Tak: roczna tablica punktów, osobna dla Momentu i Szału ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)) |
 | Wyzwanie | Prywatny mecz przez link lub z listy znajomych | Nie (osobny bilans z każdym znajomym) |
 | Trening | Bot o regulowanej precyzji, offline. Przełącznik „Moment / Szał” w menu | Nie |
 
-Gdy w kolejce nikogo nie ma przez 10 s, gracz dostaje bota o precyzji dopasowanej do jego rankingu, wyraźnie oznaczonego jako bot. Mecze z botem nie wpływają na ranking.
+Gdy w kolejce nikogo nie ma przez 10 s, gracz dostaje bota o precyzji dopasowanej do jego poziomu (sposób doboru do ustalenia), wyraźnie oznaczonego jako bot. Mecze z botem nie wpływają na ranking.
 
 ## Tryb Szał
 
@@ -149,7 +149,7 @@ Alternatywny tryb z ciągłym tapowaniem, wygrywa szybszy palec. Zasady: [ADR 00
 - **Dogrywka:** tylko przy remisie w kratkach po 30 s. Trwa do 15 s, a tap daje 2 kratki. Kończy ją nokaut albo koniec czasu: więcej kratek wygrywa, po równo remis. Bez remisu mecz kończy się po 30 s.
 - **Nokaut** w każdej chwili kończy mecz, jak w trybie Moment.
 - **Limit:** serwer przyjmuje najwyżej 12 tapów/s na gracza (okno 1 s), nadmiar odrzuca po cichu. Zbyt równe odstępy między tapami dają flagę do przeglądu, bez automatycznego bana.
-- **Ranking:** na razie osobna kolejka, bez rankingu. Ranking Szału (`frenzy_rating`) dochodzi w etapie 2.
+- **Ranking:** tablica punktów Szału (`frenzy_points`), osobna od Momentu, zerowana raz w roku ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)). Dochodzi w etapie 2.
 - **Bot:** stałe tempo zależne od poziomu: łatwy 5 tapów/s, normalny 7, trudny 9, z lekkim losowym rozrzutem. Mecze z botem nie wpływają na ranking.
 - **Ekran:** bez okręgu Momentu. Duży przycisk TAP i licznik tapów/s. Przełącznik „Moment / Szał” w menu przy szybkim meczu i treningu.
 
@@ -167,4 +167,4 @@ Alternatywny tryb z ciągłym tapowaniem, wygrywa szybszy palec. Zasady: [ADR 00
 
 - **Za mało do roboty:** między Momentami gracz tylko patrzy. Odpowiedź: Momenty co 2,5–4 s, krótki mecz, wyraźny efekt każdego tapu. Prototyp sprawdzi, czy rytm nie jest za wolny.
 - **Opóźnienie sieci:** ocena tapu liczona jest względem zegara zsynchronizowanego z serwerem (szczegóły w [architekturze](02-architektura.md#moment-w-sieci)), więc ping nie powinien decydować o wyniku.
-- **Powtarzalność:** zmienna prędkość okręgu i zmyłki, ligi, sezony, bilans ze znajomymi, kosmetyki.
+- **Powtarzalność:** zmienna prędkość okręgu i zmyłki, roczna tablica punktów, bilans ze znajomymi, kosmetyki.
