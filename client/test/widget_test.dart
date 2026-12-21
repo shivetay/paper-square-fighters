@@ -2,7 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paper_square_fighters/main.dart';
-import 'package:paper_square_fighters/online_screen.dart';
+import 'package:paper_square_fighters/menu_screen.dart';
+import 'package:paper_square_fighters/training_screen.dart';
 import 'package:paper_square_fighters/ui/avatars.dart';
 
 void main() {
@@ -17,7 +18,6 @@ void main() {
     await tester.pumpWidget(const PaperSquareFightersApp());
     expect(find.text('Szybki mecz'), findsOneWidget);
     expect(find.text('Gra z botem'), findsOneWidget);
-    expect(find.text('Trening offline'), findsOneWidget);
     expect(find.text('Ranking'), findsOneWidget);
     expect(find.byTooltip('Ustawienia'), findsOneWidget);
   });
@@ -52,7 +52,7 @@ void main() {
     expect(bar.index, avatarCount - 1);
   });
 
-  testWidgets('poziom bota trafia do meczu z botem', (tester) async {
+  testWidgets('poziom bota trafia do gry offline z botem', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());
     await tester.tap(find.text('trudny'));
     await tester.pump();
@@ -62,7 +62,7 @@ void main() {
     await tester.tap(find.text('Gra z botem'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(tester.widget<OnlineScreen>(find.byType(OnlineScreen)).botLevel, 'hard');
+    expect(tester.widget<TrainingScreen>(find.byType(TrainingScreen)).botSigmaMs, botSigmaMs['hard']);
   });
 
   testWidgets('poziomy bota mieszczą się przy dużym tekście na wąskim ekranie', (tester) async {

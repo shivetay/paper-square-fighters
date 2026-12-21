@@ -21,6 +21,9 @@ String defaultHost() {
   return '127.0.0.1';
 }
 
+/// Precyzja bota offline dla poziomów; te same wartości co BOT_SIGMA_MS w server/src/main.ts.
+const botSigmaMs = {'easy': 140.0, 'normal': 70.0, 'hard': 35.0};
+
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
 
@@ -84,19 +87,13 @@ class _MenuScreenState extends State<MenuScreen> {
                           InkButton(
                             label: 'Gra z botem',
                             seed: 23,
-                            onPressed: () => _open(OnlineScreen(host: _host.text.trim(), botLevel: _botLevel)),
+                            onPressed: () => _open(TrainingScreen(botSigmaMs: botSigmaMs[_botLevel]!)),
                           ),
                           const SizedBox(height: 4),
                           CircledChoice<String>(
                             options: const [('easy', 'łatwy'), ('normal', 'normalny'), ('hard', 'trudny')],
                             value: _botLevel,
                             onChanged: (level) => setState(() => _botLevel = level),
-                          ),
-                          const SizedBox(height: 14),
-                          InkButton(
-                            label: 'Trening offline',
-                            seed: 37,
-                            onPressed: () => _open(const TrainingScreen()),
                           ),
                         ],
                       ),

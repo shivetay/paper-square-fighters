@@ -13,7 +13,10 @@ import 'ui/painters.dart';
 enum Phase { countdown, fight, finale, end }
 
 class TrainingScreen extends StatefulWidget {
-  const TrainingScreen({super.key});
+  const TrainingScreen({super.key, this.botSigmaMs = 70});
+
+  /// Precyzja bota: odchylenie standardowe tapu w ms (mniej = lepszy bot).
+  final double botSigmaMs;
 
   @override
   State<TrainingScreen> createState() => _TrainingScreenState();
@@ -24,9 +27,6 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   static const fightMs = 30000;
   static const growthEveryMs = 600;
   static const announceAheadMs = 500;
-
-  /// Precyzja bota: odchylenie standardowe w ms (mniej = lepszy bot).
-  static const botSigmaMs = 70.0;
 
   final _rng = Random();
   late final Ticker _ticker;
@@ -99,7 +99,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
 
     // Bot "tapuje" z losowym błędem wokół idealnej chwili.
     for (final m in _pending) {
-      _botTap.putIfAbsent(m.id, () => m.perfectAt + (_gauss() * botSigmaMs).round());
+      _botTap.putIfAbsent(m.id, () => m.perfectAt + (_gauss() * widget.botSigmaMs).round());
     }
 
     // Rozstrzygnij Momenty, których okno minęło.
