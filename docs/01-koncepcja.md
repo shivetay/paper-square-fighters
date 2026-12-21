@@ -54,7 +54,7 @@ Moment to kluczowa chwila, w której gracz oddaje jeden tap.
 
 1. **Zapowiedź.** Co 2,5–4 s po poprzednim Momencie (losowo, ale tak samo dla obu graczy) wokół przycisku TAP pojawia się okrąg narysowany ołówkiem i zaczyna się zaciskać. Trwa to **1,2 s**. Wzrost automatyczny na ten czas się zatrzymuje, plansza lekko przygasa.
 2. **Tap.** Gracz ma jeden tap. Celem jest trafić w chwili, gdy okrąg dotknie obwódki przycisku.
-3. **Ocena** według odchylenia od idealnej chwili:
+3. **Ocena** według odchylenia od idealnej chwili (w grze nazwy ocen są po angielsku, np. PERFECT!, zob. [ADR 0010](adr/0010-interfejs-tylko-po-angielsku.md)):
 
 | Ocena | Odchylenie | Siła |
 |---|---|---|
