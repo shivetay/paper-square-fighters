@@ -1,4 +1,4 @@
-// Wspólne rysowanie: plansza w kratkę i zaciskający się okrąg Momentu.
+// Wspólne rysowanie: kolory długopisów i plansza w kratkę.
 
 import 'dart:math';
 
@@ -9,35 +9,6 @@ import '../game/board.dart';
 const inkA = Color(0xFF1E4FD8); // niebieski długopis
 const inkB = Color(0xFFD62828); // czerwony długopis
 const paper = Color(0xFFFDFBF3);
-
-/// Okrąg „ołówkiem”, który zaciska się na przycisku. Idealny tap: gdy dotknie obwódki.
-class MomentRingPainter extends CustomPainter {
-  MomentRingPainter({required this.progress, required this.power, this.faint = false});
-
-  final double? progress;
-  final int power;
-
-  /// Zapowiedź: blady okrąg, jeszcze się nie zaciska.
-  final bool faint;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = progress;
-    if (p == null) return;
-    final c = size.center(Offset.zero);
-    const buttonR = 45.0;
-    final maxR = size.width / 2;
-    final r = maxR - (maxR - buttonR) * p;
-    final pencil = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = power > 1 ? 5 : 3
-      ..color = (power > 1 ? const Color(0xFFB8860B) : Colors.black54).withValues(alpha: faint ? 0.3 : 1);
-    canvas.drawCircle(c, r, pencil);
-  }
-
-  @override
-  bool shouldRepaint(MomentRingPainter old) => old.progress != progress || old.faint != faint;
-}
 
 class BoardPainter extends CustomPainter {
   BoardPainter(this.board, {this.me = playerA});

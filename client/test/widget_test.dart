@@ -10,6 +10,7 @@ import 'package:paper_square_fighters/ui/countdown.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
 import 'package:paper_square_fighters/ui/painters.dart';
+import 'package:paper_square_fighters/ui/tap_button.dart';
 
 void main() {
   setUpAll(() async {
@@ -334,4 +335,33 @@ void main() {
       });
     }
   }
+
+  group('kolor przycisku TAP', () {
+    test('niebieski, potem od dołu wchodzi żółty, a do idealnej chwili zielony', () {
+      expect(tapFill(active: true, ring: null), (base: inkA, top: inkA, level: 0.0));
+      expect(tapFill(active: true, ring: 0.3), (base: inkA, top: tapYellow, level: 0.5));
+      expect(tapFill(active: true, ring: 0.6), (base: inkA, top: tapYellow, level: 1.0));
+      final halfGreen = tapFill(active: true, ring: 0.8);
+      expect((halfGreen.base, halfGreen.top), (tapYellow, tapGreen));
+      expect(halfGreen.level, closeTo(0.5, 1e-9));
+      expect(tapFill(active: true, ring: 1), (base: tapYellow, top: tapGreen, level: 1.0));
+    });
+
+    test('po idealnej chwili gaśnie, a bez Momentu i po tapie jest przygaszony', () {
+      expect(tapFill(active: true, ring: 1.3).base, tapIdle);
+      expect(tapFill(active: false, ring: 1).base, tapIdle);
+      expect(tapFill(active: false).base, tapIdle);
+    });
+
+    testWidgets('tap łapie przyłożenie palca, bez czekania na puszczenie', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: Center(child: DoodleTapButton(size: 150, active: true, ring: 0.5, onTap: () => taps++)),
+      ));
+      final gesture = await tester.startGesture(tester.getCenter(find.byType(DoodleTapButton)));
+      expect(taps, 1);
+      await gesture.up();
+      expect(taps, 1);
+    });
+  });
 }

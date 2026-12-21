@@ -15,6 +15,7 @@ import 'ui/countdown.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
+import 'ui/tap_button.dart';
 
 /// Szybki mecz: kolejka, a bez przeciwnika mecz z botem na serwerze.
 class OnlineScreen extends StatefulWidget {
@@ -212,30 +213,13 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
             actionSize: 170,
             action: phase == 'end'
                 ? InkButton(label: 'Menu', primary: true, width: 140, seed: 37, onPressed: () => Navigator.pop(context))
-                // Listener zamiast GestureDetector: tap liczy się w chwili dotknięcia, bez czekania na gest.
-                : Listener(
-                    onPointerDown: (_) => _onTap(),
-                    child: SizedBox(
-                      width: 170,
-                      height: 170,
-                      child: CustomPaint(
-                        painter: MomentRingPainter(progress: ring, power: m?.power ?? 1, faint: m != null && now < m.startAt),
-                        child: Center(
-                          child: Container(
-                            width: 90,
-                            height: 90,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: m != null && !tapped ? inkA : const Color(0xFF8FA3CF),
-                              border: Border.all(color: Colors.black87, width: 2),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text((m?.power ?? 1) > 1 ? 'TAP ×2' : 'TAP',
-                                style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-                          ),
-                        ),
-                      ),
-                    ),
+                : DoodleTapButton(
+                    size: 170,
+                    onTap: _onTap,
+                    active: m != null && !tapped,
+                    ring: ring,
+                    power: m?.power ?? 1,
+                    faint: m != null && now < m.startAt,
                   ),
           ),
         ),

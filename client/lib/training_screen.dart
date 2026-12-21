@@ -14,6 +14,7 @@ import 'ui/countdown.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
+import 'ui/tap_button.dart';
 
 enum Phase { countdown, fight, finale, end }
 
@@ -236,30 +237,12 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
             actionSize: 150,
             action: phase == Phase.end
                 ? InkButton(label: 'Rewanż', primary: true, width: 140, seed: 31, onPressed: _start)
-                // Listener zamiast GestureDetector: tap liczy się w chwili dotknięcia, bez czekania na gest.
-                : Listener(
-                    onPointerDown: (_) => _onTap(),
-                    child: SizedBox(
-                      width: 150,
-                      height: 150,
-                      child: CustomPaint(
-                        painter: MomentRingPainter(progress: ring, power: m?.multiplier ?? 1),
-                        child: Center(
-                          child: Container(
-                            width: 90,
-                            height: 90,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: inkA,
-                              border: Border.all(color: Colors.black87, width: 2),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Text('TAP',
-                                style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
-                          ),
-                        ),
-                      ),
-                    ),
+                : DoodleTapButton(
+                    size: 150,
+                    onTap: _onTap,
+                    active: m != null && !_playerTap.containsKey(m.id),
+                    ring: ring,
+                    power: m?.multiplier ?? 1,
                   ),
           ),
         ),
