@@ -7,5 +7,6 @@
     "esModuleInterop": true,
     "types": ["node"]
   },
-  "include": ["src/board.ts", "src/moment.ts", "src/tap.ts", "test/**/*.ts"]
+  "files": ["./node_modules/nakama-runtime/index.d.ts"],
+  "include": ["src/board.ts", "src/moment.ts", "src/tap.ts", "src/match.ts", "test/**/*.ts"]
 }
