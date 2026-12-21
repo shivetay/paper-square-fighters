@@ -79,6 +79,20 @@ Path wobblyRect(Rect r, int seed, {double amp = 1.4}) {
   return path;
 }
 
+/// Rysuje [path] do ułamka [p] jego długości, jak kreskę stawianą długopisem.
+Path partialPath(Path path, double p) {
+  final metrics = path.computeMetrics().toList();
+  final total = metrics.fold<double>(0, (sum, m) => sum + m.length);
+  var left = total * p.clamp(0.0, 1.0);
+  final out = Path();
+  for (final m in metrics) {
+    if (left <= 0) break;
+    out.addPath(m.extractPath(0, min(left, m.length)), Offset.zero);
+    left -= m.length;
+  }
+  return out;
+}
+
 /// Owal „od ręki”, którym zakreśla się wybraną opcję. Linia nie domyka się idealnie.
 Path wobblyOval(Rect r, int seed) {
   final rng = Random(seed);

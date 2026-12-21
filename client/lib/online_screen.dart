@@ -15,6 +15,7 @@ import 'ui/countdown.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
+import 'ui/lobby_cards.dart';
 import 'ui/tap_button.dart';
 
 /// Szybki mecz: kolejka, a bez przeciwnika mecz z botem na serwerze.
@@ -45,7 +46,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   StreamSubscription<MatchMessage>? _sub;
 
   final board = Board();
-  String status = 'Łączę z serwerem...';
+  String status = 'Łączę z serwerem';
   String phase = 'lobby';
   int phaseStartedAt = 0; // czas serwera początku bieżącej fazy
   int phaseEndsAt = 0; // czas serwera końca odliczania lub walki
@@ -58,6 +59,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   Color lastResultColor = inkA;
   MatchOutcome? outcome;
   Timer? _resultCard;
+  int readyTotalMs = 5000;
+  Set<String> readyIds = {}; // kto potwierdził gotowość według serwera
+  bool _readySent = false;
 
   // Wiadomości widzi na razie tylko gracz: wysyłanie do rywala wymaga opcode'u na serwerze (osobna zmiana).
   final _myChat = ChatController();
@@ -73,9 +77,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     try {
       await net.connect();
       _sub = net.messages.listen(_onMessage);
-      setState(() => status = 'Szukam przeciwnika (10 s, potem bot)...');
-      await net.findMatch();
-      if (mounted && phase == 'lobby') setState(() => status = 'Czekam na start...');
+      await _search('10 s, potem gra z botem');
     } catch (e) {
       // Graczowi bez adresu serwera i treści wyjątku; szczegóły tylko w konsoli buildu debug.
       if (kDebugMode) debugPrint('Nakama: $e');
@@ -86,15 +88,58 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     }
   }
 
+  Future<void> _search(String text) async {
+    setState(() => status = text);
+    await net.findMatch();
+    if (mounted && phase == 'lobby') setState(() => status = 'Rywal znaleziony, zaraz start');
+  }
+
+  void _onReady() {
+    HapticFeedback.lightImpact();
+    net.ready();
+    setState(() => _readySent = true);
+  }
+
+  /// Mecz przepadł przed startem (ADR 0006): kto potwierdził, szuka dalej, reszta wraca do menu.
+  Future<void> _onDropped(List<String> requeue) async {
+    setState(() {
+      phase = 'dropped'; // karta gotowości znika
+      readyIds = {};
+      _readySent = false;
+    });
+    if (requeue.contains(net.userId)) {
+      phase = 'lobby';
+      try {
+        await _search('Rywal nie potwierdził, szukam dalej');
+      } catch (e) {
+        if (kDebugMode) debugPrint('Nakama: $e');
+        if (mounted) Navigator.pop(context);
+      }
+      return;
+    }
+    await showTornNote(context, title: 'Mecz przepadł', message: 'Gotowość nie została potwierdzona na czas.');
+    if (mounted) Navigator.pop(context);
+  }
+
   void _onMessage(MatchMessage m) {
     final b = m.body;
+    if (m.op == Op.phase && b['phase'] == 'dropped') {
+      _onDropped(((b['requeue'] as List?) ?? const []).cast<String>());
+      return;
+    }
     setState(() {
       switch (m.op) {
+        case Op.ready:
+          readyIds = ((b['ready'] as List?) ?? const []).cast<String>().toSet();
         case Op.phase:
           phase = b['phase'] as String;
           phaseStartedAt = net.serverNow;
           phaseEndsAt = phaseStartedAt + ((b['seconds'] as num?) ?? 0).toInt() * 1000;
           if (phase == 'fight') HapticFeedback.mediumImpact(); // START!
+          if (phase == 'ready') {
+            HapticFeedback.heavyImpact(); // rywal znaleziony: trzeba potwierdzić
+            readyTotalMs = phaseEndsAt - phaseStartedAt;
+          }
           final sides = (b['sides'] as Map?)?.cast<String, dynamic>() ?? {};
           if (sides.containsKey(net.userId)) me = (sides[net.userId] as num).toInt();
           vsBot = sides.containsKey('bot');
@@ -211,46 +256,71 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     final end = outcome == null ? null : matchOutcomeTitle[outcome]!;
     return Scaffold(
       backgroundColor: paper,
-      body: SafeArea(
-        child: MatchLayout(
-          top: MatchTopBar(
-            myScore: mine,
-            theirScore: theirs,
-            label: label,
-            rivalAvatar: _rivalAvatar(52),
-            rivalName: vsBot ? 'Bot' : 'Rywal',
-          ),
-          board: AspectRatio(
-            aspectRatio: board.w / board.h,
-            child: Opacity(
-              opacity: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
-              child: CustomPaint(painter: BoardPainter(board, me: me)),
+      body: Stack(children: [
+        SafeArea(
+          child: MatchLayout(
+            top: MatchTopBar(
+              myScore: mine,
+              theirScore: theirs,
+              label: label,
+              rivalAvatar: _rivalAvatar(52),
+              rivalName: vsBot ? 'Bot' : 'Rywal',
             ),
-          ),
-          overlay: DoodleCountdown(
-            leftMs: phase == 'countdown' ? phaseEndsAt - now : null,
-            sinceStartMs: phase == 'fight' ? now - phaseStartedAt : null,
-          ),
-          bottomHeight: 170 + 8 + 48,
-          bottom: MatchBottomBar(
-            result: Center(
-              child: Text(end?.$1 ?? (status.isNotEmpty ? status : lastResult ?? ''),
-                  textAlign: TextAlign.center, style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
+            board: AspectRatio(
+              aspectRatio: board.w / board.h,
+              child: Opacity(
+                opacity: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
+                child: CustomPaint(painter: BoardPainter(board, me: me)),
+              ),
             ),
-            avatar: widget.avatar,
-            chat: _myChat,
-            actionSize: 170,
-            action: DoodleTapButton(
-              size: 170,
-              onTap: _onTap,
-              active: m != null && !tapped,
-              ring: ring,
-              power: m?.power ?? 1,
-              faint: m != null && now < m.startAt,
+            overlay: DoodleCountdown(
+              leftMs: phase == 'countdown' ? phaseEndsAt - now : null,
+              sinceStartMs: phase == 'fight' ? now - phaseStartedAt : null,
+            ),
+            bottomHeight: 170 + 8 + 48,
+            bottom: MatchBottomBar(
+              result: Center(
+                child: Text(end?.$1 ?? (status.isNotEmpty ? status : lastResult ?? ''),
+                    textAlign: TextAlign.center, style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
+              ),
+              avatar: widget.avatar,
+              chat: _myChat,
+              actionSize: 170,
+              action: DoodleTapButton(
+                size: 170,
+                onTap: _onTap,
+                active: m != null && !tapped,
+                ring: ring,
+                power: m?.power ?? 1,
+                faint: m != null && now < m.startAt,
+              ),
             ),
           ),
         ),
-      ),
+        // Szukanie rywala: kartka z bazgranymi kształtami, dopóki serwer nie zacznie meczu.
+        if (phase == 'lobby' && status.isNotEmpty)
+          Positioned.fill(
+            child: SearchCard(
+              timeMs: DateTime.now().millisecondsSinceEpoch,
+              status: status,
+              onCancel: () => Navigator.pop(context),
+            ),
+          ),
+        // Potwierdzenie gotowości (mecz z matchmakera, ADR 0006).
+        if (phase == 'ready')
+          Positioned.fill(
+            child: ReadyCard(
+              leftMs: phaseEndsAt - now,
+              totalMs: readyTotalMs,
+              myAvatar: DoodleAvatar(index: widget.avatar, size: 56),
+              rivalAvatar: _rivalAvatar(56),
+              meReady: readyIds.contains(net.userId),
+              rivalReady: readyIds.any((id) => id != net.userId),
+              sent: _readySent,
+              onReady: _onReady,
+            ),
+          ),
+      ]),
     );
   }
 }
