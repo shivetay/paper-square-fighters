@@ -8,6 +8,7 @@ import 'package:paper_square_fighters/training_screen.dart';
 import 'package:paper_square_fighters/ui/avatars.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
+import 'package:paper_square_fighters/ui/painters.dart';
 
 void main() {
   setUpAll(() async {
@@ -57,7 +58,7 @@ void main() {
 
   testWidgets('poziom bota trafia do gry offline z botem', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());
-    await tester.tap(find.text('trudny'));
+    await tester.tap(find.bySemanticsLabel('trudny'));
     await tester.pump();
     expect(tester.getSemantics(find.bySemanticsLabel('trudny')), isSemantics(isSelected: true));
     expect(tester.getSemantics(find.bySemanticsLabel('normalny')), isSemantics(isSelected: false));
@@ -70,6 +71,20 @@ void main() {
     expect(screen.botFace, BotFace.terminator);
   });
 
+  testWidgets('poziomy bota to same twarze, wybrany na czerwono i zakreślony', (tester) async {
+    await tester.pumpWidget(const PaperSquareFightersApp());
+    for (final label in ['łatwy', 'normalny', 'trudny']) {
+      expect(find.text(label), findsNothing);
+    }
+    final faces = tester.widgetList<BotAvatar>(find.byType(BotAvatar)).toList();
+    expect(faces.map((f) => f.face), [BotFace.friendly, BotFace.neutral, BotFace.terminator]);
+    expect(faces.map((f) => f.ink), [pencil, inkB, pencil]);
+
+    await tester.tap(find.bySemanticsLabel('trudny'));
+    await tester.pump();
+    expect(tester.widgetList<BotAvatar>(find.byType(BotAvatar)).map((f) => f.ink), [pencil, pencil, inkB]);
+  });
+
   testWidgets('poziomy bota mieszczą się przy dużym tekście na wąskim ekranie', (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
@@ -79,7 +94,7 @@ void main() {
 
     await tester.pumpWidget(const PaperSquareFightersApp());
     expect(tester.takeException(), isNull);
-    expect(find.text('trudny'), findsOneWidget);
+    expect(find.bySemanticsLabel('trudny'), findsOneWidget);
   });
 
   testWidgets('cele dotyku w menu mają co najmniej 48×48', (tester) async {

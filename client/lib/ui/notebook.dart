@@ -192,11 +192,27 @@ class _InkButtonState extends State<InkButton> {
 
 /// Wybór jednej z kilku opcji: wybrana jest zakreślona czerwonym owalem.
 class CircledChoice<T> extends StatelessWidget {
-  const CircledChoice({super.key, required this.options, required this.value, required this.onChanged});
+  const CircledChoice({super.key, required this.options, required this.value, required this.onChanged, this.icon});
 
   final List<(T, String)> options;
   final T value;
   final ValueChanged<T> onChanged;
+
+  /// Opcjonalny rysunek zamiast podpisu, np. twarz bota przy poziomie. Podpis zostaje dla czytnika ekranu.
+  /// [selected] mówi, czy opcja jest wybrana.
+  final Widget Function(T value, bool selected)? icon;
+
+  Widget _option(int i, T key, String label) {
+    final selected = key == value;
+    final draw = icon;
+    return CustomPaint(
+      foregroundPainter: selected ? _OvalPainter(seed: 7 + i) : null,
+      child: Padding(
+        padding: draw == null ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : const EdgeInsets.all(8),
+        child: draw == null ? Text(label, style: hand(22, color: selected ? inkB : pencil)) : draw(key, selected),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -213,13 +229,7 @@ class CircledChoice<T> extends StatelessWidget {
                 onTap: () => onChanged(key),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  child: CustomPaint(
-                    foregroundPainter: key == value ? _OvalPainter(seed: 7 + i) : null,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      child: Text(label, style: hand(22, color: key == value ? inkB : pencil)),
-                    ),
-                  ),
+                  child: _option(i, key, label),
                 ),
               ),
             ),

@@ -97,6 +97,9 @@ class _MenuScreenState extends State<MenuScreen> {
                             options: const [('easy', 'łatwy'), ('normal', 'normalny'), ('hard', 'trudny')],
                             value: _botLevel,
                             onChanged: (level) => setState(() => _botLevel = level),
+                            // Poziom pokazuje twarz bota, tę samą, którą bot ma potem w meczu.
+                            icon: (level, selected) =>
+                                BotAvatar(face: botFaceForLevel[level]!, size: 44, ink: selected ? inkB : pencil),
                           ),
                         ],
                       ),
