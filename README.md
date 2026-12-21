@@ -4,7 +4,7 @@ Mobilna gra 1v1 na iOS i Androida. Kartka w kratkę, dwóch graczy, jeden przyci
 
 Bez ulepszeń, bez power-upów, bez pay-to-win. Liczy się tylko wyczucie chwili.
 
-Ciągłe tapowanie (kto szybciej tapie, ten wygrywa) zostanie później dodane jako alternatywny tryb **Szał**.
+Obok jest alternatywny tryb **Szał**: ciągłe tapowanie, każdy tap to kratka, wygrywa szybszy palec ([ADR 0009](docs/adr/0009-tryb-szal-ciagle-tapowanie.md)).
 
 ## Jak to wygląda
 
@@ -27,7 +27,7 @@ Odliczanie 3, 2, 1, START! Teren obu graczy rośnie sam. Co kilka sekund przycho
 
 | Dokument | Zawartość |
 |---|---|
-| [01 Koncepcja i zasady](docs/01-koncepcja.md) | Tryb Moment (v1) i Szał (później), plansza, ocena tapu, warunki zwycięstwa |
+| [01 Koncepcja i zasady](docs/01-koncepcja.md) | Tryb Moment (v1) i Szał, plansza, ocena tapu, warunki zwycięstwa |
 | [02 Architektura](docs/02-architektura.md) | Flutter + Nakama, mecz liczony na serwerze, synchronizacja zegara, antycheat, ranking, wyzwania |
 | [03 Monetyzacja](docs/03-monetyzacja.md) | Kosmetyki, edytor kolorów, awatary, jakie reklamy i gdzie, ceny |
 | [04 Roadmapa](docs/04-roadmapa.md) | Etapy od prototypu do wydania w sklepach |
@@ -89,4 +89,4 @@ wybierane twarzą bota). Test meczu online bez ekranu: `dart run tool/online_smo
 
 ## Status
 
-Etap 1: grywalny prototyp. Działa mecz online przez Nakamę (gracz vs gracz i gracz vs bot na serwerze), trening offline we Flutterze i prototyp w przeglądarce. Plansza 13×18 w proporcjach A4. Ekran główny ma wygląd zeszytu (kratka, margines, odręczny font Patrick Hand) i pasek gracza z rankingiem, ustawieniami i rysowanym awatarem; trwały profil i prawdziwy ranking przyjdą w etapie 2. Ekran meczu pokazuje awatary obu stron, twarz bota zależną od poziomu i szybkie wiadomości z gotowej listy (na razie widoczne tylko u nadawcy). Szybki mecz z człowiekiem zaczyna się potwierdzeniem gotowości (5 s, bez potwierdzenia mecz przepada bez wyniku, [ADR 0006](docs/adr/0006-potwierdzenie-gotowosci-przed-meczem.md)); szukanie rywala, odliczanie i wynik po meczu są na wydartych kartkach. Plansza meczu to kratka zeszytu na całym ekranie: kratki kreskowane długopisem dopisują się na oczach gracza, a przejęte najpierw znikają pod gumką. Wydania Android gotowe: tag `vX.Y.Z` buduje debug APK do testów i wgrywa AAB na test wewnętrzny Google Play ([docs/WYDANIE.md](docs/WYDANIE.md)); CI sprawdza serwer, klienta i prototyp przy każdym PR. Do zrobienia w etapie 1: dźwięk, testy z graczami (patrz [roadmapa](docs/04-roadmapa.md)).
+Etap 1: grywalny prototyp. Działa mecz online przez Nakamę (gracz vs gracz i gracz vs bot na serwerze), trening offline we Flutterze i prototyp w przeglądarce. Plansza 13×18 w proporcjach A4. Ekran główny ma wygląd zeszytu (kratka, margines, odręczny font Patrick Hand) i pasek gracza z rankingiem, ustawieniami i rysowanym awatarem; trwały profil i prawdziwy ranking przyjdą w etapie 2. Ekran meczu pokazuje awatary obu stron, twarz bota zależną od poziomu i szybkie wiadomości z gotowej listy (na razie widoczne tylko u nadawcy). Szybki mecz z człowiekiem zaczyna się potwierdzeniem gotowości (5 s, bez potwierdzenia mecz przepada bez wyniku, [ADR 0006](docs/adr/0006-potwierdzenie-gotowosci-przed-meczem.md)); szukanie rywala, odliczanie i wynik po meczu są na wydartych kartkach. Plansza meczu to kratka zeszytu na całym ekranie: kratki kreskowane długopisem dopisują się na oczach gracza, a przejęte najpierw znikają pod gumką. Wydania Android gotowe: tag `vX.Y.Z` buduje debug APK do testów i wgrywa AAB na test wewnętrzny Google Play ([docs/WYDANIE.md](docs/WYDANIE.md)); CI sprawdza serwer, klienta i prototyp przy każdym PR. Tryb Szał (ciągłe tapowanie, [ADR 0009](docs/adr/0009-tryb-szal-ciagle-tapowanie.md)) działa online, z botem na serwerze, w treningu offline i w prototypie: przełącznik „Moment / Szał” w menu, 30 s walki, dogrywka 15 s tylko przy remisie, limit 12 tapów/s na serwerze, bez rankingu do etapu 2. Do zrobienia w etapie 1: dźwięk (także Szału), testy z graczami (patrz [roadmapa](docs/04-roadmapa.md)).

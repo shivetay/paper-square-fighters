@@ -108,12 +108,15 @@ client/
     main.dart            punkt wejścia, ekran gry (szkielet)
     game/board.dart      model planszy (logika do treningu offline i bota)
     game/moment.dart     ocena tapu i rozstrzyganie Momentu
+    game/frenzy.dart     zasady trybu Szał (port frenzy.ts)
   pubspec.yaml
 server/
   src/main.ts            rejestracja modułu, RPC, leaderboardy
   src/match.ts           pętla meczu (autorytatywna): wzrost, Momenty, fazy
   src/moment.ts          ocena tapu i rozstrzyganie Momentu (czysta logika)
   src/board.ts           zasady planszy (czysta logika, testowalna)
+  src/frenzy.ts          zasady trybu Szał (czysta logika)
+  src/tap.ts             walidacja tapów i limity wiadomości
   package.json, tsconfig.json
 docker-compose.yml       Nakama + PostgreSQL lokalnie
 ```
