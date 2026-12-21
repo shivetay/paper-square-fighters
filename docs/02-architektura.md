@@ -83,13 +83,16 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Punkty za mecz z matchmakera (dwóch ludzi): wygrana 3, remis 1, przegrana i walkower 0. Wynik nigdy nie spada.
 - Mecz z botem, wyzwanie (prywatny) i mecz `dropped` nie dają punktów.
 - Ta sama para graczy dostaje punkty najwyżej za 3 mecze na dobę; kolejne rozgrywają się bez punktów.
+  Licznik jest osobny dla każdej tablicy i liczony w oknie kroczącym 24 h. Historia par leży w storage
+  `ranking_pairs` należącym do serwera (`permissionRead: 0`, `permissionWrite: 0`), klucz to tryb i posortowane userId.
 - Mecz Szału z flagą autoklikera nie daje punktów nikomu; log do przeglądu bez danych osobowych.
 - Rankingi Nakamy (`leaderboards`), osobne dla trybów, operator `incr`, sortowanie malejąco:
   - `moment_points` — tryb Moment.
   - `frenzy_points` — tryb Szał.
   - Oba zerowane raz w roku harmonogramem `0 23 31 12 *` (UTC), czyli o północy z 31.12 na 01.01 czasu polskiego zimą. Każdy zaczyna rok od 0.
 - Remis punktowy: wyżej więcej wygranych (`subscore` = liczba wygranych); przy równej liczbie wygranych wyżej ten, kto pierwszy doszedł do wyniku.
-- Zapis tylko przez serwer w `finish`, raz na mecz.
+- Zapis tylko przez serwer w `finish`, raz na mecz (`server/src/ranking.ts`). Błąd zapisu nie przerywa meczu: `RESULT` idzie wtedy bez `points`.
+- Klient czyta tablice wprost przez API Nakamy (odczyt leaderboardu jest publiczny, zapis do tablic authoritative tylko z serwera), bez osobnego RPC.
 - Matchmaking bez rankingu: pierwszy wolny rywal z kolejki (#15). Po 10 s bot.
 - Brak sezonów i lig. Glicko-2 i dobór po ratingu odrzucone.
 

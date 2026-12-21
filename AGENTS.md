@@ -19,12 +19,15 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/frenzy.ts` | **Szał**: kolejność tapów w ticku, tap = kratka, dogrywka, tempo bota (ADR 0009) |
 | `server/src/tap.ts` | Walidacja wiadomości: tap Momentu, paczka `{n}` Szału, limity, flaga równego tapowania |
 | `server/src/match.ts` | **Mecz autorytatywny**: pętla 10 ticków/s, opcodes, synchronizacja zegara, bot na serwerze |
-| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`), leaderboardu |
+| `server/src/ranking.ts` | **Ranking punktowy** (ADR 0011): punkty 3/1/0, rodzaj meczu, limit pary na dobę, zapis tablic w `finish` |
+| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`), leaderboardów `moment_points` i `frenzy_points` (zapis tylko serwer, reset co rok) |
 | `server/test/` | Testy zasad (`node:test`) |
 | `server/run-local.ps1` | Lokalny serwer bez Dockera: przenośny PostgreSQL i Nakama w `.local/` |
 | `docker-compose.yml` | To samo w Dockerze |
 | `client/lib/game/` | Port zasad w Dart (trening offline) |
 | `client/lib/net/nakama_service.dart` | Logowanie, kolejka z botem po 10 s, synchronizacja zegara, tapy |
+| `client/lib/net/ranking.dart` | Odczyt tablic rankingu (top 100, gracz z sąsiadami) i punktów z `RESULT` |
+| `client/lib/ranking_screen.dart` | Ekran rankingu: rok, zakładki Moment / Frenzy, top 100, własna pozycja |
 | `client/lib/online_screen.dart` | Ekran meczu online (stan tylko z serwera) |
 | `client/lib/training_screen.dart` | Trening offline z botem w telefonie |
 | `client/lib/frenzy_training_screen.dart` | Trening offline w trybie Szał |
@@ -47,6 +50,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 - **Ocena tapu, siła, Finał:** `server/src/moment.ts`, przebieg w `match.ts` (`loopMoment`)
 - **Szał:** `server/src/frenzy.ts` (i `client/lib/game/frenzy.dart`), przebieg w `match.ts` (`loopFrenzy`), limity w `tap.ts`
 - **Protokół klient–serwer:** opcodes w `match.ts` (`OP`) i `client/lib/net/nakama_service.dart` (`Op`), opis w `docs/02-architektura.md`
+- **Ranking:** `server/src/ranking.ts`, wywołanie w `finish` w `match.ts`, tablice w `main.ts`; klient: `client/lib/net/ranking.dart` i `ranking_screen.dart`
 - **Bot:** serwer w `match.ts` (`botSigmaMs`, `announce`; w Szale `botTapsPerS`), offline w `training_screen.dart` i `game/frenzy.dart`, prototyp w `prototype/match.js` i `prototype/frenzy.js`
 
 ## Testy i weryfikacja
