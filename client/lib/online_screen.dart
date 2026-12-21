@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'feedback/game_feedback.dart';
 import 'game/board.dart';
 import 'game/moment.dart' show Grade, TapResult, describeMoment;
+import 'net/device_id.dart';
 import 'net/nakama_service.dart';
 import 'net/ranking.dart';
 import 'ui/avatars.dart';
@@ -47,7 +48,7 @@ class _Moment {
 }
 
 class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderStateMixin {
-  late final NakamaService net = NakamaService(widget.host, deviceId: NakamaService.appDeviceId);
+  late final NakamaService net = NakamaService(widget.host, deviceId: appDeviceId.get);
   late final Ticker _ticker = createTicker((_) {
     if (phase == 'countdown') gameFeedback.countdown(phaseEndsAt - net.serverNow);
     setState(() {});
