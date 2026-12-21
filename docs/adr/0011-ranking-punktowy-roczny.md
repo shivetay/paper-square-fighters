@@ -55,17 +55,16 @@ i ligi są dla niego zbyt skomplikowane na tę skalę. Żaden kod rankingu nie j
 
 - Gra: każdy gracz ma roczną tablicę punktów w każdym trybie. Zerowanie co roku daje nowy start, bez
   wpływu na poprzedni rok poza archiwum (#69).
-- Czas zerowania: cron `0 23 31 12 *` działa w UTC. Zimą (CET, UTC+1) to 00:00 01.01, latem (CEST, UTC+2)
-  to 01:00 01.01 czasu polskiego. Jeśli właściciel chce dokładnie północy także latem, trzeba zmienić
-  harmonogram przy wdrożeniu.
+- Czas zerowania: cron `0 23 31 12 *` działa w UTC. 31 grudnia w Polsce zawsze obowiązuje czas zimowy
+  (CET, UTC+1), więc to zawsze 00:00 01.01 czasu polskiego.
 - Kod (do zrobienia w osobnej implementacji, nie w tym ADR-ze): leaderboardy `moment_points` i `frenzy_points`
   z operatorem `incr` i harmonogramem resetu; zapis w `finish` z limitem 3 meczów na parę na dobę; pole
   `points` w `RESULT`; ekran rankingu w kliencie (`client/lib/`); matchmaking bez zakresu ratingu.
 - Protokół: opcode 4 `RESULT` dostaje pole `points` (zob. [docs/02-architektura.md](../02-architektura.md)).
 - Bezpieczeństwo: punkty i tablice pisze tylko serwer. Mecz z botem, wyzwanie i `dropped` nie zmieniają
   tablic. Flaga autoklikera blokuje punkty dla obu graczy, bez bana.
-- Otwarte szczegóły do implementacji: strefa czasowa „doby” dla limitu 3 meczów na parę (propozycja: doba
-  UTC); dokładny format wpisu w logu flagi (bez userId, zgodnie z `security-review`).
+- Doba w limicie 3 meczów na parę to ostatnie 24 h (okno kroczące), niezależne od strefy czasowej.
+  Wpis w logu flagi bez userId i nicku, zgodnie z `security-review`.
 - Dalej (tickety): implementacja serwera i testy; ekran rankingu i pasek w klientie; port Dart tylko tam,
   gdzie dotyczy treningu offline (ranking tego nie dotyczy); archiwum zwycięzców roku (#69); usuwanie
   rekordów rankingu przy usuwaniu konta, dług do czasu powstania ścieżki usuwania konta.
