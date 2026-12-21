@@ -53,6 +53,11 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <!--
+    Dźwięk w przeglądarce (flutter_soloud): skrypt sam wybiera moduł WASM. Bez nagłówków
+    COOP/COEP na serwerze działa wersja jednowątkowa, więc hosting nie wymaga zmian.
+  -->
+  <script src="assets/packages/flutter_soloud/web/init_soloud.js" defer></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
