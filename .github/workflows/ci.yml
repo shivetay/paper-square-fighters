@@ -1,0 +1,81 @@
+name: CI
+
+# Testy przy PR i pushu na main; release.yml wywołuje ten sam plik przed budową aplikacji.
+# Zakres jak w tabeli „Weryfikacja” w CLAUDE.md: serwer, klient, prototyp i narzędzia wydania.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tools:
+    name: Narzędzia wydania i wersja
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Testy narzędzi
+        run: python3 -m unittest discover -s tools -p "test_*.py"
+      - name: Wersja zgodna w pubspec.yaml i CHANGELOG.md
+        run: python3 tools/version.py check
+
+  server:
+    name: Serwer (Nakama, TypeScript)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  prototype:
+    name: Prototyp w przeglądarce
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Prototyp zbudowany z aktualnych zasad
+        run: |
+          node prototype/build.mjs
+          git diff --exit-code -- prototype/index.html \
+            || { echo "::error::prototype/index.html nieaktualny: uruchom node prototype/build.mjs i zacommituj"; exit 1; }
+      - run: node --test prototype/match.test.mjs
+
+  client:
+    name: Klient (Flutter)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # Informacje o przestarzałym material.dart zostają do osobnej migracji (CLAUDE.md); ostrzeżenia i błędy blokują.
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
