@@ -316,7 +316,7 @@ Future<void> showTornNote(BuildContext context, {required String title, required
                 // Zapas na cień i obrót kartki.
                 constraints: BoxConstraints(maxWidth: min(300, box.maxWidth - 24), maxHeight: box.maxHeight - 24),
                 child: CustomPaint(
-                  painter: const _TornPagePainter(seed: 5),
+                  painter: const TornPagePainter(seed: 5),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(marginX + 12, 30, 20, 14),
                     child: Material(
@@ -360,8 +360,9 @@ Future<void> showTornNote(BuildContext context, {required String title, required
     );
 
 /// Kartka w kratkę z poszarpaną górną krawędzią (wydarta z zeszytu) i cieniem.
-class _TornPagePainter extends CustomPainter {
-  const _TornPagePainter({required this.seed});
+/// Treść zaczyna się za marginesem ([marginX]) i pod rozdarciem (ok. 30 dp od góry).
+class TornPagePainter extends CustomPainter {
+  const TornPagePainter({required this.seed});
 
   final int seed;
 
@@ -413,5 +414,5 @@ class _TornPagePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TornPagePainter old) => old.seed != seed;
+  bool shouldRepaint(TornPagePainter old) => old.seed != seed;
 }

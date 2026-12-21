@@ -2,6 +2,7 @@
 // Wiadomości są tylko z gotowej listy: bez wolnego tekstu nie ma czego moderować.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -213,9 +214,13 @@ class _BubblePainter extends CustomPainter {
 
 /// Przycisk szybkich wiadomości: dymek z kropkami. Otwiera listę gotowych wiadomości nad sobą.
 class QuickChatButton extends StatefulWidget {
-  const QuickChatButton({super.key, required this.chat, this.onSend});
+  const QuickChatButton({super.key, required this.chat, required this.above, this.onSend});
 
   final ChatController chat;
+
+  /// Pas z awatarem i polem TAP. Lista wiadomości stoi w całości nad nim, więc nie zasłania pola TAP
+  /// na żadnej szerokości ekranu.
+  final GlobalKey above;
 
   /// Wywoływane po pokazaniu wiadomości w dymku gracza, np. żeby bot mógł odpowiedzieć.
   final ValueChanged<QuickMessage>? onSend;
@@ -226,58 +231,65 @@ class QuickChatButton extends StatefulWidget {
 
 class _QuickChatButtonState extends State<QuickChatButton> {
   final _portal = OverlayPortalController();
-  final _link = LayerLink();
+  final _group = Object();
 
   void _pick(QuickMessage m) {
     _portal.hide();
     if (widget.chat.say(m)) widget.onSend?.call(m);
   }
 
+  /// Kartka przy lewej krawędzi, dołem tuż nad pasem z polem TAP, górą najwyżej pod bezpieczną krawędzią.
+  /// Gdy miejsca jest mało (niski ekran, duży tekst), lista się przewija.
+  Widget _sheet(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final safe = MediaQuery.paddingOf(context);
+    final bar = widget.above.currentContext?.findRenderObject() as RenderBox?;
+    final barTop = bar == null ? screen.height - safe.bottom : bar.localToGlobal(Offset.zero).dy;
+    return Positioned(
+      left: safe.left + 8,
+      top: safe.top + 8,
+      bottom: screen.height - barTop + 8,
+      width: min(215, screen.width - safe.horizontal - 16),
+      child: Align(
+        alignment: Alignment.bottomLeft,
+        child: TapRegion(groupId: _group, child: _QuickChatSheet(onPick: _pick)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => TapRegion(
-        groupId: _link,
+        groupId: _group,
         // Dotknięcie poza listą zamyka ją, ale nie zjada dotyku: TAP w Momencie działa dalej.
         onTapOutside: (_) => _portal.hide(),
-        child: CompositedTransformTarget(
-          link: _link,
-          child: OverlayPortal(
-            controller: _portal,
-            overlayChildBuilder: (_) => CompositedTransformFollower(
-              link: _link,
-              targetAnchor: Alignment.topLeft,
-              followerAnchor: Alignment.bottomLeft,
-              offset: const Offset(-64, -8), // karteczka zaczyna się przy lewej krawędzi, nad awatarem
-              child: Align(
-                alignment: Alignment.bottomLeft,
-                child: TapRegion(groupId: _link, child: _QuickChatSheet(onPick: _pick)),
-              ),
-            ),
-            child: ListenableBuilder(
-              listenable: widget.chat,
-              builder: (context, _) {
-                final ready = widget.chat.canSend;
-                return Semantics(
-                  button: true,
-                  enabled: ready,
-                  label: 'Szybkie wiadomości',
-                  excludeSemantics: true,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: ready ? _portal.toggle : null,
-                    child: SizedBox.square(
-                      dimension: 48,
-                      child: CustomPaint(painter: _ChatIconPainter(ready ? inkA : inkA.withValues(alpha: 0.35))),
-                    ),
+        child: OverlayPortal(
+          controller: _portal,
+          overlayChildBuilder: _sheet,
+          child: ListenableBuilder(
+            listenable: widget.chat,
+            builder: (context, _) {
+              final ready = widget.chat.canSend;
+              return Semantics(
+                button: true,
+                enabled: ready,
+                label: 'Szybkie wiadomości',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: ready ? _portal.toggle : null,
+                  child: SizedBox.square(
+                    dimension: 48,
+                    child: CustomPaint(painter: _ChatIconPainter(ready ? inkA : inkA.withValues(alpha: 0.35))),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         ),
       );
 }
 
-/// Lista wiadomości na wąskiej karteczce po lewej, żeby nie zasłaniała przycisku TAP.
+/// Lista wiadomości na wąskiej wydartej kartce po lewej, żeby nie zasłaniała przycisku TAP.
 /// Każda pozycja ma co najmniej 48 dp wysokości.
 class _QuickChatSheet extends StatelessWidget {
   const _QuickChatSheet({required this.onPick});
@@ -307,19 +319,32 @@ class _QuickChatSheet extends StatelessWidget {
             ),
           ),
         );
-    return Material(
-      type: MaterialType.transparency,
-      child: SizedBox(
-        width: 190,
-        child: CustomPaint(
-          painter: const InkBoxPainter(seed: 41, fill: paper, ink: inkA, shadow: 3),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 11, 11),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final m in QuickMessage.values) item(m),
-              ],
+    // Ta sama wydarta kartka co komunikat „Brak połączenia”, lekko przekrzywiona.
+    return Transform.rotate(
+      angle: -0.02,
+      child: Material(
+        type: MaterialType.transparency,
+        child: SizedBox(
+          width: double.infinity,
+          child: CustomPaint(
+            painter: const TornPagePainter(seed: 9),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(marginX + 6, 24, 8, 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6, bottom: 2),
+                    child: Text('Wiadomości', style: hand(24, color: inkB)),
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(children: [for (final m in QuickMessage.values) item(m)]),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -534,7 +559,7 @@ class MatchTopBar extends StatelessWidget {
 
 /// Pasek u dołu: wynik ostatniego Momentu nad paskiem, awatar gracza z wiadomościami w lewym dolnym rogu
 /// i przycisk [action] (TAP albo „Rewanż”/„Menu”) po prawej, z dala od krawędzi ekranu.
-class MatchBottomBar extends StatelessWidget {
+class MatchBottomBar extends StatefulWidget {
   const MatchBottomBar({
     super.key,
     required this.result,
@@ -553,30 +578,41 @@ class MatchBottomBar extends StatelessWidget {
   final double actionSize;
 
   @override
-  Widget build(BuildContext context) => Column(
-        children: [
-          Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: result)),
-          SizedBox(
-            height: actionSize + 8,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 4, 18),
-                  child: PlayerBadge(avatar: DoodleAvatar(index: avatar, size: 52), ink: inkA, label: 'Ty', chat: chat),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  child: QuickChatButton(chat: chat, onSend: onSend),
-                ),
-                const Spacer(),
-                Padding(
-                  padding: const EdgeInsets.only(right: 12, bottom: 8),
-                  child: SizedBox(width: actionSize, height: actionSize, child: Center(child: action)),
-                ),
-              ],
-            ),
+  State<MatchBottomBar> createState() => _MatchBottomBarState();
+}
+
+class _MatchBottomBarState extends State<MatchBottomBar> {
+  final _row = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final MatchBottomBar(:result, :avatar, :chat, :onSend, :action, :actionSize) = widget;
+    return Column(
+      children: [
+        Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: result)),
+        SizedBox(
+          key: _row,
+          height: actionSize + 8,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 4, 18),
+                child: PlayerBadge(avatar: DoodleAvatar(index: avatar, size: 52), ink: inkA, label: 'Ty', chat: chat),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 20),
+                child: QuickChatButton(chat: chat, above: _row, onSend: onSend),
+              ),
+              const Spacer(),
+              Padding(
+                padding: const EdgeInsets.only(right: 12, bottom: 8),
+                child: SizedBox(width: actionSize, height: actionSize, child: Center(child: action)),
+              ),
+            ],
           ),
-        ],
-      );
+        ),
+      ],
+    );
+  }
 }
