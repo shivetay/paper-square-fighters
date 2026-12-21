@@ -10,8 +10,8 @@
 - Tryb Moment: wzrost automatyczny, zaciskający się okrąg, ocena tapu, rozstrzyganie Momentu.
 - Logika planszy i Momentu w Dart i TS + wspólne przypadki testowe.
 - Tryb lokalny: dwóch graczy na jednym telefonie (góra/dół) i gracz vs bot o regulowanej precyzji.
-- Haptics, dźwięk, animacja zamalowywania i oceny.
-- **W toku: tryb Szał** (ciągłe tapowanie, bez rankingu do etapu 2, [ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)): zasady i testy na serwerze, port Dart, prototyp, przełącznik „Moment / Szał” i ekran z licznikiem tapów/s w kliencie. Dźwięk Szału osobno. Testy z graczami obejmują też Szał.
+- Haptics, dźwięk, animacja zamalowywania i oceny. Dźwięk i wibracje są (syntetyczne efekty z `tools/sounds.py`, przełączniki w ustawieniach); docelowe dźwięki do podmiany.
+- **W toku: tryb Szał** (ciągłe tapowanie, bez rankingu do etapu 2, [ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)): zasady i testy na serwerze, port Dart, prototyp, przełącznik „Moment / Szał” i ekran z licznikiem tapów/s w kliencie. Dźwięk Szału: krótki tik przy każdym tapie. Testy z graczami obejmują też Szał.
 - **Test:** 5–10 osób gra po 10 meczów. Pytanie: chcesz jeszcze? Strojenie: tempo wzrostu, częstotliwość Momentów, progi ocen, siła, prędkość okręgu, tempo bota i dogrywka w Szale.
 
 ## Etap 2. Online (2–3 tygodnie)
