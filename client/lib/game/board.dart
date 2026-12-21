@@ -74,7 +74,7 @@ class Board {
   /// Wzrost automatyczny (tryb Moment): jedna pusta kratka.
   bool grow(int p) => claim(p, attack: false);
 
-  /// Kratka z boku: wypełnia piramidę pod czubkiem [tip], od podstawy. Najmniejsza suma rzędu od własnej bazy
+  /// Następna kratka piramidy pod czubkiem [tip], od podstawy. Najmniejsza suma rzędu od własnej bazy
   /// i odległości od kolumny czubka, potem kratka przeciwnika przed pustą, bliżej środka, lewa przed prawą.
   /// Ta sama reguła co `pickSlope` w server/src/board.ts (ADR 0008).
   Point<int>? pickSlope(int p, Point<int> tip) {
@@ -105,23 +105,31 @@ class Board {
     return best;
   }
 
-  /// Wygrany Moment (i bonus): gracz [p] zajmuje [n] kratek. ⅔ (w górę) idzie do przodu według reguły
-  /// ataku, reszta wypełnia piramidę pod najdalej wysuniętą z nich. ADR 0007 i 0008.
-  void claimMany(int p, int n) {
+  /// Wygrany Moment (i bonus): gracz [p] przesuwa czubek o ⌈2n/3⌉ kratek do przodu według reguły ataku
+  /// (PERFEKT 4, DOBRZE 2, OK 2), a potem zamalowuje całą piramidę pod czubkiem: każdą kratkę, dla której
+  /// rząd od własnej bazy + odległość od kolumny czubka jest mniejsza niż rząd czubka. Zwraca liczbę
+  /// zamalowanych kratek. Ta sama reguła co `claimMany` w server/src/board.ts (ADR 0008).
+  int claimMany(int p, int n) {
+    var gained = 0;
     Point<int>? tip;
-    final forward = (2 * n + 2) ~/ 3; // ⌈2n/3⌉: PERFEKT 4+1, DOBRZE 2+1, OK 2+0 (ADR 0008)
+    final forward = (2 * n + 2) ~/ 3;
     for (var i = 0; i < forward; i++) {
       final t = pickTarget(p);
       if (t == null) break;
       tip = t;
       _claimAt(p, t);
+      gained++;
     }
-    if (tip == null) return;
-    for (var i = forward; i < n; i++) {
-      final next = pickSlope(p, tip);
-      if (next == null) break;
-      _claimAt(p, next);
+    if (tip == null) return gained;
+    final py = bases[p]!.y;
+    final top = (tip.y - py).abs();
+    for (;;) {
+      final c = pickSlope(p, tip);
+      if (c == null || (c.y - py).abs() + (c.x - tip.x).abs() >= top) break;
+      _claimAt(p, c);
+      gained++;
     }
+    return gained;
   }
 
   /// Gracz [p] zajmuje jedną kratkę. Zwraca true, jeśli coś się zmieniło.

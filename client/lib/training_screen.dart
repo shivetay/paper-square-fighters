@@ -130,11 +130,11 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       final a = gradeTap(m, _playerTap[m.id]);
       final b = gradeTap(m, _botTap[m.id]);
       final out = resolveMoment(m, a, b);
-      if (out.winner == 0) board.claimMany(playerA, out.cells);
-      if (out.winner == 1) board.claimMany(playerB, out.cells);
+      // Ile kratek zwycięzca faktycznie zamalował (czubek i piramida), a nie siła oceny (ADR 0008).
+      final gained = out.winner == null ? 0 : board.claimMany(out.winner == 0 ? playerA : playerB, out.cells);
       board.claimMany(playerA, out.bonus[0]);
       board.claimMany(playerB, out.bonus[1]);
-      lastResult = '${gradeLabel[a.grade]}  ${out.winner == 0 ? '+${out.cells}' : ''}';
+      lastResult = '${gradeLabel[a.grade]}  ${out.winner == 0 ? '+$gained' : ''}';
       lastResultColor = out.winner == 1 ? inkB : inkA;
       if (phase == Phase.finale) {
         _finish(

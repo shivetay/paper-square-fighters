@@ -102,7 +102,7 @@ function lexLess(a: number[], b: number[]) {
 }
 
 /**
- * Kratka z boku: wypełnia piramidę pod czubkiem [tip], od podstawy. Najmniejsza suma rzędu od własnej bazy
+ * Następna kratka piramidy pod czubkiem [tip], od podstawy. Najmniejsza suma rzędu od własnej bazy
  * i odległości od kolumny czubka, potem kratka przeciwnika przed pustą, bliżej środka, lewa przed prawą.
  * Zbocza rosną od krawędzi kartki w stronę czubka (ADR 0008).
  */
@@ -158,13 +158,15 @@ function claimAt(b: Board, p: Owner, target: Cell): Change[] {
 export const grow = (b: Board, p: Owner): Change[] => claim(b, p, false);
 
 /**
- * Wygrany Moment (i bonus): gracz p zajmuje n kratek. ⅔ (w górę) idzie do przodu według reguły ataku
- * (pickTarget), reszta wypełnia piramidę pod najdalej wysuniętą z nich (pickSlope). ADR 0007 i 0008.
+ * Wygrany Moment (i bonus): gracz p przesuwa czubek o ⌈2n/3⌉ kratek do przodu według reguły ataku
+ * (PERFEKT 4, DOBRZE 2, OK 2), a potem zamalowuje całą piramidę pod czubkiem: każdą kratkę, dla której
+ * rząd od własnej bazy + odległość od kolumny czubka jest mniejsza niż rząd czubka (zbocza 45°, do krawędzi
+ * kartki). Kolejność według pickSlope, kratki przeciwnika z odcinaniem jak zwykle. ADR 0008.
  */
 export function claimMany(b: Board, p: Owner, n: number): Change[] {
   const out: Change[] = [];
   let tip: Cell | null = null;
-  const forward = Math.ceil((2 * n) / 3); // PERFEKT 4+1, DOBRZE 2+1, OK 2+0 (ADR 0008)
+  const forward = Math.ceil((2 * n) / 3);
   for (let i = 0; i < forward; i++) {
     const t = pickTarget(b, p);
     if (!t) break;
@@ -172,10 +174,12 @@ export function claimMany(b: Board, p: Owner, n: number): Change[] {
     out.push(...claimAt(b, p, t));
   }
   if (!tip) return out;
-  for (let i = forward; i < n; i++) {
-    const next = pickSlope(b, p, tip);
-    if (!next) break;
-    out.push(...claimAt(b, p, next));
+  const py = b.bases[p][1];
+  const top = Math.abs(tip[1] - py);
+  for (;;) {
+    const c = pickSlope(b, p, tip);
+    if (!c || Math.abs(c[1] - py) + Math.abs(c[0] - tip[0]) >= top) break;
+    out.push(...claimAt(b, p, c));
   }
   return out;
 }

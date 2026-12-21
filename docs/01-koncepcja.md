@@ -62,7 +62,7 @@ Moment to kluczowa chwila, w której gracz oddaje jeden tap.
 | PUDŁO | > 200 ms albo brak tapu | 0 |
 | FALSTART | tap przed pojawieniem się okręgu lub więcej niż 400 ms za wcześnie | 0, a przeciwnik dostaje +1 kratkę |
 
-4. **Rozstrzygnięcie.** Moment wygrywa gracz z lepszą oceną, a przy tej samej ocenie ten z mniejszym odchyleniem. Zwycięzca dostaje tyle kratek, ile wynosi siła jego oceny. Przy tej samej ocenie siła spada o 1, bo to wyrównany pojedynek. Przegrany nie dostaje nic. Gdy obaj spudłują, nikt nic nie dostaje.
+4. **Rozstrzygnięcie.** Moment wygrywa gracz z lepszą oceną, a przy tej samej ocenie ten z mniejszym odchyleniem. Siła oceny mówi, jak daleko idzie czubek, a zwycięzca zamalowuje czubek i piramidę pod nim (zob. [kratki z wygranego Momentu](#reguła-wyboru-kratki)). Przy tej samej ocenie siła spada o 1, bo to wyrównany pojedynek. Przegrany nie dostaje nic. Gdy obaj spudłują, nikt nic nie dostaje.
 5. **Efekt.** Wygrane kratki zamalowują się jedna po drugiej z animacją pociągnięcia długopisem i dźwiękiem, żeby było widać, że to „mój tap”.
 
 Każdy tap poza Momentem jest ignorowany, bez kary. Kara grozi tylko za falstart w trakcie zapowiedzi, żeby nie opłacało się tapać na ślepo.
@@ -95,14 +95,14 @@ Gdy pustych kratek na granicy brak, wzrost stoi. Front przesuwają tylko Momenty
 2. Spośród kandydatów ta **najbliżej bazy przeciwnika**.
 3. Remis: bliżej środka, potem lewa przed prawą.
 
-**Kratki z wygranego Momentu** (i z bonusu za falstart): ⅔ idzie do przodu, reszta buduje piramidę pod czubkiem ([ADR 0007](adr/0007-kratki-z-momentu-do-przodu-i-na-boki.md), [ADR 0008](adr/0008-wzrost-rzedami-od-bazy.md)):
+**Kratki z wygranego Momentu** (i z bonusu za falstart): czubek idzie do przodu, a pod nim zamalowuje się cała piramida ([ADR 0007](adr/0007-kratki-z-momentu-do-przodu-i-na-boki.md), [ADR 0008](adr/0008-wzrost-rzedami-od-bazy.md)):
 
-1. Pierwsze ⌈2n/3⌉ kratek po kolei według reguły ataku powyżej. Ostatnia z nich to czubek.
-2. Pozostałe kratki z granicy o najmniejszej sumie: rząd od własnej bazy + odległość od kolumny czubka. Piramida wypełnia się od podstawy, a jej zbocza rosną od krawędzi kartki w stronę czubka. Przy remisie kratka przeciwnika przed pustą, potem bliżej środka, lewa przed prawą.
+1. Czubek: ⌈2n/3⌉ kratek po kolei według reguły ataku powyżej (PERFEKT 4, DOBRZE 2, OK 2, Moment Finałowy podwójnie).
+2. Piramida: każda kratka, dla której rząd od własnej bazy + odległość od kolumny czubka jest mniejsza niż rząd czubka. Zbocza idą pod kątem 45° od czubka do krawędzi kartki. Kratki przeciwnika pod zboczami też, z odcinaniem jak zwykle. Kolejność: od podstawy, kratka przeciwnika przed pustą, bliżej środka, lewa przed prawą.
 
-PERFEKT daje więc 4 kratki do przodu i 1 do piramidy, DOBRZE 2 i 1, OK 2 i 0. W trybie Szał każdy tap to jedna kratka według reguły ataku.
+Liczba kratek zależy od tego, ile miejsca jest pod piramidą: wczesny PERFEKT daje kilkanaście kratek, późny kilka. W trybie Szał każdy tap to jedna kratka według reguły ataku.
 
-Symulacja (300 meczów z botem na scenariusz, ze wzrostem rzędami) pokazuje, że przy wyrównanych Momentach mecz zwykle kończy się na punkty (np. 50:36, nokaut w ok. 1 na 10 meczów), a nokaut jest nagrodą za przewagę: gracz dużo precyzyjniejszy od rywala nokautuje w ok. 4 na 5 meczów, średnio po ok. 25 s.
+Symulacja (300 meczów z botem na scenariusz, ze wzrostem rzędami) pokazuje, że przy wyrównanych Momentach mecz zwykle kończy się na punkty (np. 140:62, nokaut w ok. 1 na 10 meczów), a nokaut jest nagrodą za przewagę: gracz dużo precyzyjniejszy od rywala nokautuje w ok. 4 na 5 meczów, średnio po ok. 25 s. Do końca meczu kartka zapełnia się prawie cała.
 
 ### Kratka przejęta
 

@@ -11,16 +11,36 @@ List<String> cellsOf(Board b, int p) => [
     ]..sort();
 
 void main() {
-  test('PERFEKT na pustej planszy: 4 kratki do przodu, 1 na bok u podstawy piramidy', () {
+  test('PERFEKT na pustej planszy: czubek 4 kratki do przodu i cała piramida pod nim', () {
     final b = Board()..claimMany(playerA, 5);
-    expect(cellsOf(b, playerA), ['5,17', '6,13', '6,14', '6,15', '6,16', '6,17']);
+    expect(cellsOf(b, playerA), [
+      '3,17', '4,16', '4,17', '5,15', '5,16', '5,17', '6,13', '6,14', '6,15', '6,16', '6,17', '7,15', '7,16', '7,17', //
+      '8,16', '8,17', '9,17',
+    ]);
     final c = Board()..claimMany(playerB, 5);
-    expect(cellsOf(c, playerB), ['6,0', '6,1', '6,2', '6,3', '6,4', '7,0']);
+    expect(cellsOf(c, playerB), [
+      '3,0', '4,0', '4,1', '5,0', '5,1', '5,2', '6,0', '6,1', '6,2', '6,3', '6,4', '7,0', '7,1', '7,2', '8,0', '8,1', //
+      '9,0',
+    ]);
   });
 
-  test('DOBRZE (3 kratki): 2 do przodu i 1 na bok u podstawy', () {
-    final b = Board()..claimMany(playerA, 3);
-    expect(cellsOf(b, playerA), ['5,17', '6,15', '6,16', '6,17']);
+  test('DOBRZE i OK (2 do przodu) dają małą piramidę, bonus (1) jedną kratkę', () {
+    for (final n in [3, 2]) {
+      final b = Board()..claimMany(playerA, n);
+      expect(cellsOf(b, playerA), ['5,17', '6,15', '6,16', '6,17', '7,17'], reason: 'n=$n');
+    }
+    expect(cellsOf(Board()..claimMany(playerA, 1), playerA), ['6,16', '6,17']);
+  });
+
+  test('claimMany zwraca wszystkie kratki zamalowane przez gracza (czubek i piramida)', () {
+    final b = Board();
+    for (var i = 0; i < 13; i++) {
+      b.grow(playerA);
+    }
+    final before = b.score(playerA);
+    final gained = b.claimMany(playerA, 5);
+    expect(gained, b.score(playerA) - before);
+    expect(gained, greaterThan(5));
   });
 
   test('pierwsza kratka grotu to ta sama kratka co zwykły atak', () {
@@ -43,16 +63,13 @@ void main() {
     expect(b.pickSlope(playerA, const Point(6, 15)), const Point(7, 17));
   });
 
-  test('kolejne PERFEKTY budują piramidę: zbocza od krawędzi w stronę czubka', () {
+  test('kolejne PERFEKTY budują piramidę: zbocza 45° od krawędzi do czubka', () {
     final b = Board();
     for (var i = 0; i < 4; i++) {
       b.claimMany(playerA, 5);
     }
     int width(int y) => cellsOf(b, playerA).where((c) => c.endsWith(',$y')).length;
-    for (var y = 17; y > 6; y--) {
-      expect(width(y), greaterThanOrEqualTo(width(y - 1)), reason: 'rząd $y');
-    }
-    expect(width(17), 3, reason: 'podstawa piramidy po 4 kratkach z boku');
+    expect([8, 7, 6, 5, 4, 3, 2, 1, 0].map(width).toList(), [13, 11, 9, 7, 5, 3, 1, 1, 0]);
   });
 
   test('same wygrane PERFEKTY nadal prowadzą do nokautu', () {
