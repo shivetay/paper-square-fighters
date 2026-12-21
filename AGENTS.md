@@ -69,7 +69,7 @@ cd client && dart run tool/online_smoke.dart
 
 ## Twarde reguły (skrót)
 
-1. Serwer liczy wszystko; klient wysyła tylko `{momentId, at}`.
+1. Serwer liczy wszystko; klient wysyła tylko `{momentId, at}`, a w Szale `{n}`.
 2. Zasady zmieniasz w `server/src`, a w tej samej zmianie port w Dart, testy i dokumentację.
 3. Handlery Nakamy to nazwane funkcje najwyższego poziomu.
 4. Bez sekretów w repo; w kliencie tylko publiczny klucz serwera.

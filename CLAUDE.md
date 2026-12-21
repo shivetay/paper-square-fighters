@@ -16,9 +16,10 @@ uruchomienia są w `README.md`, mapa kodu w `AGENTS.md`. Tu są zasady, których
 ## Zasady nadrzędne
 
 1. **Serwer jest jedynym źródłem prawdy.** Klient wysyła tylko tap z czasem w zegarze serwera
-   (`{momentId, at}`). Nie wybiera kratki, nie zgłasza wyniku, nie ustawia rankingu.
+   (`{momentId, at}`), a w trybie Szał tylko liczbę tapów z ostatnich 100 ms (`{n}`). Nie wybiera
+   kratki, nie zgłasza wyniku, nie ustawia rankingu.
    Szczegóły: `docs/02-architektura.md` i skill `pvp-anti-cheat`.
-2. **Zasady gry mają jedno źródło: `server/src/board.ts` i `server/src/moment.ts`.** Port w Dart
+2. **Zasady gry mają jedno źródło: `server/src/board.ts`, `moment.ts` i `frenzy.ts` (Szał).** Port w Dart
    (`client/lib/game/`) służy tylko treningowi offline i musi dawać te same wyniki. Zmieniasz zasady
    w TS, a w tej samej zmianie poprawiasz port w Dart, testy po obu stronach i `docs/01-koncepcja.md`.
    Prototyp bierze zasady z TS sam, wystarczy przebudować go (`node prototype/build.mjs`).
@@ -62,7 +63,7 @@ bezpieczeństwa, nie zastępuje lokalnego sprawdzenia.
 | Diff dotyka | Co uruchomić |
 |---|---|
 | Tylko `*.md`, `docs/`, `.claude/`, `.cursor/` | Nic |
-| `server/src/board.ts`, `moment.ts` (zasady) | `cd server && npm test`, `flutter test` w `client/`, `node prototype/build.mjs` i `node --test prototype/match.test.mjs` |
+| `server/src/board.ts`, `moment.ts`, `frenzy.ts` (zasady) | `cd server && npm test`, `flutter test` w `client/`, `node prototype/build.mjs` i `node --test prototype/match.test.mjs` |
 | `server/src/match.ts`, `main.ts` (mecz, RPC) | `npm test` i `npm run build`, restart serwera (`server/run-local.ps1`), potem `dart run tool/online_smoke.dart` w `client/` |
 | `client/lib/net/` | `flutter analyze`, `flutter test`, `dart run tool/online_smoke.dart` przy działającym serwerze |
 | `client/lib/` (ekrany, rysowanie) | `flutter analyze`, `flutter test` i zrzut ekranu (`flutter build web` i podgląd albo emulator) |
@@ -142,7 +143,7 @@ traktuj jako ilustrację zasad, nie jako kod do przeniesienia.
 | `/to-spec`, `/to-tickets` | Rozmowa → specyfikacja w issue → pionowe tickety z „Blokowane przez” |
 | `/handoff`, `writing-for-agents` | Przekazanie sesji; pisanie skilli i `CLAUDE.md` |
 | `security-review` | Lista kontrolna review z wagami 🔴/🟠/🟡: pętla meczu, opcodes, RPC, ranking, klucze Nakamy, logi |
-| `pvp-anti-cheat` | Uczciwe 1v1: tylko `{momentId, at}`, jeden tap na Moment, okno RTT, flagi nieludzkiej precyzji, bot bez rankingu |
+| `pvp-anti-cheat` | Uczciwe 1v1: tylko `{momentId, at}` (w Szale `{n}`), jeden tap na Moment, limit 12 tapów/s w Szale, okno RTT, flagi nieludzkiej precyzji, bot bez rankingu |
 | `user-data-privacy` | Konta, nick, RODO i usuwanie konta, logi bez danych osobowych, zgoda na reklamy, sekrety |
 | `game-ui-ux` (upstream, EN) | Układ ekranów na telefonie: safe area, skalowanie, kontrast, kolor nie jako jedyny sygnał |
 | `performance-optimization` (upstream, EN) | Budżet klatki: zmierz, znajdź wąskie gardło, napraw, zmierz ponownie; throttling na telefonie |

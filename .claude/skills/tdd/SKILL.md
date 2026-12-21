@@ -35,6 +35,8 @@ A **seam** is the public interface a test observes:
   cut-off cells, knockout;
 - `moment.ts` / `moment.dart`: grading an offset (PERFEKT / DOBRZE / OK / PUDŁO / FALSTART),
   resolving a Moment, the seeded Moment schedule;
+- `frenzy.ts` / `frenzy.dart`: resolving one tick of Szał taps (alternating order, seeded first side),
+  overtime only on a tie, bot tap rate;
 - the match loop in `match.ts` driven through its handlers with a stub dispatcher and fake ticks
   (taps in, opcodes out), when a ticket needs it;
 - `NakamaService` clock-sync maths, as a pure function, never a live socket in a unit test.
