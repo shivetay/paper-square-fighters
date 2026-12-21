@@ -88,6 +88,8 @@ class _Toggle extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 56),
             child: Row(
               children: [
+                // Wcięcie jak tekst przycisku „Licenses”, żeby napis nie dotykał marginesu.
+                const SizedBox(width: 8),
                 Expanded(child: Text(label, style: hand(26, color: inkA))),
                 Switch(
                   value: value,
