@@ -268,3 +268,27 @@ test('Szał: kolejność tapów w ticku nie zależy od Math.random', () => {
     Math.random = orig;
   }
 });
+
+test('Moment: paczka Szału {n} nie zamalowuje kratek ani nie liczy się jako tap Momentu', () => {
+  // Pętla Momentu liczy czas z Date.now(): w teście zegar przesuwa się o jeden tick na obieg.
+  const realNow = Date.now;
+  let fakeNow = realNow();
+  Date.now = () => fakeNow;
+  try {
+    const m = setup({ private: 'true', mode: 'moment' });
+    m.join(A, B);
+    // A przez cały mecz wysyła {n: 2} co drugi tick (5/s, pod ogólnym limitem 8/s), B nie tapuje wcale.
+    for (let i = 0; !m.ended && i < 120 * TICK_RATE; i++) {
+      fakeNow += 1000 / TICK_RATE;
+      m.loop(i % 2 ? [] : [msg(A, OP.TAP, { n: 2 })]);
+    }
+    assert.ok(m.ended);
+    const deltas = m.sent.filter((x) => x.op === OP.STATE_DELTA);
+    assert.ok(deltas.length > 0);
+    for (const s of deltas) assert.equal(s.body.scores[0], s.body.scores[1]);
+    // Obaj „pudłują” każdy Moment i Finał, więc wzrost jest symetryczny, a wynik to remis.
+    assert.equal(m.sent.find((x) => x.op === OP.RESULT)?.body.reason, 'draw');
+  } finally {
+    Date.now = realNow;
+  }
+});
