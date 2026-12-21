@@ -4,6 +4,8 @@
 // Trzeci klient próbuje wejść do cudzego meczu i musi zostać odrzucony.
 // Na koniec dwóch nowych graczy, z których tylko jeden potwierdza gotowość: mecz przepada bez wyniku,
 // a do kolejki wraca ten, kto potwierdził (ADR 0006).
+// Tryb Szał (ADR 0009): dwóch graczy w kolejce Szału, szybszy wysyła paczki {n} ponad limit (n = 50, 13 paczek
+// na sekundę) i musi wygrać, ale serwer przyjmuje od niego najwyżej 12 tapów/s. Potem mecz Szału z botem.
 // Wymaga działającego serwera (server/run-local.ps1). Użycie: dart run tool/online_smoke.dart [host]
 
 import 'dart:async';
@@ -56,6 +58,8 @@ Future<void> main(List<String> args) async {
     await p.net.close();
   }
   await _dropScenario(host);
+  await _frenzyScenario(host);
+  await _frenzyBotScenario(host);
   stdout.writeln('OK');
   exit(0);
 }
@@ -81,6 +85,86 @@ Future<void> _dropScenario(String host) async {
   for (final p in players) {
     await p.net.close();
   }
+}
+
+/// Szał: szybki gracz zalewa serwer paczkami ponad limit, wolny tapuje 3 razy na sekundę.
+Future<void> _frenzyScenario(String host) async {
+  final fast = _FrenzyPlayer('szybki', NakamaService(host), every: const Duration(milliseconds: 77), n: 50);
+  final slow = _FrenzyPlayer('wolny', NakamaService(host), every: const Duration(milliseconds: 333), n: 1);
+  final players = [fast, slow];
+  for (final p in players) {
+    await p.net.connect();
+    p.listen();
+  }
+  final vsBot = await Future.wait(players.map((p) => p.net.findMatch(mode: GameMode.frenzy)));
+  if (vsBot.any((b) => b)) _fail('matchmaker nie sparował graczy Szału');
+  final result = await fast.result.future.timeout(const Duration(seconds: 60));
+  stdout.writeln('Szał: ${result['reason']}, najszybsze tempo przyjęte przez serwer: ${fast.maxRate} kratek/s');
+  if (result['winner'] != fast.net.userId) _fail('w Szale szybszy gracz powinien wygrać');
+  // Bez limitu byłoby ok. 24/s (12 paczek po 2). Pomiar po stronie klienta łapie czasem 11 ticków, stąd zapas.
+  if (fast.maxRate > 14) _fail('serwer przyjął więcej niż 12 tapów/s: ${fast.maxRate}');
+  if (fast.maxRate < 8) _fail('serwer przyjął za mało tapów: ${fast.maxRate}/s');
+  stdout.writeln('Szał: szybszy wygrywa, limit 12 tapów/s działa: OK');
+  for (final p in players) {
+    p.stop();
+    await p.net.close();
+  }
+}
+
+/// Szał z botem na serwerze: gracz nie tapuje, bot (łatwy, 5 tapów/s) wygrywa.
+Future<void> _frenzyBotScenario(String host) async {
+  final p = _FrenzyPlayer('bierny', NakamaService(host), every: Duration.zero, n: 0);
+  await p.net.connect();
+  p.listen();
+  await p.net.joinExisting(await p.net.createBotMatch('easy', mode: GameMode.frenzy));
+  final result = await p.result.future.timeout(const Duration(seconds: 60));
+  if (result['winner'] != 'bot') _fail('bot Szału powinien wygrać z biernym graczem: $result');
+  stdout.writeln('Szał z botem: bot tapuje sam i wygrywa (${result['reason']}): OK');
+  await p.net.close();
+}
+
+class _FrenzyPlayer {
+  _FrenzyPlayer(this.name, this.net, {required this.every, required this.n});
+
+  final String name;
+  final NakamaService net;
+  final Duration every;
+  final int n;
+  final result = Completer<Map<String, dynamic>>();
+  Timer? _timer;
+  int side = 0;
+  final _gains = <(int, int)>[]; // (czas lokalny ms, moje kratki)
+
+  /// Najwięcej kratek przybyłych w ciągu sekundy: tyle tapów/s serwer przyjął (bez strat od rywala to dolna granica).
+  int get maxRate {
+    var best = 0;
+    for (final (t, cells) in _gains) {
+      final before = _gains.lastWhere((g) => g.$1 <= t - 1000, orElse: () => _gains.first).$2;
+      best = best > cells - before ? best : cells - before;
+    }
+    return best;
+  }
+
+  void listen() {
+    net.messages.listen((m) {
+      final b = m.body;
+      switch (m.op) {
+        case Op.phase:
+          final sides = b['sides'] as Map<String, dynamic>? ?? {};
+          if (sides[net.userId] != null) side = (sides[net.userId] as num).toInt();
+          if (b['phase'] == 'ready') net.ready();
+          if (b['phase'] == 'fight' && n > 0) _timer = Timer.periodic(every, (_) => net.frenzyTaps(n));
+        case Op.stateDelta:
+          final scores = (b['scores'] as List).cast<num>();
+          if (side > 0) _gains.add((DateTime.now().millisecondsSinceEpoch, scores[side - 1].toInt()));
+        case Op.result:
+          stop();
+          if (!result.isCompleted) result.complete(b);
+      }
+    });
+  }
+
+  void stop() => _timer?.cancel();
 }
 
 class _Player {

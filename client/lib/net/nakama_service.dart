@@ -20,6 +20,9 @@ class Op {
   static const ready = 11; // „Gotowy!” przed meczem z matchmakera; serwer odsyła {ready: userId[]}
 }
 
+/// Tryb gry: wartość `mode` w kolejce matchmakera i w RPC (ADR 0009).
+enum GameMode { moment, frenzy }
+
 /// Wiadomość meczu z serwera: opcode + JSON.
 class MatchMessage {
   const MatchMessage(this.op, this.body);
@@ -71,20 +74,20 @@ class NakamaService {
     }));
   }
 
-  /// Szybki mecz: kolejka, a bez przeciwnika po [wait] mecz z botem na serwerze.
-  Future<bool> findMatch({Duration wait = const Duration(seconds: 10)}) async {
+  /// Szybki mecz: kolejka trybu [mode], a bez przeciwnika po [wait] mecz z botem na serwerze.
+  Future<bool> findMatch({GameMode mode = GameMode.moment, Duration wait = const Duration(seconds: 10)}) async {
     final matched = Completer<String>();
     final sub = _socket.onMatchmakerMatched.listen((m) {
       if (!matched.isCompleted && m.matchId != null) matched.complete(m.matchId);
     });
-    final ticket = await _socket.addMatchmaker(minCount: 2, maxCount: 2, query: '*', stringProperties: {'mode': 'moment'});
+    final ticket = await _socket.addMatchmaker(minCount: 2, maxCount: 2, query: '*', stringProperties: {'mode': mode.name});
     String id;
     var vsBot = false;
     try {
       id = await matched.future.timeout(wait);
     } on TimeoutException {
       await _socket.removeMatchmaker(ticket.ticket);
-      id = await createBotMatch('normal');
+      id = await createBotMatch('normal', mode: mode);
       vsBot = true;
     } finally {
       await sub.cancel();
@@ -94,8 +97,8 @@ class NakamaService {
   }
 
   /// Tworzy mecz z botem na serwerze; wejść do niego może tylko ten gracz.
-  Future<String> createBotMatch(String level) async {
-    final res = await _socket.rpc(id: 'create_bot_match', payload: jsonEncode({'level': level}));
+  Future<String> createBotMatch(String level, {GameMode mode = GameMode.moment}) async {
+    final res = await _socket.rpc(id: 'create_bot_match', payload: jsonEncode({'level': level, 'mode': mode.name}));
     return (jsonDecode(res.payload) as Map<String, dynamic>)['matchId'] as String;
   }
 
@@ -142,6 +145,9 @@ class NakamaService {
 
   /// Tap w Momencie: czas tapu w zegarze serwera (serwer sam ocenia).
   void tap(int momentId, int localMs) => _send(Op.tap, {'momentId': momentId, 'at': localMs + clockOffsetMs});
+
+  /// Szał: paczka z liczbą tapów z ostatnich 100 ms. Serwer obcina ją do 0–2 i sam wybiera kratki.
+  void frenzyTaps(int n) => _send(Op.tap, {'n': n});
 
   void _send(int op, Map<String, dynamic> body) {
     final id = matchId;
