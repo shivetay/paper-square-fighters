@@ -116,7 +116,9 @@ jobs:
           fi
           umask 077
           echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/upload.keystore"
-          keytool -list -keystore "$RUNNER_TEMP/upload.keystore" -storepass "${STORE_PASSWORD:-$KEY_PASSWORD}" \
+          # Hasło przez nazwę zmiennej (-storepass:env), nie w linii poleceń: nie widać go w liście procesów.
+          export UPLOAD_STORE_PASS="${STORE_PASSWORD:-$KEY_PASSWORD}"
+          keytool -list -keystore "$RUNNER_TEMP/upload.keystore" -storepass:env UPLOAD_STORE_PASS \
             -alias "$KEY_ALIAS" > /dev/null \
             || { echo "::error::Keystore, alias albo hasło się nie zgadzają"; exit 1; }
           echo "ok=true" >> "$GITHUB_OUTPUT"
