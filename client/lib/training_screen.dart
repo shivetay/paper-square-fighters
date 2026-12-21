@@ -1,5 +1,6 @@
 // Trening offline z botem: cała logika liczona w telefonie, bez serwera.
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -8,15 +9,24 @@ import 'package:flutter/services.dart';
 
 import 'game/board.dart';
 import 'game/moment.dart';
+import 'ui/avatars.dart';
+import 'ui/match_hud.dart';
+import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
 enum Phase { countdown, fight, finale, end }
 
 class TrainingScreen extends StatefulWidget {
-  const TrainingScreen({super.key, this.botSigmaMs = 70});
+  const TrainingScreen({super.key, this.botSigmaMs = 70, this.botFace = BotFace.neutral, this.avatar = 0});
 
   /// Precyzja bota: odchylenie standardowe tapu w ms (mniej = lepszy bot).
   final double botSigmaMs;
+
+  /// Twarz bota: zdradza poziom, z którym gracz się mierzy.
+  final BotFace botFace;
+
+  /// Awatar gracza wybrany w menu.
+  final int avatar;
 
   @override
   State<TrainingScreen> createState() => _TrainingScreenState();
@@ -41,6 +51,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   String? lastResult; // np. "PERFEKT! +5"
   Color lastResultColor = inkA;
   String? endText;
+
+  final _myChat = ChatController();
+  final _botChat = ChatController();
+  Timer? _botReply;
 
   @override
   void initState() {
@@ -145,6 +159,15 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     _playerTap[m.id] = _t;
   }
 
+  /// Bot czasem odpowiada na wiadomość gracza, z chwilą „namysłu”.
+  void _onSend(QuickMessage _) {
+    if (_botReply?.isActive ?? false) return;
+    if (_rng.nextDouble() > 0.6) return;
+    const replies = [QuickMessage.haha, QuickMessage.hello, QuickMessage.niceMove, QuickMessage.gg];
+    _botReply = Timer(Duration(milliseconds: 700 + _rng.nextInt(800)),
+        () => _botChat.say(replies[_rng.nextInt(replies.length)]));
+  }
+
   void _finish(String text) {
     phase = Phase.end;
     endText = text;
@@ -154,6 +177,9 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   @override
   void dispose() {
     _ticker.dispose();
+    _botReply?.cancel();
+    _myChat.dispose();
+    _botChat.dispose();
     super.dispose();
   }
 
@@ -167,73 +193,68 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       Phase.countdown => '${((-_t) / 1000).ceil()}',
       Phase.fight => '0:${max(0, ((fightMs - _t) / 1000).ceil()).toString().padLeft(2, '0')}',
       Phase.finale => 'FINAŁ',
-      Phase.end => endText ?? '',
+      Phase.end => 'KONIEC',
     };
+    final end = endText;
     return Scaffold(
       backgroundColor: paper,
       body: SafeArea(
-        child: Stack(
-          children: [
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(
-                    '${board.score(playerA)}  :  ${board.score(playerB)}    $label',
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                Expanded(
-                  child: AspectRatio(
-                    aspectRatio: board.w / board.h,
-                    child: Opacity(
-                      opacity: ring != null ? 0.7 : 1, // plansza przygasa w trakcie Momentu
-                      child: CustomPaint(painter: BoardPainter(board)),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  height: 40,
-                  child: Text(lastResult ?? '',
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: lastResultColor)),
-                ),
-                const SizedBox(height: 120),
-              ],
+        child: MatchLayout(
+          top: MatchTopBar(
+            myScore: board.score(playerA),
+            theirScore: board.score(playerB),
+            label: label,
+            rivalAvatar: BotAvatar(face: widget.botFace, size: 52),
+            rivalName: 'Bot',
+            rivalChat: _botChat,
+          ),
+          board: AspectRatio(
+            aspectRatio: board.w / board.h,
+            child: Opacity(
+              opacity: ring != null ? 0.7 : 1, // plansza przygasa w trakcie Momentu
+              child: CustomPaint(painter: BoardPainter(board)),
             ),
-            Positioned(
-              right: 16,
-              bottom: 16,
-              child: phase == Phase.end
-                  ? FilledButton(onPressed: _start, child: const Text('Rewanż'))
-                  : GestureDetector(
-                      onTapDown: (_) => _onTap(),
-                      child: SizedBox(
-                        width: 150,
-                        height: 150,
-                        child: CustomPaint(
-                          painter: MomentRingPainter(progress: ring, power: m?.multiplier ?? 1),
-                          child: Center(
-                            child: Container(
-                              width: 90,
-                              height: 90,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: inkA,
-                                border: Border.all(color: Colors.black87, width: 2),
-                              ),
-                              alignment: Alignment.center,
-                              child: const Text('TAP',
-                                  style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+          ),
+          bottomHeight: 150 + 8 + 40,
+          bottom: MatchBottomBar(
+            result: Center(
+              child: Text(end ?? lastResult ?? '',
+                  style: hand(end != null ? 28 : 26, color: end != null ? Colors.black87 : lastResultColor)),
+            ),
+            avatar: widget.avatar,
+            chat: _myChat,
+            onSend: _onSend,
+            actionSize: 150,
+            action: phase == Phase.end
+                ? InkButton(label: 'Rewanż', primary: true, width: 140, seed: 31, onPressed: _start)
+                // Listener zamiast GestureDetector: tap liczy się w chwili dotknięcia, bez czekania na gest.
+                : Listener(
+                    onPointerDown: (_) => _onTap(),
+                    child: SizedBox(
+                      width: 150,
+                      height: 150,
+                      child: CustomPaint(
+                        painter: MomentRingPainter(progress: ring, power: m?.multiplier ?? 1),
+                        child: Center(
+                          child: Container(
+                            width: 90,
+                            height: 90,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: inkA,
+                              border: Border.all(color: Colors.black87, width: 2),
                             ),
+                            alignment: Alignment.center,
+                            child: const Text('TAP',
+                                style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
                           ),
                         ),
                       ),
                     ),
-            ),
-          ],
+                  ),
+          ),
         ),
       ),
     );
   }
 }
-

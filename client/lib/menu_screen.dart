@@ -81,13 +81,16 @@ class _MenuScreenState extends State<MenuScreen> {
                             label: 'Szybki mecz',
                             primary: true,
                             seed: 11,
-                            onPressed: () => _open(OnlineScreen(host: _host.text.trim())),
+                            onPressed: () => _open(OnlineScreen(host: _host.text.trim(), avatar: _avatar)),
                           ),
                           const SizedBox(height: 22),
                           InkButton(
                             label: 'Gra z botem',
                             seed: 23,
-                            onPressed: () => _open(TrainingScreen(botSigmaMs: botSigmaMs[_botLevel]!)),
+                            onPressed: () => _open(TrainingScreen(
+                                botSigmaMs: botSigmaMs[_botLevel]!,
+                                botFace: botFaceForLevel[_botLevel]!,
+                                avatar: _avatar)),
                           ),
                           const SizedBox(height: 4),
                           CircledChoice<String>(

@@ -15,10 +15,13 @@ int get avatarCount => avatarNames.length;
 
 /// Okrągły awatar na kartce. [index] wybiera jeden z [avatarCount] rysunków.
 class DoodleAvatar extends StatelessWidget {
-  const DoodleAvatar({super.key, required this.index, this.size = 48, this.selected = false});
+  const DoodleAvatar({super.key, required this.index, this.size = 48, this.selected = false, this.ink = inkA});
 
   final int index;
   final double size;
+
+  /// Kolor długopisu: niebieski dla gracza, czerwony dla przeciwnika w meczu.
+  final Color ink;
 
   /// Zaznaczenie w siatce wyboru: czerwona obwódka.
   final bool selected;
@@ -26,15 +29,16 @@ class DoodleAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
         size: Size.square(size),
-        painter: _AvatarPainter(index % avatarCount, selected),
+        painter: _AvatarPainter(index % avatarCount, selected, ink),
       );
 }
 
 class _AvatarPainter extends CustomPainter {
-  const _AvatarPainter(this.index, this.selected);
+  const _AvatarPainter(this.index, this.selected, this.inkColor);
 
   final int index;
   final bool selected;
+  final Color inkColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -47,13 +51,13 @@ class _AvatarPainter extends CustomPainter {
       ..strokeWidth = 3.2
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..color = inkA;
-    final fillInk = Paint()..color = inkA;
+      ..color = inkColor;
+    final fillInk = Paint()..color = inkColor;
 
     // Tło: kartka w okręgu, obwódka podwójną linią jak poprawiana długopisem.
     canvas.drawCircle(const Offset(50, 50), 48, Paint()..color = paper);
-    canvas.drawPath(wobblyOval(const Rect.fromLTWH(3, 3, 94, 94), 31), ink..color = selected ? inkB : inkA);
-    ink.color = inkA;
+    canvas.drawPath(wobblyOval(const Rect.fromLTWH(3, 3, 94, 94), 31), ink..color = selected ? inkB : inkColor);
+    ink.color = inkColor;
 
     if (index == 5) {
       _robot(canvas, ink, fillInk);
@@ -187,5 +191,137 @@ class _AvatarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_AvatarPainter old) => old.index != index || old.selected != selected;
+  bool shouldRepaint(_AvatarPainter old) =>
+      old.index != index || old.selected != selected || old.inkColor != inkColor;
+}
+
+/// Twarz bota zależna od poziomu: przyjazny robot (łatwy), neutralny (normalny), terminator (trudny).
+enum BotFace { friendly, neutral, terminator }
+
+/// Poziom bota z menu → twarz bota.
+const botFaceForLevel = {'easy': BotFace.friendly, 'normal': BotFace.neutral, 'hard': BotFace.terminator};
+
+/// Okrągły awatar bota, rysowany tym samym długopisem co awatary graczy.
+class BotAvatar extends StatelessWidget {
+  const BotAvatar({super.key, required this.face, this.size = 48, this.ink = inkB});
+
+  final BotFace face;
+  final double size;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _BotFacePainter(face, ink));
+}
+
+class _BotFacePainter extends CustomPainter {
+  const _BotFacePainter(this.face, this.inkColor);
+
+  final BotFace face;
+  final Color inkColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 100);
+    final ink = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = inkColor;
+    final fill = Paint()..color = inkColor;
+    canvas.drawCircle(const Offset(50, 50), 48, Paint()..color = paper);
+    canvas.drawPath(wobblyOval(const Rect.fromLTWH(3, 3, 94, 94), 61 + face.index), ink);
+    switch (face) {
+      case BotFace.friendly:
+        _friendly(canvas, ink, fill);
+      case BotFace.neutral:
+        _neutral(canvas, ink, fill);
+      case BotFace.terminator:
+        _terminator(canvas, ink, fill);
+    }
+    canvas.restore();
+  }
+
+  /// Zaokrąglona głowa, duże okrągłe oczy z błyskiem, szeroki uśmiech i rumieńce.
+  void _friendly(Canvas canvas, Paint ink, Paint fill) {
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(25, 30, 50, 44), const Radius.circular(14)), ink);
+    canvas.drawLine(const Offset(50, 30), const Offset(50, 19), ink);
+    // Serduszko na antenie.
+    canvas.drawPath(
+        Path()
+          ..moveTo(50, 19)
+          ..cubicTo(43, 14, 45, 8, 50, 11)
+          ..cubicTo(55, 8, 57, 14, 50, 19)
+          ..close(),
+        fill);
+    for (final x in [39.0, 61.0]) {
+      canvas.drawCircle(Offset(x, 46), 6.5, ink);
+      canvas.drawCircle(Offset(x + 1, 47), 3, fill);
+      canvas.drawCircle(Offset(x - 1.5, 44.5), 1.3, Paint()..color = paper);
+    }
+    canvas.drawArc(const Rect.fromLTWH(37, 50, 26, 16), 0.15, pi - 0.3, false, ink);
+    final blush = Paint()..color = inkColor.withValues(alpha: 0.25);
+    canvas.drawOval(const Rect.fromLTWH(28, 55, 9, 5), blush);
+    canvas.drawOval(const Rect.fromLTWH(63, 55, 9, 5), blush);
+    // Śrubki-uszy.
+    canvas.drawCircle(const Offset(22, 52), 3.5, ink);
+    canvas.drawCircle(const Offset(78, 52), 3.5, ink);
+  }
+
+  /// Kwadratowa głowa, kwadratowe oczy i prosta kratka ust: robot „do roboty”.
+  void _neutral(Canvas canvas, Paint ink, Paint fill) {
+    canvas.drawPath(wobblyRect(const Rect.fromLTWH(27, 30, 46, 44), 55), ink);
+    canvas.drawLine(const Offset(50, 30), const Offset(50, 18), ink);
+    canvas.drawCircle(const Offset(50, 15), 3.5, fill);
+    canvas.drawRect(const Rect.fromLTWH(36, 42, 9, 9), fill);
+    canvas.drawRect(const Rect.fromLTWH(55, 42, 9, 9), fill);
+    canvas.drawLine(const Offset(39, 63), const Offset(61, 63), ink);
+  }
+
+  /// Kanciasta szczęka, groźne brwi, zwykłe oko zmrużone, drugie świecące, zaciśnięte zęby i rysa.
+  void _terminator(Canvas canvas, Paint ink, Paint fill) {
+    canvas.drawPath(
+        Path()
+          ..moveTo(26, 28)
+          ..lineTo(74, 28)
+          ..lineTo(76, 58)
+          ..lineTo(66, 78)
+          ..lineTo(34, 78)
+          ..lineTo(24, 58)
+          ..close(),
+        ink);
+    // Brwi ściągnięte do środka.
+    canvas.drawLine(const Offset(32, 37), const Offset(46, 43), ink..strokeWidth = 4.5);
+    canvas.drawLine(const Offset(68, 37), const Offset(54, 43), ink);
+    ink.strokeWidth = 3.2;
+    // Lewe oko: wąska szpara.
+    canvas.drawLine(const Offset(34, 49), const Offset(45, 50), ink);
+    // Prawe oko: świecący celownik.
+    canvas.drawCircle(const Offset(60, 49), 6, ink);
+    canvas.drawCircle(const Offset(60, 49), 2.8, fill);
+    for (final (dx, dy) in [(0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)]) {
+      canvas.drawLine(Offset(60 + dx * 8, 49 + dy * 8), Offset(60 + dx * 11, 49 + dy * 11), ink..strokeWidth = 2);
+    }
+    ink.strokeWidth = 3.2;
+    // Zaciśnięte zęby.
+    canvas.drawRect(const Rect.fromLTWH(37, 62, 26, 8), ink..strokeWidth = 2.4);
+    for (final x in [41.0, 45.0, 49.0, 53.0, 57.0, 61.0]) {
+      canvas.drawLine(Offset(x, 62), Offset(x, 70), ink..strokeWidth = 1.8);
+    }
+    canvas.drawLine(const Offset(37, 66), const Offset(63, 66), ink);
+    // Rysa na policzku.
+    canvas.drawPath(
+        Path()
+          ..moveTo(27, 53)
+          ..lineTo(31, 57)
+          ..lineTo(28, 61)
+          ..lineTo(32, 66),
+        ink..strokeWidth = 2);
+    ink.strokeWidth = 3.2;
+  }
+
+  @override
+  bool shouldRepaint(_BotFacePainter old) => old.face != face || old.inkColor != inkColor;
 }

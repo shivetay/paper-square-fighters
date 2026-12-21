@@ -6,6 +6,7 @@ import 'package:paper_square_fighters/main.dart';
 import 'package:paper_square_fighters/menu_screen.dart';
 import 'package:paper_square_fighters/training_screen.dart';
 import 'package:paper_square_fighters/ui/avatars.dart';
+import 'package:paper_square_fighters/ui/match_hud.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
 
 void main() {
@@ -64,7 +65,9 @@ void main() {
     await tester.tap(find.text('Gra z botem'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(tester.widget<TrainingScreen>(find.byType(TrainingScreen)).botSigmaMs, botSigmaMs['hard']);
+    final screen = tester.widget<TrainingScreen>(find.byType(TrainingScreen));
+    expect(screen.botSigmaMs, botSigmaMs['hard']);
+    expect(screen.botFace, BotFace.terminator);
   });
 
   testWidgets('poziomy bota mieszczą się przy dużym tekście na wąskim ekranie', (tester) async {
@@ -149,4 +152,88 @@ void main() {
       expect(find.text('Brak połączenia'), findsNothing);
     });
   }
+
+  group('ekran meczu z botem', () {
+    // Ekran meczu odświeża się co klatkę (Ticker), więc zamiast pumpAndSettle są stałe kroki czasu.
+    Future<void> openMatch(WidgetTester tester, {int avatar = 4}) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(home: TrainingScreen(avatar: avatar)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    Future<void> leave(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox()); // zatrzymuje Ticker i timery dymków
+      await tester.pump(const Duration(seconds: 3));
+    }
+
+    testWidgets('awatar gracza w lewym dolnym rogu, bot w prawym górnym', (tester) async {
+      await openMatch(tester);
+      final me = find.bySemanticsLabel('Ty');
+      final bot = find.bySemanticsLabel('Przeciwnik: Bot');
+      expect(tester.widget<DoodleAvatar>(find.descendant(of: me, matching: find.byType(DoodleAvatar))).index, 4);
+      expect(tester.widget<BotAvatar>(find.descendant(of: bot, matching: find.byType(BotAvatar))).face,
+          BotFace.neutral);
+      final meRect = tester.getRect(me), botRect = tester.getRect(bot);
+      expect(meRect.left < 40 && meRect.bottom > 812 - 100, isTrue, reason: 'awatar gracza: $meRect');
+      expect(botRect.right > 375 - 40 && botRect.top < 100, isTrue, reason: 'awatar bota: $botRect');
+      await leave(tester);
+    });
+
+    for (final (level, face) in [('easy', BotFace.friendly), ('normal', BotFace.neutral), ('hard', BotFace.terminator)]) {
+      testWidgets('bot na poziomie $level ma twarz ${face.name}', (tester) async {
+        tester.view.physicalSize = const Size(375, 812);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(home: TrainingScreen(botFace: botFaceForLevel[level]!)));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.widget<BotAvatar>(find.byType(BotAvatar)).face, face);
+        await leave(tester);
+      });
+    }
+
+    testWidgets('wiadomość z listy pokazuje dymek nad awatarem i blokuje kolejną na chwilę', (tester) async {
+      await openMatch(tester);
+      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+      await tester.pump();
+      for (final text in quickMessageText.values) {
+        expect(find.bySemanticsLabel(text), findsOneWidget);
+      }
+      // Lista nie zasłania przycisku TAP.
+      final sheet = tester.getRect(find.ancestor(of: find.text('GG'), matching: find.byType(CustomPaint)).first);
+      expect(sheet.right < tester.getRect(find.text('TAP')).left, isTrue, reason: 'lista: $sheet');
+
+      await tester.tap(find.bySemanticsLabel('GG'));
+      await tester.pump();
+      expect(find.text('Szybki jesteś!'), findsNothing, reason: 'lista zamknięta po wyborze');
+      final bubble = find.byType(SpeechBubble);
+      expect(bubble, findsOneWidget);
+      expect(tester.getRect(bubble).bottom <= tester.getRect(find.bySemanticsLabel('Ty')).top, isTrue);
+
+      // W czasie odstępu przycisk nie otwiera listy.
+      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+      await tester.pump();
+      expect(find.text('Szybki jesteś!'), findsNothing);
+
+      // Po odstępie (2 s) można wysłać kolejną, a dymek znika po 2,5 s.
+      await tester.pump(const Duration(milliseconds: 2100));
+      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+      await tester.pump();
+      expect(find.text('Szybki jesteś!'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości')); // zamyka listę
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.descendant(of: find.bySemanticsLabel('Ty'), matching: find.byType(SpeechBubble)), findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('cele dotyku na ekranie meczu mają co najmniej 48×48', (tester) async {
+      await openMatch(tester);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+      await tester.pump();
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await leave(tester);
+    });
+  });
 }

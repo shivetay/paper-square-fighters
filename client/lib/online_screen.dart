@@ -10,14 +10,19 @@ import 'package:flutter/services.dart';
 import 'game/board.dart';
 import 'game/moment.dart' show Grade, gradeLabel;
 import 'net/nakama_service.dart';
+import 'ui/avatars.dart';
+import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
 /// Szybki mecz: kolejka, a bez przeciwnika mecz z botem na serwerze.
 class OnlineScreen extends StatefulWidget {
-  const OnlineScreen({super.key, required this.host});
+  const OnlineScreen({super.key, required this.host, this.avatar = 0});
 
   final String host;
+
+  /// Awatar gracza wybrany w menu.
+  final int avatar;
 
   @override
   State<OnlineScreen> createState() => _OnlineScreenState();
@@ -49,6 +54,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   String? lastResult;
   Color lastResultColor = inkA;
   String? endText;
+
+  // Wiadomości widzi na razie tylko gracz: wysyłanie do rywala wymaga opcode'u na serwerze (osobna zmiana).
+  final _myChat = ChatController();
 
   @override
   void initState() {
@@ -136,6 +144,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   @override
   void dispose() {
     _ticker.dispose();
+    _myChat.dispose();
     _sub?.cancel();
     net.leave().whenComplete(net.close).ignore();
     super.dispose();
@@ -160,87 +169,67 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     };
     final mine = scores[me == playerA ? 0 : 1];
     final theirs = scores[me == playerA ? 1 : 0];
+    final end = endText;
     return Scaffold(
       backgroundColor: paper,
       body: SafeArea(
-        child: Stack(
-          children: [
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Ty $mine', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: inkA)),
-                      Text(label, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                      Text('$theirs ${vsBot ? 'Bot' : 'Rywal'}',
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: inkB)),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: AspectRatio(
-                      aspectRatio: board.w / board.h,
-                      child: Opacity(
-                        opacity: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
-                        child: CustomPaint(painter: BoardPainter(board, me: me)),
+        child: MatchLayout(
+          top: MatchTopBar(
+            myScore: mine,
+            theirScore: theirs,
+            label: label,
+            // Etap 2: awatar rywala z jego profilu w Nakamie. Do tego czasu rywal ma domyślny,
+            // a bot z serwera neutralną twarz (serwer nie podaje poziomu bota).
+            rivalAvatar: vsBot
+                ? const BotAvatar(face: BotFace.neutral, size: 52)
+                : const DoodleAvatar(index: 0, size: 52, ink: inkB),
+            rivalName: vsBot ? 'Bot' : 'Rywal',
+          ),
+          board: AspectRatio(
+            aspectRatio: board.w / board.h,
+            child: Opacity(
+              opacity: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
+              child: CustomPaint(painter: BoardPainter(board, me: me)),
+            ),
+          ),
+          bottomHeight: 170 + 8 + 48,
+          bottom: MatchBottomBar(
+            result: Center(
+              child: Text(end ?? (status.isNotEmpty ? status : lastResult ?? ''),
+                  textAlign: TextAlign.center,
+                  style: hand(end != null ? 28 : 19, color: end != null ? Colors.black87 : lastResultColor)),
+            ),
+            avatar: widget.avatar,
+            chat: _myChat,
+            actionSize: 170,
+            action: phase == 'end'
+                ? InkButton(label: 'Menu', primary: true, width: 140, seed: 37, onPressed: () => Navigator.pop(context))
+                // Listener zamiast GestureDetector: tap liczy się w chwili dotknięcia, bez czekania na gest.
+                : Listener(
+                    onPointerDown: (_) => _onTap(),
+                    child: SizedBox(
+                      width: 170,
+                      height: 170,
+                      child: CustomPaint(
+                        painter: MomentRingPainter(progress: ring, power: m?.power ?? 1, faint: m != null && now < m.startAt),
+                        child: Center(
+                          child: Container(
+                            width: 90,
+                            height: 90,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: m != null && !tapped ? inkA : const Color(0xFF8FA3CF),
+                              border: Border.all(color: Colors.black87, width: 2),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text((m?.power ?? 1) > 1 ? 'TAP ×2' : 'TAP',
+                                style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                SizedBox(
-                  height: 170,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 16),
-                          child: Text(endText ?? (status.isNotEmpty ? status : lastResult ?? ''),
-                              style: TextStyle(
-                                  fontSize: endText != null ? 26 : 17,
-                                  fontWeight: FontWeight.bold,
-                                  color: endText != null ? Colors.black87 : lastResultColor)),
-                        ),
-                      ),
-                      if (phase == 'end')
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Menu')),
-                        )
-                      else
-                        // Listener zamiast GestureDetector: tap liczy się w chwili dotknięcia, bez czekania na gest.
-                        Listener(
-                          onPointerDown: (_) => _onTap(),
-                          child: SizedBox(
-                            width: 170,
-                            height: 170,
-                            child: CustomPaint(
-                              painter: MomentRingPainter(progress: ring, power: m?.power ?? 1, faint: m != null && now < m.startAt),
-                              child: Center(
-                                child: Container(
-                                  width: 90,
-                                  height: 90,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: m != null && !tapped ? inkA : const Color(0xFF8FA3CF),
-                                    border: Border.all(color: Colors.black87, width: 2),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text((m?.power ?? 1) > 1 ? 'TAP ×2' : 'TAP',
-                                      style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
