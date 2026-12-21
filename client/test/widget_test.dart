@@ -215,9 +215,6 @@ void main() {
       for (final text in quickMessageText.values) {
         expect(find.bySemanticsLabel(text), findsOneWidget);
       }
-      // Lista nie zasłania przycisku TAP.
-      final sheet = tester.getRect(find.ancestor(of: find.text('GG'), matching: find.byType(CustomPaint)).first);
-      expect(sheet.right < tester.getRect(find.text('TAP')).left, isTrue, reason: 'lista: $sheet');
 
       await tester.tap(find.bySemanticsLabel('GG'));
       await tester.pump();
@@ -251,4 +248,67 @@ void main() {
       await leave(tester);
     });
   });
+
+  // Z review #57: na niskim i wąskim ekranie lista wiadomości wychodziła poza ekran albo wchodziła na pole TAP.
+  // Pole TAP: 150 dp w grze z botem, 170 dp online.
+  for (final tapSize in [150.0, 170.0]) {
+    for (final (size, scale) in [
+      (const Size(320, 568), 1.0),
+      (const Size(320, 568), 1.3),
+      (const Size(360, 800), 1.3),
+      (const Size(375, 812), 1.0),
+      (const Size(568, 320), 1.0),
+      (const Size(568, 320), 1.3),
+      (const Size(812, 300), 1.3),
+      (const Size(812, 375), 1.0),
+    ]) {
+      testWidgets('lista wiadomości mieści się i nie zasłania pola TAP $tapSize na '
+          '${size.width.toInt()}×${size.height.toInt()} przy skali $scale', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        final chat = ChatController();
+        addTearDown(chat.dispose);
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: SafeArea(
+              child: MatchLayout(
+                top: const SizedBox(),
+                board: const SizedBox(),
+                bottomHeight: tapSize + 8 + 40,
+                bottom: MatchBottomBar(
+                  result: const SizedBox(),
+                  avatar: 0,
+                  chat: chat,
+                  actionSize: tapSize,
+                  action: SizedBox.square(key: const Key('tap'), dimension: tapSize),
+                ),
+              ),
+            ),
+          ),
+        ));
+        await tester.tap(find.bySemanticsLabel('Szybkie wiadomości'));
+        await tester.pump();
+        expect(tester.takeException(), isNull); // bez przepełnienia układu
+
+        final sheet = tester.getRect(
+            find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TornPagePainter));
+        final tap = tester.getRect(find.byKey(const Key('tap')));
+        expect(sheet.top >= 0 && sheet.left >= 0 && sheet.right <= size.width, isTrue, reason: 'kartka: $sheet');
+        expect(sheet.overlaps(tap), isFalse, reason: 'kartka $sheet, pole TAP $tap');
+
+        // Każdą wiadomość da się wybrać, w razie potrzeby po przewinięciu listy.
+        final gg = find.bySemanticsLabel('GG');
+        await tester.ensureVisible(gg);
+        await tester.pump();
+        await tester.tap(gg);
+        await tester.pump();
+        expect(find.byType(SpeechBubble), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+      });
+    }
+  }
 }
