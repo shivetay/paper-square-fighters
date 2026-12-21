@@ -36,7 +36,7 @@ class Board {
   void setCell(int x, int y, int owner) => _set(Point(x, y), owner);
 
   /// [attack] = true: kratki przeciwnika mają pierwszeństwo (wygrany Moment, Szał).
-  /// [attack] = false: tylko puste kratki, najbliżej własnej bazy (wzrost automatyczny).
+  /// [attack] = false: tylko puste kratki, rzędami od własnej bazy, w rzędzie od środka (wzrost automatyczny).
   Point<int>? pickTarget(int p, {bool attack = true}) {
     final opp = opponentOf(p);
     final ob = bases[opp]!;

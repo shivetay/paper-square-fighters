@@ -105,7 +105,14 @@ void main() {
     b.grow(playerA);
     expect(cellsOf(b, playerA).where((c) => c.endsWith(',16')), ['6,16']);
     final c = Board();
-    for (var i = 0; i < 12; i++) {
+    final order = <String>[];
+    for (var i = 0; i < 4; i++) {
+      final before = cellsOf(c, playerB);
+      c.grow(playerB);
+      order.addAll(cellsOf(c, playerB).where((x) => !before.contains(x)));
+    }
+    expect(order, ['7,0', '5,0', '8,0', '4,0'], reason: 'B: od środka, najpierw lewa z perspektywy B');
+    for (var i = 4; i < 12; i++) {
       c.grow(playerB);
     }
     expect(cellsOf(c, playerB).length == c.w && cellsOf(c, playerB).every((x) => x.endsWith(',0')), isTrue);

@@ -40,7 +40,7 @@ test('wzrost automatyczny nie zajmuje kratek przeciwnika i staje na froncie', ()
   assert.ok(!isKnockedOut(b, PLAYER_A) && !isKnockedOut(b, PLAYER_B));
 });
 
-// Kratki z wygranego Momentu: połowa do przodu (ADR 0007), reszta w piramidę pod czubkiem (ADR 0008). Te same przypadki są w client/test/board_test.dart.
+// Kratki z wygranego Momentu: czubek ⌈2n/3⌉ do przodu i cała piramida pod nim (ADR 0008). Te same przypadki są w client/test/board_test.dart.
 const cells = (b: ReturnType<typeof createBoard>, p: number) =>
   b.cells.flatMap((o, i) => (o === p ? [`${i % b.w},${Math.floor(i / b.w)}`] : [])).sort();
 
@@ -136,6 +136,13 @@ test('wzrost wypełnia najpierw cały rząd bazy od środka na boki, potem rząd
   grow(b, PLAYER_A);
   assert.deepEqual(cells(b, PLAYER_A).filter((c) => c.endsWith(',16')), ['6,16']);
   const c = createBoard();
-  for (let i = 0; i < 12; i++) grow(c, PLAYER_B);
+  const order: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const before = cells(c, PLAYER_B);
+    grow(c, PLAYER_B);
+    order.push(...cells(c, PLAYER_B).filter((x) => !before.includes(x)));
+  }
+  assert.deepEqual(order, ['7,0', '5,0', '8,0', '4,0'], 'B: od środka, najpierw lewa z perspektywy B');
+  for (let i = 4; i < 12; i++) grow(c, PLAYER_B);
   assert.ok(cells(c, PLAYER_B).every((x) => x.endsWith(',0')) && cells(c, PLAYER_B).length === c.w);
 });
