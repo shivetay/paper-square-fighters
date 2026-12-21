@@ -25,7 +25,7 @@ i ligi są dla niego zbyt skomplikowane na tę skalę. Żaden kod rankingu nie j
 - **Punkty tylko za mecz z matchmakera** (dwóch ludzi). Bez punktów: mecz z botem, wyzwanie (prywatny)
   i mecz przepadły na potwierdzeniu gotowości (`dropped`, [ADR 0006](0006-potwierdzenie-gotowosci-przed-meczem.md)).
 - **Limit farmienia:** ta sama para graczy dostaje punkty najwyżej za 3 mecze na dobę. Kolejne mecze
-  się rozgrywają, ale bez punktów.
+  się rozgrywają, ale bez punktów. Limit liczy się osobno dla każdego trybu (Moment i Szał).
 - **Autoklikier w Szale:** mecz Szału, w którym serwer oflagował gracza (flaga z
   [ADR 0009](0009-tryb-szal-ciagle-tapowanie.md), punkt 7), nie daje punktów nikomu. Log do przeglądu
   bez danych osobowych.
