@@ -36,31 +36,54 @@ Odliczanie 3, 2, 1, START! Teren obu graczy rośnie sam. Co kilka sekund przycho
 ## Struktura repozytorium
 
 ```
+prototype/   grywalny prototyp w przeglądarce
 client/   aplikacja Flutter (iOS, Android)
 server/   moduł gry dla Nakamy (TypeScript): logika meczu, ranking
 docs/     dokumentacja projektowa
 docker-compose.yml   lokalny serwer Nakama + PostgreSQL
 ```
 
+## Prototyp w przeglądarce (gracz vs bot)
+
+Otwórz `prototype/index.html`. Nic nie trzeba instalować. Zasady pochodzą z `server/src`, więc po zmianie kodu trzeba przebudować plik:
+
+```bash
+node prototype/build.mjs
+node --test prototype/match.test.mjs
+```
+
 ## Szybki start (serwer lokalnie)
+
+Bez Dockera (Windows): skrypt pobiera przenośny PostgreSQL i Nakamę do `.local/`, buduje moduł gry i uruchamia serwer.
+
+```powershell
+powershell -File server/run-local.ps1
+```
+
+Z Dockerem:
 
 ```bash
 cd server && npm install && npm run build
 cd .. && docker compose up
-# konsola Nakamy: http://localhost:7351 (admin / password)
 ```
+
+Konsola Nakamy: http://localhost:7351 (admin / password, tylko lokalnie).
 
 ## Szybki start (klient)
 
 ```bash
 cd client
-flutter create . --platforms=ios,android --project-name paper_square_fighters
 flutter pub get
-flutter run
+flutter run                 # telefon lub emulator Androida (serwer pod 10.0.2.2)
+flutter run -d chrome       # przeglądarka, do szybkich testów
 ```
 
-`flutter create .` dogenerowuje katalogi `ios/` i `android/`, których nie trzymamy w repo na etapie szkieletu.
+Na telefonie w tej samej sieci wpisz w menu adres IP komputera z serwerem albo uruchom
+`flutter run --dart-define=NAKAMA_HOST=192.168.x.x`.
+
+Menu ma szybki mecz (kolejka, po 10 s bot na serwerze), mecz z botem na serwerze (3 poziomy)
+i trening offline. Test meczu online bez ekranu: `dart run tool/online_smoke.dart` w `client/`.
 
 ## Status
 
-Etap 0: dokumentacja i szkielet. Następny krok to grywalny prototyp (patrz [roadmapa](docs/04-roadmapa.md)).
+Etap 1: grywalny prototyp. Działa mecz online przez Nakamę (gracz vs gracz i gracz vs bot na serwerze), trening offline we Flutterze i prototyp w przeglądarce. Plansza 13×18 w proporcjach A4. Do zrobienia w etapie 1: dźwięk, animacje zamalowywania, testy z graczami (patrz [roadmapa](docs/04-roadmapa.md)).

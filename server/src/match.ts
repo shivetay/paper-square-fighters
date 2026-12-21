@@ -15,6 +15,7 @@ import {
   score,
 } from './board';
 import { GRADE_WINDOWS, gradeTap, MomentSpec, resolveMoment, schedule } from './moment';
+import { allowMessage, rttEstimate, validTap } from './tap';
 
 export const TICK_RATE = 10;
 const TICK_MS = 1000 / TICK_RATE;
@@ -41,13 +42,15 @@ export const OP = {
   SYNC: 6,
   MOMENT: 7,
   MOMENT_RESULT: 8,
+  PING: 9, // serwer → klient {s}: pomiar RTT po stronie serwera
+  PONG: 10, // klient → serwer {s}: odpowiedź od razu po PING
 } as const;
 
 type Mode = 'moment' | 'frenzy';
 type Phase = 'lobby' | 'countdown' | 'fight' | 'final' | 'overtime' | 'end';
 
 interface PlayerSlot {
-  presence: nkruntime.Presence;
+  presence: nkruntime.Presence | null; // null = bot na serwerze
   side: Owner;
   disconnectedAtTick: number | null;
   // Moment: czas tapu (ms zegara serwera) dla bieżącego Momentu
@@ -55,6 +58,10 @@ interface PlayerSlot {
   // Szał
   tapTimes: number[];
   pending: number;
+  // Limit wiadomości i pomiar RTT (server/src/tap.ts)
+  msgTimes: number[];
+  rttSamples: number[];
+  pingSentAt: number | null;
 }
 
 interface State {
@@ -70,43 +77,74 @@ interface State {
   final: MomentSpec | null;
   players: { [userId: string]: PlayerSlot };
   private: boolean;
+  botSigmaMs: number | null; // mecz z botem: odchylenie tapu bota w ms
+  openMomentId: number | null; // ogłoszony, jeszcze nierozstrzygnięty Moment: tylko dla niego tap się liczy
+  allowed: string[]; // userId, które mogą dołączyć (matchmaker, twórca meczu z botem); pusta = każdy (wyzwanie)
 }
 
-const send = (d: nkruntime.MatchDispatcher, op: number, data: unknown, to?: nkruntime.Presence[]) =>
+/** Identyfikator bota w state.players i w RESULT.winner. */
+export const BOT_ID = 'bot';
+
+type Ctx = nkruntime.Context;
+type Log = nkruntime.Logger;
+type Nk = nkruntime.Nakama;
+type Disp = nkruntime.MatchDispatcher;
+type Pres = nkruntime.Presence;
+
+const send = (d: Disp, op: number, data: unknown, to?: Pres[]) =>
   d.broadcastMessage(op, JSON.stringify(data), to ?? null);
 
-export const matchInit: nkruntime.MatchInitFunction<State> = (_ctx, _logger, _nk, params) => {
+const newSlot = (presence: Pres | null, side: Owner): PlayerSlot =>
+  ({ presence, side, disconnectedAtTick: null, tapAt: {}, tapTimes: [], pending: 0, msgTimes: [], rttSamples: [], pingSentAt: null });
+
+// Nakama (JS) wymaga, by handlery były nazwanymi funkcjami najwyższego poziomu.
+export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: string]: string }) {
   const mode: Mode = params?.mode === 'frenzy' ? 'frenzy' : 'moment';
   const seed = Math.floor(Math.random() * 2 ** 31);
-  return {
-    state: {
-      mode,
-      board: createBoard(),
-      phase: 'lobby',
-      phaseStartTick: 0,
-      fightStartMs: 0,
-      lastGrowthMs: 0,
-      moments: mode === 'moment' ? schedule(seed) : [],
-      nextAnnounce: 0,
-      nextResolve: 0,
-      final: null,
-      players: {},
-      private: params?.private === 'true',
-    },
-    tickRate: TICK_RATE,
-    label: JSON.stringify({ mode, kind: params?.private === 'true' ? 'challenge' : 'ranked' }),
+  const sigma = Number(params?.botSigmaMs);
+  const state: State = {
+    mode,
+    board: createBoard(),
+    phase: 'lobby',
+    phaseStartTick: 0,
+    fightStartMs: 0,
+    lastGrowthMs: 0,
+    moments: mode === 'moment' ? schedule(seed) : [],
+    nextAnnounce: 0,
+    nextResolve: 0,
+    final: null,
+    players: {},
+    private: params?.private === 'true',
+    botSigmaMs: mode === 'moment' && sigma > 0 ? sigma : null,
+    openMomentId: null,
+    allowed: parseAllowed(params?.players),
   };
-};
+  // Bot zajmuje górę planszy (B), człowiek dołącza jako A.
+  if (state.botSigmaMs) state.players[BOT_ID] = newSlot(null, PLAYER_B);
+  const kind = state.botSigmaMs ? 'bot' : state.private ? 'challenge' : 'ranked';
+  return { state, tickRate: TICK_RATE, label: JSON.stringify({ mode, kind }) };
+}
 
-export const matchJoinAttempt: nkruntime.MatchJoinAttemptFunction<State> = (
-  _ctx, _logger, _nk, _d, _tick, state, presence,
-) => {
+function parseAllowed(players: string | undefined): string[] {
+  try {
+    const ids = JSON.parse(players || '[]');
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+export function matchJoinAttempt(_ctx: Ctx, _logger: Log, _nk: Nk, _d: Disp, _tick: number, state: State, presence: Pres) {
   const known = state.players[presence.userId];
+  if (known) return { state, accept: true }; // powrót po rozłączeniu
+  if (state.allowed.length && state.allowed.indexOf(presence.userId) < 0) {
+    return { state, accept: false, rejectMessage: 'mecz dla innych graczy' };
+  }
   const full = Object.keys(state.players).length >= 2;
-  return { state, accept: !!known || !full };
-};
+  return { state, accept: !full };
+}
 
-export const matchJoin: nkruntime.MatchJoinFunction<State> = (_ctx, _logger, _nk, d, tick, state, presences) => {
+export function matchJoin(_ctx: Ctx, _logger: Log, _nk: Nk, d: Disp, tick: number, state: State, presences: Pres[]) {
   for (const p of presences) {
     const existing = state.players[p.userId];
     if (existing) {
@@ -114,24 +152,24 @@ export const matchJoin: nkruntime.MatchJoinFunction<State> = (_ctx, _logger, _nk
       existing.disconnectedAtTick = null;
       continue;
     }
-    const side = Object.keys(state.players).length === 0 ? PLAYER_A : PLAYER_B;
-    state.players[p.userId] = { presence: p, side, disconnectedAtTick: null, tapAt: {}, tapTimes: [], pending: 0 };
+    const taken = Object.values(state.players).map((s) => s.side);
+    state.players[p.userId] = newSlot(p, taken.indexOf(PLAYER_A) < 0 ? PLAYER_A : PLAYER_B);
   }
   if (state.phase === 'lobby' && Object.keys(state.players).length === 2) {
     setPhase(d, tick, state, 'countdown');
   }
   return { state };
-};
+}
 
-export const matchLeave: nkruntime.MatchLeaveFunction<State> = (_ctx, _logger, _nk, _d, tick, state, presences) => {
+export function matchLeave(_ctx: Ctx, _logger: Log, _nk: Nk, _d: Disp, tick: number, state: State, presences: Pres[]) {
   for (const p of presences) {
     const slot = state.players[p.userId];
     if (slot) slot.disconnectedAtTick = tick;
   }
   return { state };
-};
+}
 
-export const matchLoop: nkruntime.MatchLoopFunction<State> = (_ctx, _logger, nk, d, tick, state, messages) => {
+export function matchLoop(_ctx: Ctx, _logger: Log, nk: Nk, d: Disp, tick: number, state: State, messages: nkruntime.MatchMessage[]) {
   const now = Date.now();
   const elapsedS = (tick - state.phaseStartTick) / TICK_RATE;
   const slots = Object.values(state.players);
@@ -146,16 +184,29 @@ export const matchLoop: nkruntime.MatchLoopFunction<State> = (_ctx, _logger, nk,
 
   for (const m of messages) {
     const s = state.players[m.sender.userId];
-    if (!s) continue;
+    if (!s || s.disconnectedAtTick !== null) continue;
+    // Limit liczby i rozmiaru wiadomości od gracza; nadmiar jest po cichu odrzucany.
+    const limit = allowMessage(s.msgTimes, now, m.data.byteLength);
+    s.msgTimes = limit.times;
+    if (!limit.ok) continue;
     if (m.opCode === OP.SYNC) {
       // Synchronizacja zegara (NTP): odsyłamy czas klienta i czas serwera.
-      const body = parse(nk, m.data);
-      send(d, OP.SYNC, { c: body?.c, s: now }, [m.sender]);
-    } else if (m.opCode === OP.TAP && s.disconnectedAtTick === null) {
+      const c = parse(nk, m.data)?.c;
+      if (typeof c === 'number' && isFinite(c)) send(d, OP.SYNC, { c, s: now }, [m.sender]);
+    } else if (m.opCode === OP.PONG) {
+      // RTT mierzy serwer: liczy się tylko odpowiedź na ostatni PING.
+      if (s.pingSentAt !== null && parse(nk, m.data)?.s === s.pingSentAt) {
+        s.rttSamples = s.rttSamples.concat(now - s.pingSentAt).slice(-10);
+        s.pingSentAt = null;
+      }
+    } else if (m.opCode === OP.TAP) {
       if (state.mode === 'moment') acceptMomentTap(state, s, parse(nk, m.data), now);
       else acceptFrenzyTap(s, tick);
     }
   }
+
+  // Ping co sekundę do pomiaru RTT, od którego zależy okno przyjęcia tapu.
+  if (state.phase !== 'end' && tick % TICK_RATE === 0) sendPing(d, state, now);
 
   if (state.phase === 'countdown' && elapsedS >= COUNTDOWN_S) {
     setPhase(d, tick, state, 'fight');
@@ -165,7 +216,7 @@ export const matchLoop: nkruntime.MatchLoopFunction<State> = (_ctx, _logger, nk,
 
   if (state.mode === 'moment') return loopMoment(d, tick, state, now);
   return loopFrenzy(d, tick, state, slots, elapsedS);
-};
+}
 
 // ---------- Tryb Moment ----------
 
@@ -173,14 +224,20 @@ function abs(state: State, m: MomentSpec) {
   return { startAt: state.fightStartMs + m.startAt, perfectAt: state.fightStartMs + m.perfectAt };
 }
 
-function acceptMomentTap(state: State, s: PlayerSlot, body: any, now: number) {
-  const id = Number(body?.momentId);
-  const at = Number(body?.at);
-  if (!id || !isFinite(at) || s.tapAt[id] !== undefined) return; // jeden tap na Moment
-  // Wiarygodność: tap nie z przyszłości i nie starszy niż 1 s.
-  // TODO etap 2: zawęzić do zmierzonego RTT gracza (docs/02-architektura.md#moment-w-sieci).
-  if (at > now + 50 || at < now - 1000) return;
-  s.tapAt[id] = at;
+function acceptMomentTap(state: State, s: PlayerSlot, body: unknown, now: number) {
+  const id = state.openMomentId;
+  const at = validTap(body, id, id !== null && s.tapAt[id] !== undefined, now, rttEstimate(s.rttSamples));
+  if (id !== null && at !== null) s.tapAt[id] = at;
+}
+
+function sendPing(d: Disp, state: State, now: number) {
+  const to: Pres[] = [];
+  for (const s of Object.values(state.players)) {
+    if (!s.presence || s.disconnectedAtTick !== null) continue;
+    s.pingSentAt = now;
+    to.push(s.presence);
+  }
+  if (to.length) send(d, OP.PING, { s: now }, to);
 }
 
 function loopMoment(d: nkruntime.MatchDispatcher, tick: number, state: State, now: number) {
@@ -236,12 +293,16 @@ function loopMoment(d: nkruntime.MatchDispatcher, tick: number, state: State, no
 
 function announce(d: nkruntime.MatchDispatcher, state: State, m: MomentSpec) {
   const a = abs(state, m);
+  const bot = state.players[BOT_ID];
+  if (bot && state.botSigmaMs) bot.tapAt[m.id] = a.perfectAt + Math.round(gauss() * state.botSigmaMs);
+  state.openMomentId = m.id;
   send(d, OP.MOMENT, { id: m.id, startAt: a.startAt, perfectAt: a.perfectAt, durationMs: m.perfectAt - m.startAt, power: m.multiplier });
 }
 
 /** Ocenia tapy, stosuje wynik na planszy, rozsyła MOMENT_RESULT. Zwraca stronę zwycięzcy albo 0. */
 function resolveAndApply(d: nkruntime.MatchDispatcher, state: State, m: MomentSpec, changes: Change[]): Owner {
   const spec = { ...m, ...abs(state, m) };
+  state.openMomentId = null; // od teraz tapy do tego Momentu są odrzucane
   const bySide = (side: Owner) => Object.values(state.players).find((s) => s.side === side)!;
   const a = gradeTap(spec, bySide(PLAYER_A)?.tapAt[m.id] ?? null);
   const b = gradeTap(spec, bySide(PLAYER_B)?.tapAt[m.id] ?? null);
@@ -323,7 +384,15 @@ function setPhase(d: nkruntime.MatchDispatcher, tick: number, state: State, phas
   state.phase = phase;
   state.phaseStartTick = tick;
   const durations: { [k in Phase]?: number } = { countdown: COUNTDOWN_S, fight: FIGHT_S, overtime: FRENZY_OVERTIME_S };
-  send(d, OP.PHASE, { phase, seconds: durations[phase] ?? 0 });
+  // sides: kto gra którą stroną (1 = A, baza na dole; 2 = B), żeby klient obrócił planszę.
+  const sides: { [userId: string]: Owner } = {};
+  for (const id of Object.keys(state.players)) sides[id] = state.players[id].side;
+  send(d, OP.PHASE, { phase, seconds: durations[phase] ?? 0, sides, now: Date.now() });
+}
+
+/** Rozkład normalny (Box-Muller) dla precyzji bota. */
+function gauss() {
+  return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 }
 
 function finish(d: nkruntime.MatchDispatcher, tick: number, state: State, winner: Owner, reason: string) {
@@ -334,5 +403,9 @@ function finish(d: nkruntime.MatchDispatcher, tick: number, state: State, winner
   return null; // kończy mecz
 }
 
-export const matchTerminate: nkruntime.MatchTerminateFunction<State> = (_c, _l, _n, _d, _t, state) => ({ state });
-export const matchSignal: nkruntime.MatchSignalFunction<State> = (_c, _l, _n, _d, _t, state) => ({ state });
+export function matchTerminate(_c: Ctx, _l: Log, _n: Nk, _d: Disp, _t: number, state: State, _grace: number) {
+  return { state };
+}
+export function matchSignal(_c: Ctx, _l: Log, _n: Nk, _d: Disp, _t: number, state: State, _data: string) {
+  return { state };
+}

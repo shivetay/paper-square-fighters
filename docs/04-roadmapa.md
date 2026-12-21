@@ -53,6 +53,6 @@
 ## Otwarte pytania
 
 - Ostateczna nazwa i domena pod linki wyzwań.
-- Rozmiar planszy (9×15 czy większa), tempo wzrostu i rytm Momentów — rozstrzygnie prototyp.
+- Tempo wzrostu i rytm Momentów na planszy A4 (13×18) — rozstrzygnie prototyp.
 - Czy Momenty mają mieć zmyłki (okrąg zwalnia) już w wersji 1.
 - Czy dodać tryb 2v2 w przyszłości (wymaga przemyślenia zasad).

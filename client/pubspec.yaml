@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  nakama: ^1.4.0
   # Etap 2: nakama: ^1.3.0
   # Etap 5: google_mobile_ads, in_app_purchase
 

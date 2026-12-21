@@ -1,4 +1,5 @@
 // Punkt wejścia modułu Nakamy.
+// Nakama (JS) wymaga, by każdy rejestrowany handler był nazwaną funkcją najwyższego poziomu.
 import {
   matchInit,
   matchJoin,
@@ -10,6 +11,53 @@ import {
 } from './match';
 
 const MATCH_NAME = 'duel';
+/** Precyzja bota (odchylenie tapu w ms) dla poziomów z klienta. */
+const BOT_SIGMA_MS: { [level: string]: number } = { easy: 140, normal: 70, hard: 35 };
+
+function readMode(payload: string): string {
+  try {
+    if (JSON.parse(payload || '{}').mode === 'frenzy') return 'frenzy';
+  } catch (e) {
+    // domyślny tryb
+  }
+  return 'moment';
+}
+
+// Matchmaker sparował dwóch graczy: tworzymy autorytatywny mecz.
+// Tryb z właściwości zgłoszenia (string property "mode"): "moment" (domyślnie) albo "frenzy".
+function onMatchmakerMatched(
+  _c: nkruntime.Context, _l: nkruntime.Logger, n: nkruntime.Nakama, entries: nkruntime.MatchmakerResult[],
+): string {
+  const mode = entries[0]?.properties?.mode === 'frenzy' ? 'frenzy' : 'moment';
+  // Do meczu wejdą tylko sparowani gracze.
+  const players = JSON.stringify(entries.map((e) => e.presence.userId));
+  return n.matchCreate(MATCH_NAME, { private: 'false', mode, players });
+}
+
+// Wyzwanie znajomego: prywatny mecz, klient dostaje matchId do linku.
+function rpcCreateChallenge(_c: nkruntime.Context, _l: nkruntime.Logger, n: nkruntime.Nakama, payload: string): string {
+  return JSON.stringify({ matchId: n.matchCreate(MATCH_NAME, { private: 'true', mode: readMode(payload) }) });
+}
+
+// Mecz z botem na serwerze (trening albo brak przeciwnika w kolejce). Nie wpływa na ranking.
+// payload: {"level": "easy" | "normal" | "hard"}
+function rpcCreateBotMatch(c: nkruntime.Context, _l: nkruntime.Logger, n: nkruntime.Nakama, payload: string): string {
+  if (!c.userId) throw Error('wymagane zalogowanie');
+  let level = 'normal';
+  try {
+    const l = JSON.parse(payload || '{}').level;
+    if (BOT_SIGMA_MS[l]) level = l;
+  } catch (e) {
+    // domyślny poziom
+  }
+  const matchId = n.matchCreate(MATCH_NAME, {
+    private: 'true',
+    mode: 'moment',
+    botSigmaMs: String(BOT_SIGMA_MS[level]),
+    players: JSON.stringify([c.userId]), // do meczu z botem wejdzie tylko twórca
+  });
+  return JSON.stringify({ matchId });
+}
 
 function InitModule(
   _ctx: nkruntime.Context,
@@ -26,24 +74,9 @@ function InitModule(
     matchSignal,
     matchTerminate,
   });
-
-  // Matchmaker sparował dwóch graczy: tworzymy autorytatywny mecz.
-  // Tryb z właściwości zgłoszenia (string property "mode"): "moment" (domyślnie) albo "frenzy".
-  initializer.registerMatchmakerMatched((_c, _l, n, entries) => {
-    const mode = entries[0]?.properties?.mode === 'frenzy' ? 'frenzy' : 'moment';
-    return n.matchCreate(MATCH_NAME, { private: 'false', mode });
-  });
-
-  // Wyzwanie znajomego: prywatny mecz, klient dostaje matchId do linku.
-  initializer.registerRpc('create_challenge', (_c, _l, n, payload) => {
-    let mode = 'moment';
-    try {
-      if (JSON.parse(payload || '{}').mode === 'frenzy') mode = 'frenzy';
-    } catch (e) {
-      // domyślny tryb
-    }
-    return JSON.stringify({ matchId: n.matchCreate(MATCH_NAME, { private: 'true', mode }) });
-  });
+  initializer.registerMatchmakerMatched(onMatchmakerMatched);
+  initializer.registerRpc('create_challenge', rpcCreateChallenge);
+  initializer.registerRpc('create_bot_match', rpcCreateBotMatch);
 
   // Ranking globalny (rating Glicko-2, nadpisywany).
   try {

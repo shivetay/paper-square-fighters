@@ -1,0 +1,70 @@
+# AGENTS.md: mapa repozytorium dla agentów
+
+Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako źródło prawdy, jedno
+źródło zasad gry, bezpieczeństwo, PR-y) są w `CLAUDE.md`. Opis gry i stan etapów: `README.md`.
+
+## Stack
+
+- Klient: **Flutter** (Dart), iOS, Android i web do testów; rysowanie przez `CustomPainter`
+- Serwer: **Nakama 3.43**, moduł w TypeScript (esbuild do jednego `build/index.js`)
+- Baza: **PostgreSQL**, używana tylko przez Nakamę
+- Prototyp: zwykły JS w przeglądarce, zasady importowane z `server/src`
+
+## Mapa katalogów
+
+| Ścieżka | Co tu jest |
+|---|---|
+| `server/src/board.ts` | **Zasady planszy**: wzrost, atak, odcięte kratki, nokaut (źródło prawdy) |
+| `server/src/moment.ts` | **Moment**: ocena tapu, rozstrzyganie, harmonogram z ziarna |
+| `server/src/match.ts` | **Mecz autorytatywny**: pętla 10 ticków/s, opcodes, synchronizacja zegara, bot na serwerze |
+| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`), leaderboardu |
+| `server/test/` | Testy zasad (`node:test`) |
+| `server/run-local.ps1` | Lokalny serwer bez Dockera: przenośny PostgreSQL i Nakama w `.local/` |
+| `docker-compose.yml` | To samo w Dockerze |
+| `client/lib/game/` | Port zasad w Dart (trening offline) |
+| `client/lib/net/nakama_service.dart` | Logowanie, kolejka z botem po 10 s, synchronizacja zegara, tapy |
+| `client/lib/online_screen.dart` | Ekran meczu online (stan tylko z serwera) |
+| `client/lib/training_screen.dart` | Trening offline z botem w telefonie |
+| `client/lib/ui/painters.dart` | Plansza (obrócona tak, by własna baza była na dole) i okrąg Momentu |
+| `client/tool/online_smoke.dart` | Dwóch klientów bez ekranu gra przez serwer |
+| `prototype/` | Prototyp w przeglądarce (`match.js`, `template.html`, `build.mjs`) |
+| `docs/` | Koncepcja, architektura, monetyzacja, roadmapa, konkurencja |
+| `docs/adr/` | Decyzje (ADR) |
+| `docs/PRACA-Z-AI.md` | Który skill kiedy |
+| `.claude/` | Reguły routingu agentów, agenci, skille |
+| `.cursor/` | Reguły Cursora i Bugbota, odsyłają do `CLAUDE.md` |
+| `.local/` | Pobrane binaria serwera i dane bazy (poza gitem) |
+
+## Gdzie szukać mechanik
+
+- **Wybór kratki, nokaut:** `server/src/board.ts` (i `client/lib/game/board.dart`)
+- **Ocena tapu, siła, Finał:** `server/src/moment.ts`, przebieg w `match.ts` (`loopMoment`)
+- **Protokół klient–serwer:** opcodes w `match.ts` (`OP`) i `client/lib/net/nakama_service.dart` (`Op`), opis w `docs/02-architektura.md`
+- **Bot:** serwer w `match.ts` (`botSigmaMs`, `announce`), offline w `training_screen.dart`, prototyp w `prototype/match.js`
+
+## Testy i weryfikacja
+
+```bash
+cd server && npm test && npm run build
+cd client && flutter analyze && flutter test
+node prototype/build.mjs && node --test prototype/match.test.mjs
+```
+
+Mecz online (serwer musi działać):
+
+```powershell
+powershell -File server/run-local.ps1
+```
+
+```bash
+cd client && dart run tool/online_smoke.dart
+```
+
+## Twarde reguły (skrót)
+
+1. Serwer liczy wszystko; klient wysyła tylko `{momentId, at}`.
+2. Zasady zmieniasz w `server/src`, a w tej samej zmianie port w Dart, testy i dokumentację.
+3. Handlery Nakamy to nazwane funkcje najwyższego poziomu.
+4. Bez sekretów w repo; w kliencie tylko publiczny klucz serwera.
+5. Jedna spójna zmiana na gałąź, PR po polsku, merge do `main` robi właściciel.
+6. Przed „gotowe” uruchamiasz kroki dotknięte zmianą (tabela w `CLAUDE.md`).
