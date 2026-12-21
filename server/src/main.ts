@@ -1,6 +1,7 @@
 // Punkt wejścia modułu Nakamy.
 // Nakama (JS) wymaga, by każdy rejestrowany handler był nazwaną funkcją najwyższego poziomu.
 import { FRENZY_BOT_TAPS_PER_S } from './frenzy';
+import { LEADERBOARDS, RESET_SCHEDULE } from './ranking';
 import {
   matchInit,
   matchJoin,
@@ -84,11 +85,21 @@ function InitModule(
   initializer.registerRpc('create_challenge', rpcCreateChallenge);
   initializer.registerRpc('create_bot_match', rpcCreateBotMatch);
 
-  // Ranking globalny (rating Glicko-2, nadpisywany).
-  try {
-    nk.leaderboardCreate('global_rating', true, nkruntime.SortOrder.DESCENDING, nkruntime.Operator.SET);
-  } catch (e) {
-    logger.debug('leaderboard global_rating już istnieje');
+  // Ranking punktowy (ADR 0011): tablica na tryb, zapis tylko z serwera (authoritative),
+  // punkty i wygrane (subscore) się sumują, zerowanie raz w roku.
+  // Wartości enumów jako tekst: const enum z typów Nakamy nie istnieje w runtime JS.
+  for (const id of [LEADERBOARDS.moment, LEADERBOARDS.frenzy]) {
+    try {
+      nk.leaderboardCreate(
+        id,
+        true,
+        'descending' as nkruntime.SortOrder,
+        'increment' as nkruntime.Operator,
+        RESET_SCHEDULE,
+      );
+    } catch (e) {
+      logger.error(`leaderboard ${id}: nie udało się utworzyć`);
+    }
   }
 
   logger.info('Paper Square Fighters: moduł załadowany');
