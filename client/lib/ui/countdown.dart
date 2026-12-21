@@ -126,16 +126,21 @@ class _StartPainter extends CustomPainter {
     final text = TextPainter(
       text: TextSpan(
         text: 'START!',
-        style: hand(min(size.width * 0.22, 96), color: inkB.withValues(alpha: fade)),
+        style: hand(min(size.width * 0.22, 96), color: inkB),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    canvas.save();
+    // Całość (kartka, napis, kreska) znika razem pod koniec.
+    canvas.saveLayer(null, Paint()..color = Colors.black.withValues(alpha: fade));
     canvas.translate(size.width / 2, size.height / 2);
     canvas.rotate(-0.07);
     canvas.scale(pop);
-    final box = Rect.fromCenter(center: Offset.zero, width: text.width + 36, height: text.height + 30);
-    canvas.drawPath(wobblyRect(box, 13, amp: 3), Paint()..color = paper.withValues(alpha: 0.85 * fade));
+    // Wydarta kartka pod napisem, jak pod cyframi: margines z lewej, rozdarcie u góry.
+    final page = Size(text.width + marginX + 34, text.height + 56);
+    canvas.save();
+    canvas.translate(-text.width / 2 - marginX - 14, -text.height / 2 - 30);
+    const TornPagePainter(seed: 34).paint(canvas, page);
+    canvas.restore();
     text.paint(canvas, Offset(-text.width / 2, -text.height / 2));
     // Falista kreska pod napisem, dopisywana w pierwszej połowie.
     final wave = Path()..moveTo(-text.width / 2, text.height / 2 + 2);
@@ -149,7 +154,7 @@ class _StartPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 4
           ..strokeCap = StrokeCap.round
-          ..color = inkB.withValues(alpha: fade));
+          ..color = inkB);
     canvas.restore();
   }
 
