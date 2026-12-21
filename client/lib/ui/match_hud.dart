@@ -62,7 +62,8 @@ class ChatController extends ChangeNotifier {
 }
 
 /// Układ ekranu meczu: pasek u góry, plansza, pasek u dołu.
-/// Paski rysują się nad planszą, więc dymki przy awatarach mogą na nią zachodzić.
+/// Plansza zajmuje cały ekran (kratka zeszytu ciągnie się pod paskami), a pole gry dostaje odstępy
+/// [field] od pasków. Paski rysują się nad planszą, więc dymki przy awatarach mogą na nią zachodzić.
 class MatchLayout extends StatelessWidget {
   const MatchLayout({
     super.key,
@@ -75,7 +76,7 @@ class MatchLayout extends StatelessWidget {
   });
 
   final Widget top;
-  final Widget board;
+  final Widget Function(EdgeInsets field) board;
 
   /// Rysunek nad planszą, np. odliczanie. Nie przechwytuje dotyku.
   final Widget? overlay;
@@ -86,14 +87,8 @@ class MatchLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Stack(
         children: [
-          Column(
-            children: [
-              SizedBox(height: topHeight),
-              Expanded(
-                  child: Stack(children: [Center(child: board), if (overlay case final o?) Positioned.fill(child: o)])),
-              SizedBox(height: bottomHeight),
-            ],
-          ),
+          Positioned.fill(child: board(EdgeInsets.only(top: topHeight, bottom: bottomHeight))),
+          if (overlay case final o?) Positioned(left: 0, right: 0, top: topHeight, bottom: bottomHeight, child: o),
           Positioned(left: 0, right: 0, bottom: 0, height: bottomHeight, child: bottom),
           Positioned(left: 0, right: 0, top: 0, height: topHeight, child: top),
         ],
