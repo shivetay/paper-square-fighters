@@ -37,7 +37,7 @@ i ligi są dla niego zbyt skomplikowane na tę skalę. Żaden kod rankingu nie j
   i własna pozycja z sąsiadami. Wiersz: miejsce, nick, punkty, wygrane. Własny wiersz zakreślony.
   Bez serwera pokazuje kartkę „No connection”. Pasek w menu pokazuje własne punkty w trybie wybranym
   przełącznikiem, a tap otwiera ranking.
-- **Nick na liście:** nazwa konta Nakamy, do czasu osobnego ticketu z nickami. Bez awatarów na liście.
+- **Nick na liście:** aktualny nick gracza ([ADR 0012](0012-nick-awatar-i-usuwanie-konta.md)). Bez awatarów na liście.
 - **Matchmaking bez rankingu:** pierwszy wolny rywal z kolejki (#15). Bot po 10 s bez zmian.
 - **Zapis tylko przez serwer.** Klient nie wysyła wyniku ani punktów. Zapis tablic robi serwer w `finish`,
   raz na mecz.

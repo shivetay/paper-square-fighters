@@ -1,8 +1,8 @@
 # ADR 0003: Logowanie: konto urządzenia z powiązaniem Google i Apple
 
-- **Status:** proponowany
+- **Status:** przyjęty 2026-12-21; najpierw Google na Androidzie, iOS (Google i Apple) odłożony
 - **Data:** 2026-12-20
-- **Issue:** brak
+- **Issue:** #26
 
 ## Kontekst
 

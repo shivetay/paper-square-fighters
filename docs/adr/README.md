@@ -11,7 +11,7 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 |---|---|---|---|
 | 0001 | [Hosting serwera gry na VPS Hostinger](0001-hosting-hostinger-vps.md) | proponowany | 2026-12-20 |
 | 0002 | [Bezpieczeństwo PostgreSQL i sekretów na produkcji](0002-bezpieczenstwo-postgres-i-sekretow.md) | proponowany | 2026-12-20 |
-| 0003 | [Logowanie: konto urządzenia z powiązaniem Google i Apple](0003-logowanie-konto-urzadzenia-google-apple.md) | proponowany | 2026-12-20 |
+| 0003 | [Logowanie: konto urządzenia z powiązaniem Google i Apple](0003-logowanie-konto-urzadzenia-google-apple.md) | przyjęty (iOS odłożony) | 2026-12-20 |
 | 0004 | [Płatności: zakupy w sklepach i reklamy AdMob z weryfikacją na serwerze](0004-platnosci-sklepy-i-reklamy-ssv.md) | proponowany | 2026-12-20 |
 | 0005 | [Wydania Android przez GitHub Actions na test wewnętrzny Google Play](0005-wydania-android-test-wewnetrzny.md) | proponowany | 2026-12-21 |
 | 0006 | [Potwierdzenie gotowości 5 s przed meczem z matchmakera](0006-potwierdzenie-gotowosci-przed-meczem.md) | przyjęty | 2026-12-21 |
@@ -20,3 +20,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0009 | [Tryb Szał (ciągłe tapowanie)](0009-tryb-szal-ciagle-tapowanie.md) | przyjęty | 2026-12-21 |
 | 0010 | [Interfejs gry tylko po angielsku](0010-interfejs-tylko-po-angielsku.md) | przyjęty | 2026-12-21 |
 | 0011 | [Ranking punktowy zerowany raz w roku](0011-ranking-punktowy-roczny.md) | przyjęty | 2026-12-21 |
+| 0012 | [Nick, awatar i usuwanie konta](0012-nick-awatar-i-usuwanie-konta.md) | przyjęty | 2026-12-21 |

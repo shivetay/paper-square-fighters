@@ -6,10 +6,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'frenzy_training_screen.dart';
+import 'feedback/settings.dart';
 import 'game/frenzy.dart';
+import 'net/account.dart';
+import 'net/device_id.dart';
 import 'net/nakama_service.dart' show GameMode;
 import 'net/ranking.dart';
 import 'online_screen.dart';
+import 'profile_screen.dart';
 import 'ranking_screen.dart';
 import 'settings_screen.dart';
 import 'training_screen.dart';
@@ -29,11 +33,17 @@ String defaultHost() {
 /// Precyzja bota offline dla poziomów; te same wartości co BOT_SIGMA_MS w server/src/main.ts.
 const botSigmaMs = {'easy': 140.0, 'normal': 70.0, 'hard': 35.0};
 
-class MenuScreen extends StatefulWidget {
-  const MenuScreen({super.key, this.rankingSource = NakamaRanking.new});
+/// Ranking i profil z serwera [host], na jednej sesji konta urządzenia.
+(RankingSource, ProfileSource) nakamaSources(String host) {
+  final api = NakamaApi(host, appDeviceId.get);
+  return (NakamaRanking(api), NakamaProfile(api));
+}
 
-  /// Źródło tablic rankingu dla adresu serwera; w testach atrapa.
-  final RankingSource Function(String host) rankingSource;
+class MenuScreen extends StatefulWidget {
+  const MenuScreen({super.key, this.sources = nakamaSources});
+
+  /// Źródła rankingu i profilu dla adresu serwera; w testach atrapy.
+  final (RankingSource, ProfileSource) Function(String host) sources;
 
   @override
   State<MenuScreen> createState() => _MenuScreenState();
@@ -42,15 +52,14 @@ class MenuScreen extends StatefulWidget {
 class _MenuScreenState extends State<MenuScreen> {
   late final _host = TextEditingController(text: defaultHost());
 
-  /// Wybrany awatar. Etap 2: zapis w profilu Nakamy razem z trwałym kontem.
-  int _avatar = 0;
+  int get _avatar => gameSettings.avatar ?? 0;
   String _botLevel = 'normal';
   GameMode _mode = GameMode.moment;
 
   /// Własne punkty w wybranym trybie; null = jeszcze nie wiadomo albo brak serwera.
   int? _points;
-  RankingSource? _ranking;
-  String? _rankingHost;
+  (RankingSource, ProfileSource)? _sources;
+  String? _sourcesHost;
   int _pointsRequest = 0;
 
   @override
@@ -65,14 +74,14 @@ class _MenuScreenState extends State<MenuScreen> {
     super.dispose();
   }
 
-  /// Źródło rankingu dla bieżącego adresu serwera (adres można zmienić w ustawieniach).
-  RankingSource _source() {
+  /// Źródła dla bieżącego adresu serwera (adres można zmienić w ustawieniach).
+  (RankingSource, ProfileSource) _current() {
     final host = _host.text.trim();
-    if (_ranking == null || _rankingHost != host) {
-      _ranking = widget.rankingSource(host);
-      _rankingHost = host;
+    if (_sources == null || _sourcesHost != host) {
+      _sources = widget.sources(host);
+      _sourcesHost = host;
     }
-    return _ranking!;
+    return _sources!;
   }
 
   Future<void> _loadPoints() async {
@@ -80,7 +89,7 @@ class _MenuScreenState extends State<MenuScreen> {
     setState(() => _points = null);
     int? points;
     try {
-      points = await _source().myPoints(_mode);
+      points = await _current().$1.myPoints(_mode);
     } catch (e) {
       // Bez serwera pasek pokazuje „—”; szczegóły tylko w konsoli buildu debug.
       if (kDebugMode) debugPrint('Nakama: $e');
@@ -99,18 +108,6 @@ class _MenuScreenState extends State<MenuScreen> {
     if (mounted) _loadPoints();
   }
 
-  Future<void> _editProfile() async {
-    final picked = await showModalBottomSheet<int>(
-      context: context,
-      // Na niskim ekranie (poziomo) arkusz rośnie do pełnej wysokości i przewija się.
-      isScrollControlled: true,
-      backgroundColor: paper,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
-      builder: (_) => _AvatarPicker(current: _avatar),
-    );
-    if (picked != null) setState(() => _avatar = picked);
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
         body: PaperBackground(
@@ -120,10 +117,10 @@ class _MenuScreenState extends State<MenuScreen> {
                 _TopBar(
                   points: _points,
                   mode: _mode,
-                  onRanking: () => _open(RankingScreen(source: _source(), mode: _mode)),
+                  onRanking: () => _open(RankingScreen(source: _current().$1, mode: _mode)),
                   avatar: _avatar,
-                  onAvatar: _editProfile,
-                  onSettings: () => _open(SettingsScreen(host: _host)),
+                  onAvatar: () => _open(ProfileScreen(source: _current().$2)),
+                  onSettings: () => _open(SettingsScreen(host: _host, profile: () => _current().$2)),
                 ),
                 Expanded(
                   child: Center(
@@ -237,7 +234,7 @@ class _TopBar extends StatelessWidget {
             const SizedBox(width: 4),
             Semantics(
               button: true,
-              label: 'Profile: change avatar',
+              label: 'Profile',
               excludeSemantics: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -266,45 +263,6 @@ class _Title extends StatelessWidget {
               Text('Paper Square', style: hand(44, color: inkA)),
               Text('FIGHTERS', style: hand(58, color: inkB).copyWith(letterSpacing: 3, height: 0.95)),
               const ScribbleUnderline(width: 220),
-            ],
-          ),
-        ),
-      );
-}
-
-/// Arkusz wyboru awatara. Zwraca wybrany indeks.
-class _AvatarPicker extends StatelessWidget {
-  const _AvatarPicker({required this.current});
-
-  final int current;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Your avatar', style: hand(30, color: inkA)),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 14,
-                runSpacing: 14,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (var i = 0; i < avatarCount; i++)
-                    Semantics(
-                      button: true,
-                      selected: i == current,
-                      label: 'Avatar: ${avatarNames[i]}',
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        onTap: () => Navigator.pop(context, i),
-                        child: DoodleAvatar(index: i, size: 68, selected: i == current),
-                      ),
-                    ),
-                ],
-              ),
             ],
           ),
         ),

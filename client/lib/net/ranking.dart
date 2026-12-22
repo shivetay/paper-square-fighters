@@ -1,8 +1,11 @@
 // Ranking punktowy (ADR 0011): odczyt tablic Nakamy i wynik meczu rankingowego z RESULT.
 // Tablice zapisuje tylko serwer; klient je wyłącznie czyta (odczyt leaderboardu jest publiczny).
 
+import 'dart:math';
+
 import 'package:nakama/nakama.dart';
 
+import 'account.dart';
 import 'nakama_service.dart';
 
 /// Leaderboard Nakamy dla trybu; te same nazwy co LEADERBOARDS w server/src/ranking.ts.
@@ -18,14 +21,15 @@ class RankingEntry {
 
   final int rank;
   final String userId;
-  final String name; // nazwa konta Nakamy
+  final String name; // aktualny nick
   final int points;
   final int wins; // subscore: liczba wygranych
 
-  static RankingEntry fromRecord(LeaderboardRecord r) => RankingEntry(
+  /// [nicks] to aktualne nicki po userId; nazwa w rekordzie pochodzi z chwili zapisu punktów.
+  static RankingEntry fromRecord(LeaderboardRecord r, Map<String, String> nicks) => RankingEntry(
         rank: r.rank,
         userId: r.ownerId ?? '',
-        name: r.username ?? '',
+        name: nicks[r.ownerId] ?? r.username ?? '',
         points: r.score,
         wins: r.subscore,
       );
@@ -51,50 +55,56 @@ abstract interface class RankingSource {
   Future<int> myPoints(GameMode mode);
 }
 
-/// Odczyt tablic przez REST Nakamy, na tym samym koncie co mecz (NakamaService.appDeviceId).
+/// Odczyt tablic przez REST Nakamy, na tym samym koncie co mecz.
 class NakamaRanking implements RankingSource {
-  NakamaRanking(this.host);
+  NakamaRanking(this._api);
 
-  final String host;
-  Session? _session;
-  NakamaBaseClient? _client;
+  final NakamaApi _api;
 
   @override
-  String? get userId => _session?.userId;
+  String? get userId => _api.userId;
 
-  Future<(NakamaBaseClient, Session)> _connect() async {
-    final client = _client ??= getNakamaClient(host: host, ssl: false, serverKey: NakamaService.serverKey);
-    final s = _session;
-    if (s != null && !s.isExpired) return (client, s);
-    final fresh = await client.authenticateDevice(deviceId: NakamaService.appDeviceId, create: true);
-    _session = fresh;
-    return (client, fresh);
+  Future<Map<String, String>> _nicks(Session session, Iterable<LeaderboardRecord> records) async {
+    final ids = records.map((r) => r.ownerId).nonNulls.toSet().toList();
+    final nicks = <String, String>{};
+    // Nakama przyjmuje najwyżej 100 identyfikatorów na zapytanie.
+    for (var i = 0; i < ids.length; i += 100) {
+      final users = await _api.client.getUsers(session: session, ids: ids.sublist(i, min(i + 100, ids.length)));
+      for (final u in users) {
+        final nick = u.displayName;
+        if (nick != null && nick.isNotEmpty) nicks[u.id] = nick;
+      }
+    }
+    return nicks;
   }
 
   @override
   Future<RankingPage> load(GameMode mode) async {
-    final (client, session) = await _connect();
+    final session = await _api.session();
+    final client = _api.client;
     final board = leaderboardFor(mode);
     final top = await client.listLeaderboardRecords(
         session: session, leaderboardName: board, ownerIds: [session.userId], limit: rankingTopLimit);
     final mine = top.ownerRecords.where((r) => r.ownerId == session.userId).firstOrNull;
-    var around = const <RankingEntry>[];
+    var around = const <LeaderboardRecord>[];
     if (mine != null) {
       final near = await client.listLeaderboardRecordsAroundOwner(
           session: session, leaderboardName: board, ownerId: session.userId, limit: rankingAroundLimit);
-      around = near.records.map(RankingEntry.fromRecord).toList();
+      around = near.records;
     }
+    final nicks = await _nicks(session, [...top.records, ...around, if (mine != null) mine]);
+    RankingEntry entry(LeaderboardRecord r) => RankingEntry.fromRecord(r, nicks);
     return RankingPage(
-      top: top.records.map(RankingEntry.fromRecord).toList(),
-      around: around,
-      me: mine == null ? null : RankingEntry.fromRecord(mine),
+      top: top.records.map(entry).toList(),
+      around: around.map(entry).toList(),
+      me: mine == null ? null : entry(mine),
     );
   }
 
   @override
   Future<int> myPoints(GameMode mode) async {
-    final (client, session) = await _connect();
-    final list = await client.listLeaderboardRecords(
+    final session = await _api.session();
+    final list = await _api.client.listLeaderboardRecords(
         session: session, leaderboardName: leaderboardFor(mode), ownerIds: [session.userId], limit: 1);
     return list.ownerRecords.where((r) => r.ownerId == session.userId).firstOrNull?.score ?? 0;
   }

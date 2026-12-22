@@ -105,9 +105,12 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 
 ## Konta
 
-- Start bez rejestracji: konto urządzenia (`authenticateDevice`).
+- Start bez rejestracji: konto urządzenia (`authenticateDevice`), trwałe: losowy identyfikator w Keychain / Keystore ([ADR 0012](adr/0012-nick-awatar-i-usuwanie-konta.md)).
 - Opcjonalne powiązanie z Google (Android) i Apple (iOS), żeby nie stracić postępu i kosmetyków. Gdy na iOS jest logowanie Google, jest też Sign in with Apple (wytyczna App Store 4.8) ([ADR 0003](adr/0003-logowanie-konto-urzadzenia-google-apple.md)).
-- Nick unikalny, filtrowany pod kątem wulgaryzmów.
+- Nick losowy na start, do zmiany raz na 7 dni; unikalny bez względu na wielkość liter, filtrowany pod kątem wulgaryzmów.
+- RPC (tylko własne konto): `get_profile` → `{nick, avatar, nextNickAt}`; `update_profile` `{nick?, avatar?}` → profil albo `{error: invalid | profanity | taken | cooldown}`; `delete_account`.
+- Wbudowane `UpdateAccount`, `DeleteAccount` i logowanie inne niż kontem urządzenia serwer odrzuca.
+- `delete_account` kasuje konto, storage gracza, rekordy tablic i historię par. Nowe dane gracza trzeba tam dopisać.
 
 ## Struktura repo
 

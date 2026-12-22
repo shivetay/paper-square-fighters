@@ -124,7 +124,7 @@ void main() {
       await gameSettings.setSound(true);
       await gameSettings.setVibration(true);
     });
-    await tester.pumpWidget(MaterialApp(home: SettingsScreen(host: TextEditingController())));
+    await tester.pumpWidget(MaterialApp(home: SettingsScreen(host: TextEditingController(), profile: () => throw UnimplementedError())));
     expect(find.text('Sound'), findsOneWidget);
     expect(find.text('Vibration'), findsOneWidget);
     expect(tester.getSize(find.ancestor(of: find.text('Vibration'), matching: find.byType(InkWell))).height,
