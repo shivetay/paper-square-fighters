@@ -18,7 +18,7 @@
 
 - Nakama na VPS, mecz autorytatywny, synchronizacja zegara pod Momenty, matchmaking, bot przy braku przeciwnika.
 - Trwałe konto urządzenia, nick, awatar, usuwanie konta ([ADR 0012](adr/0012-nick-awatar-i-usuwanie-konta.md)).
-- Opcjonalne powiązanie konta z Google na Androidzie (#26, [ADR 0013](adr/0013-powiazanie-konta-z-google.md)): gotowe w debug APK i na serwerze testowym, produkcja po pierwszym wgraniu AAB. iOS później.
+- Opcjonalne powiązanie konta z Google na Androidzie (#26, [ADR 0013](adr/0013-powiazanie-konta-z-google.md)): gotowe w debug APK i w wersji ze sklepu, na razie tylko dla użytkowników testowych Google. iOS później.
 - Ranking punktowy: tablice Moment i Szał, zerowane raz w roku, bez lig i sezonów ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Rewanż.
 

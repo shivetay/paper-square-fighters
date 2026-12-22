@@ -35,8 +35,7 @@ oddają też każdemu identyfikator konta Google.
 - Po przełączeniu stary telefon nadal ma dostęp do profilu.
 - Lista znajomych (etap 3) potrzebuje własnego RPC, bo wbudowana jest zamknięta.
 - Każdy klucz podpisujący aplikację wymaga klienta OAuth typu Android w projekcie Google Cloud
-  `paper-square-fighters` i wpisu w `deploy/deploy.sh`. Na produkcji Google ruszy po pierwszym wgraniu AAB,
-  gdy będzie znany klucz sklepu.
+  `paper-square-fighters` i wpisu w `deploy/deploy.sh`. Klucze sklepu są trzy.
 - Debug APK z GitHuba ma stały klucz (`ANDROID_DEBUG_KEYSTORE_BASE64`).
 - Ekran zgody Google jest w trybie testowym: loguje się tylko lista użytkowników testowych. Przed otwarciem dla
   graczy trzeba go opublikować.

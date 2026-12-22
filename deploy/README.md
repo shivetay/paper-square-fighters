@@ -47,5 +47,4 @@ bezpieczeństwa są automatyczne. Porty publikowane przez Dockera omijają ufw, 
 
 - Szyfrowane kopie bazy poza VPS i test odtworzenia (ADR 0002).
 - Szyfrowanie dysku (ADR 0002) i monitoring (ADR 0001).
-- Logowanie Google na produkcji: klient OAuth z kluczem sklepu w `deploy.sh` ([WYDANIE](../docs/WYDANIE.md)).
 - Własna domena: zmiana w `caddy/Caddyfile` i w zmiennych repozytorium.
