@@ -20,7 +20,8 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/tap.ts` | Walidacja wiadomości: tap Momentu, paczka `{n}` Szału, limity, flaga równego tapowania |
 | `server/src/match.ts` | **Mecz autorytatywny**: pętla 10 ticków/s, opcodes, synchronizacja zegara, bot na serwerze |
 | `server/src/ranking.ts` | **Ranking punktowy** (ADR 0011): punkty 3/1/0, rodzaj meczu, limit pary na dobę, zapis tablic w `finish` |
-| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`), leaderboardów `moment_points` i `frenzy_points` (zapis tylko serwer, reset co rok) |
+| `server/src/profile.ts` | **Profil** (ADR 0012): zasady nicku, awatar, usuwanie konta, hooki logowania |
+| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_profile`, `update_profile`, `delete_account`), leaderboardów `moment_points` i `frenzy_points` (zapis tylko serwer, reset co rok) |
 | `server/test/` | Testy zasad (`node:test`) |
 | `server/run-local.ps1` | Lokalny serwer bez Dockera: przenośny PostgreSQL i Nakama w `.local/` |
 | `docker-compose.yml` | To samo w Dockerze |
@@ -28,6 +29,9 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/game/` | Port zasad w Dart (trening offline) |
 | `client/lib/net/nakama_service.dart` | Logowanie, kolejka z botem po 10 s, synchronizacja zegara, tapy |
 | `client/lib/net/server_endpoint.dart` | Porty, TLS i klucz serwera zależnie od adresu |
+| `client/lib/net/account.dart` | Sesja REST konta urządzenia i profil (nick, awatar, usuwanie konta) |
+| `client/lib/net/device_id.dart` | Trwały identyfikator konta w bezpiecznym magazynie |
+| `client/lib/profile_screen.dart` | Ekran profilu: nick i awatar |
 | `client/lib/net/ranking.dart` | Odczyt tablic rankingu (top 100, gracz z sąsiadami) i punktów z `RESULT` |
 | `client/lib/ranking_screen.dart` | Ekran rankingu: rok, zakładki Moment / Frenzy, top 100, własna pozycja |
 | `client/lib/online_screen.dart` | Ekran meczu online (stan tylko z serwera) |
@@ -35,6 +39,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/frenzy_training_screen.dart` | Trening offline w trybie Szał |
 | `client/lib/ui/painters.dart` | Plansza (obrócona tak, by własna baza była na dole) i okrąg Momentu |
 | `client/tool/online_smoke.dart` | Dwóch klientów bez ekranu gra przez serwer |
+| `client/tool/profile_smoke.dart` | Profil na żywym serwerze: nick, próby ominięcia RPC, usunięcie konta |
 | `prototype/` | Prototyp w przeglądarce (`match.js`, `frenzy.js`, `template.html`, `build.mjs`) |
 | `docs/` | Koncepcja, architektura, monetyzacja, roadmapa, konkurencja |
 | `docs/WYDANIE.md`, `docs/opisy-play/` | Proces wydania Android i opisy wersji do Google Play |

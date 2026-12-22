@@ -35,16 +35,16 @@ class MatchMessage {
 
 class NakamaService {
   /// [deviceId] konta; domyślnie nowe konto (narzędzia z kilkoma graczami w jednym procesie).
-  NakamaService(this.host, {String? deviceId}) : deviceId = deviceId ?? newDeviceId();
+  NakamaService(this.host, {Future<String> Function()? deviceId}) : _deviceId = deviceId ?? (() async => newDeviceId());
 
   final String host;
-  final String deviceId;
+  final Future<String> Function() _deviceId;
 
-  /// Prototyp: nowe konto przy każdym uruchomieniu aplikacji, żeby dwie karty przeglądarki były dwoma
-  /// graczami. W jednym uruchomieniu mecze i ranking idą na to samo konto. Etap 2: trwały identyfikator.
-  static final appDeviceId = newDeviceId();
-
-  static String newDeviceId() => 'dev-${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
+  /// Losowy identyfikator konta (128 bitów). Działa jak hasło, więc generator jest kryptograficzny.
+  static String newDeviceId() {
+    final rng = Random.secure();
+    return [for (var i = 0; i < 16; i++) rng.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+  }
 
   late final NakamaBaseClient _client;
   late final NakamaWebsocketClient _socket;
@@ -65,7 +65,7 @@ class NakamaService {
   Future<void> connect() async {
     final server = ServerEndpoint(host);
     _client = server.client();
-    session = await _client.authenticateDevice(deviceId: deviceId, create: true);
+    session = await _client.authenticateDevice(deviceId: await _deviceId(), create: true);
     _socket = NakamaWebsocketClient.init(
       // Osobne gniazdo na każdy mecz: biblioteka trzyma gniazda pod kluczem i oddaje istniejące.
       key: 'match-${DateTime.now().microsecondsSinceEpoch}',

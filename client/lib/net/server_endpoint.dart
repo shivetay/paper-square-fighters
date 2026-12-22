@@ -19,8 +19,11 @@ class ServerEndpoint {
 
   /// Klient API: gRPC na telefonie, REST w przeglądarce. Biblioteka trzyma klientów pod kluczem,
   /// więc kluczem jest adres: po zmianie serwera w ustawieniach nie wraca klient poprzedniego.
-  NakamaBaseClient client() => getNakamaClient(
-      key: host, host: host, ssl: ssl, httpPort: httpPort, grpcPort: grpcPort, serverKey: serverKey);
+  NakamaBaseClient client() {
+    if (serverKey.isEmpty) throw StateError('build without NAKAMA_SERVER_KEY cannot use a public server');
+    return getNakamaClient(
+        key: host, host: host, ssl: ssl, httpPort: httpPort, grpcPort: grpcPort, serverKey: serverKey);
+  }
 
   static bool _isLocal(String host) {
     if (host == 'localhost' || host == '::1') return true;

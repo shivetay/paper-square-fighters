@@ -35,29 +35,34 @@ void main() {
 
   testWidgets('wybór awatara zmienia awatar w pasku', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());
-    await tester.tap(find.bySemanticsLabel('Profile: change avatar'));
+    await tester.tap(find.bySemanticsLabel('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Your avatar'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Avatar: robot'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
     final bar = tester.widget<DoodleAvatar>(find.byType(DoodleAvatar));
     expect(bar.index, avatarNames.indexOf('robot'));
   });
 
-  testWidgets('arkusz awatarów przewija się na niskim ekranie', (tester) async {
+  testWidgets('profil przewija się na niskim ekranie', (tester) async {
     tester.view.physicalSize = const Size(812, 300);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const PaperSquareFightersApp());
-    await tester.tap(find.bySemanticsLabel('Profile: change avatar'));
+    await tester.tap(find.bySemanticsLabel('Profile'));
     await tester.pumpAndSettle();
 
     final last = find.bySemanticsLabel('Avatar: ${avatarNames.last}');
-    await tester.ensureVisible(last);
+    await tester.scrollUntilVisible(last, 80, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byTooltip('Back'), -80, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     final bar = tester.widget<DoodleAvatar>(find.byType(DoodleAvatar));
     expect(bar.index, avatarCount - 1);
@@ -109,13 +114,13 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
-  testWidgets('cele dotyku w arkuszu awatarów i ustawieniach mają co najmniej 48×48', (tester) async {
+  testWidgets('cele dotyku w profilu i ustawieniach mają co najmniej 48×48', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());
-    await tester.tap(find.bySemanticsLabel('Profile: change avatar'));
+    await tester.tap(find.bySemanticsLabel('Profile'));
     await tester.pumpAndSettle();
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
-    await tester.tapAt(const Offset(10, 10)); // zamknij arkusz
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();

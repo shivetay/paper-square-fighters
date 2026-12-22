@@ -1,6 +1,15 @@
 // Punkt wejścia modułu Nakamy.
 // Nakama (JS) wymaga, by każdy rejestrowany handler był nazwaną funkcją najwyższego poziomu.
 import { FRENZY_BOT_TAPS_PER_S } from './frenzy';
+import {
+  afterAuthenticateDevice,
+  beforeAuthenticateDevice,
+  rejectDeleteAccount,
+  rejectRequest,
+  rpcDeleteAccount,
+  rpcGetProfile,
+  rpcUpdateProfile,
+} from './profile';
 import { createLeaderboards } from './ranking';
 import {
   matchInit,
@@ -84,6 +93,43 @@ function InitModule(
   initializer.registerMatchmakerMatched(onMatchmakerMatched);
   initializer.registerRpc('create_challenge', rpcCreateChallenge);
   initializer.registerRpc('create_bot_match', rpcCreateBotMatch);
+  initializer.registerRpc('get_profile', rpcGetProfile);
+  initializer.registerRpc('update_profile', rpcUpdateProfile);
+  initializer.registerRpc('delete_account', rpcDeleteAccount);
+
+  initializer.registerBeforeAuthenticateDevice(beforeAuthenticateDevice);
+  initializer.registerAfterAuthenticateDevice(afterAuthenticateDevice);
+  // Profil i usuwanie konta tylko przez RPC powyżej: wbudowane API ominęłoby filtr nicków i czyszczenie danych.
+  initializer.registerBeforeUpdateAccount(rejectRequest);
+  initializer.registerBeforeDeleteAccount(rejectDeleteAccount);
+  // Loguje tylko konto urządzenia; pozostałe sposoby też pozwalają podać własną nazwę konta.
+  initializer.registerBeforeAuthenticateApple(rejectRequest);
+  initializer.registerBeforeAuthenticateCustom(rejectRequest);
+  initializer.registerBeforeAuthenticateEmail(rejectRequest);
+  initializer.registerBeforeAuthenticateFacebook(rejectRequest);
+  initializer.registerBeforeAuthenticateFacebookInstantGame(rejectRequest);
+  initializer.registerBeforeAuthenticateGameCenter(rejectRequest);
+  initializer.registerBeforeAuthenticateGoogle(rejectRequest);
+  initializer.registerBeforeAuthenticateSteam(rejectRequest);
+  // Dopięcie e-maila zapisałoby dane osobowe, a odpięcie urządzenia osierociłoby konto.
+  initializer.registerBeforeLinkApple(rejectRequest);
+  initializer.registerBeforeLinkCustom(rejectRequest);
+  initializer.registerBeforeLinkDevice(rejectRequest);
+  initializer.registerBeforeLinkEmail(rejectRequest);
+  initializer.registerBeforeLinkFacebook(rejectRequest);
+  initializer.registerBeforeLinkFacebookInstantGame(rejectRequest);
+  initializer.registerBeforeLinkGameCenter(rejectRequest);
+  initializer.registerBeforeLinkGoogle(rejectRequest);
+  initializer.registerBeforeLinkSteam(rejectRequest);
+  initializer.registerBeforeUnlinkApple(rejectRequest);
+  initializer.registerBeforeUnlinkCustom(rejectRequest);
+  initializer.registerBeforeUnlinkDevice(rejectRequest);
+  initializer.registerBeforeUnlinkEmail(rejectRequest);
+  initializer.registerBeforeUnlinkFacebook(rejectRequest);
+  initializer.registerBeforeUnlinkFacebookInstantGame(rejectRequest);
+  initializer.registerBeforeUnlinkGameCenter(rejectRequest);
+  initializer.registerBeforeUnlinkGoogle(rejectRequest);
+  initializer.registerBeforeUnlinkSteam(rejectRequest);
 
   createLeaderboards(nk, logger);
 

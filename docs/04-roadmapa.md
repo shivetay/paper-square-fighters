@@ -17,7 +17,8 @@
 ## Etap 2. Online (2–3 tygodnie)
 
 - Nakama na VPS, mecz autorytatywny, synchronizacja zegara pod Momenty, matchmaking, bot przy braku przeciwnika.
-- Konto urządzenia, nick.
+- Trwałe konto urządzenia, nick, awatar, usuwanie konta ([ADR 0012](adr/0012-nick-awatar-i-usuwanie-konta.md)).
+- Opcjonalne logowanie Google na Androidzie (#26, [ADR 0003](adr/0003-logowanie-konto-urzadzenia-google-apple.md)). iOS później.
 - Ranking punktowy: tablice Moment i Szał, zerowane raz w roku, bez lig i sezonów ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Rewanż.
 

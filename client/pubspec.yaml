@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_secure_storage: ^11.2.0
   flutter_soloud: ^5.6.1
   nakama: ^1.4.0
   shared_preferences: ^2.5.6

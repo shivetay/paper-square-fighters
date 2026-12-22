@@ -26,4 +26,8 @@ void main() {
       expect(e.serverKey, isNot('defaultkey'), reason: host);
     }
   });
+
+  test('budowa bez klucza nie łączy się z serwerem z internetu', () {
+    expect(const ServerEndpoint('game.example.com').client, throwsStateError);
+  });
 }
