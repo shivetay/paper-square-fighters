@@ -36,7 +36,7 @@ Grupa pokazuje tylko graczy i wyniki. Bez czatu.
 
 **Ranking grupy (#81)**
 
-- Liczą się tylko wyzwania rzucone w tej grupie. Nie zmieniają rankingu globalnego.
+- Liczą się tylko wyzwania rzucone w tej grupie i mecze jej turniejów ([ADR 0015](0015-turniej-w-grupie.md)). Nie zmieniają rankingu globalnego.
 - Punkty 3/1/0, osobno Moment i Szał, zerowanie raz w roku, jak w ADR 0011.
 - Ta sama para dostaje punkty najwyżej za 5 meczów na dobę, osobno w każdej grupie i trybie.
 - Odejście z grupy, usunięcie z niej i usunięcie konta kasuje punkty; po powrocie gracz zaczyna od 0. Limit pary

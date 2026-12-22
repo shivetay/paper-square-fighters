@@ -23,6 +23,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/profile.ts` | **Profil** (ADR 0012): zasady nicku, awatar, usuwanie konta, hooki logowania |
 | `server/src/groups.ts` | **Grupy** (ADR 0014): nazwa, kod, członkowie, następca właściciela, RPC |
 | `server/src/group_ranking.ts` | **Ranking grupy** (ADR 0014): punkty z meczów w grupie, limit pary, tabela, kasowanie po wyjściu |
+| `server/src/tournament.ts` | **Turniej w grupie** (ADR 0015): poczekalnia, drabinka, remisy, nieobecni, awans, sprzątanie po graczu |
 | `server/src/google.ts` | Powiązanie konta z Google i przejście na zapisany profil (ADR 0013) |
 | `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_profile`, `update_profile`, `delete_account`, RPC grup), leaderboardów `moment_points` i `frenzy_points` (zapis tylko serwer, reset co rok) |
 | `server/test/` | Testy zasad (`node:test`) |
@@ -40,6 +41,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/ranking_screen.dart` | Ekran rankingu: rok, zakładki Moment / Frenzy, top 100, własna pozycja |
 | `client/lib/net/groups.dart` | RPC grup |
 | `client/lib/groups_screen.dart`, `group_screen.dart` | Lista grup i ekran grupy; kartki z pytaniami w `ui/group_notes.dart` |
+| `client/lib/tournament_screen.dart`, `net/tournament.dart` | Turniej: poczekalnia, drabinka odświeżana co 2 s, samo wejście do swojego meczu |
 | `client/lib/online_screen.dart` | Ekran meczu online (stan tylko z serwera) |
 | `client/lib/training_screen.dart` | Trening offline z botem w telefonie |
 | `client/lib/frenzy_training_screen.dart` | Trening offline w trybie Szał |
@@ -47,6 +49,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/tool/online_smoke.dart` | Dwóch klientów bez ekranu gra przez serwer |
 | `client/tool/profile_smoke.dart` | Profil na żywym serwerze: nick, próby ominięcia RPC, usunięcie konta |
 | `client/tool/groups_smoke.dart` | Grupy na żywym serwerze: role, limity przy równoległych wejściach, próby ominięcia RPC |
+| `client/tool/tournament_smoke.dart` | Turnieje na żywym serwerze: 10 graczy oraz remisy i nieobecny (do 2,5 min) |
 | `prototype/` | Prototyp w przeglądarce (`match.js`, `frenzy.js`, `template.html`, `build.mjs`) |
 | `docs/` | Koncepcja, architektura, monetyzacja, roadmapa, konkurencja |
 | `docs/WYDANIE.md`, `docs/opisy-play/` | Proces wydania Android i opisy wersji do Google Play |
