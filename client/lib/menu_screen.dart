@@ -9,9 +9,11 @@ import 'ads/ad_banner.dart';
 import 'frenzy_training_screen.dart';
 import 'feedback/settings.dart';
 import 'game/frenzy.dart';
+import 'groups_screen.dart';
 import 'net/account.dart';
 import 'net/device_id.dart';
 import 'net/google_token.dart';
+import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
 import 'net/ranking.dart';
 import 'online_screen.dart';
@@ -36,17 +38,17 @@ String defaultHost() {
 /// Precyzja bota offline dla poziomów; te same wartości co BOT_SIGMA_MS w server/src/main.ts.
 const botSigmaMs = {'easy': 140.0, 'normal': 70.0, 'hard': 35.0};
 
-/// Ranking i profil z serwera [host], na jednej sesji konta urządzenia.
-(RankingSource, ProfileSource) nakamaSources(String host) {
+/// Ranking, profil i grupy z serwera [host], na jednej sesji konta urządzenia.
+(RankingSource, ProfileSource, GroupsSource) nakamaSources(String host) {
   final api = NakamaApi(host, appDeviceId.get);
-  return (NakamaRanking(api), NakamaProfile(api));
+  return (NakamaRanking(api), NakamaProfile(api), NakamaGroups(api));
 }
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key, this.sources = nakamaSources});
 
-  /// Źródła rankingu i profilu dla adresu serwera; w testach atrapy.
-  final (RankingSource, ProfileSource) Function(String host) sources;
+  /// Źródła rankingu, profilu i grup dla adresu serwera; w testach atrapy.
+  final (RankingSource, ProfileSource, GroupsSource) Function(String host) sources;
 
   @override
   State<MenuScreen> createState() => _MenuScreenState();
@@ -61,7 +63,7 @@ class _MenuScreenState extends State<MenuScreen> {
 
   /// Własne punkty w wybranym trybie; null = jeszcze nie wiadomo albo brak serwera.
   int? _points;
-  (RankingSource, ProfileSource)? _sources;
+  (RankingSource, ProfileSource, GroupsSource)? _sources;
   String? _sourcesHost;
   int _pointsRequest = 0;
 
@@ -78,7 +80,10 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   /// Źródła dla bieżącego adresu serwera (adres można zmienić w ustawieniach).
-  (RankingSource, ProfileSource) _current() {
+  Widget _tournamentMatch(String matchId, GameMode mode) =>
+      OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: mode, tournamentMatch: matchId);
+
+  (RankingSource, ProfileSource, GroupsSource) _current() {
     final host = _host.text.trim();
     if (_sources == null || _sourcesHost != host) {
       _sources = widget.sources(host);
@@ -168,6 +173,12 @@ class _MenuScreenState extends State<MenuScreen> {
                             // Poziom pokazuje twarz bota, tę samą, którą bot ma potem w meczu.
                             icon: (level, selected) =>
                                 BotAvatar(face: botFaceForLevel[level]!, size: 44, ink: selected ? inkB : pencil),
+                          ),
+                          const SizedBox(height: 14),
+                          InkButton(
+                            label: 'Groups',
+                            seed: 29,
+                            onPressed: () => _open(GroupsScreen(source: _current().$3, mode: _mode, match: _tournamentMatch)),
                           ),
                         ],
                       ),

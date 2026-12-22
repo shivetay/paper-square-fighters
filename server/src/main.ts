@@ -3,6 +3,16 @@
 import { FRENZY_BOT_TAPS_PER_S } from './frenzy';
 import { rpcLinkGoogle, rpcSwitchToGoogle } from './google';
 import {
+  rpcCreateGroup,
+  rpcDeleteGroup,
+  rpcGetGroup,
+  rpcGroupTournament,
+  rpcJoinGroup,
+  rpcLeaveGroup,
+  rpcListGroups,
+  rpcUpdateGroup,
+} from './groups';
+import {
   afterAuthenticateDevice,
   beforeAuthenticateDevice,
   rejectDeleteAccount,
@@ -13,6 +23,7 @@ import {
   rpcUpdateProfile,
 } from './profile';
 import { createLeaderboards } from './ranking';
+import { DUEL_MATCH } from './tournament';
 import {
   matchInit,
   matchJoin,
@@ -23,7 +34,6 @@ import {
   matchTerminate,
 } from './match';
 
-const MATCH_NAME = 'duel';
 /** Precyzja bota (odchylenie tapu w ms) dla poziomów z klienta. */
 const BOT_SIGMA_MS: { [level: string]: number } = { easy: 140, normal: 70, hard: 35 };
 
@@ -44,12 +54,12 @@ function onMatchmakerMatched(
   const mode = entries[0]?.properties?.mode === 'frenzy' ? 'frenzy' : 'moment';
   // Do meczu wejdą tylko sparowani gracze.
   const players = JSON.stringify(entries.map((e) => e.presence.userId));
-  return n.matchCreate(MATCH_NAME, { private: 'false', mode, players });
+  return n.matchCreate(DUEL_MATCH, { private: 'false', mode, players });
 }
 
 // Wyzwanie znajomego: prywatny mecz, klient dostaje matchId do linku.
 function rpcCreateChallenge(_c: nkruntime.Context, _l: nkruntime.Logger, n: nkruntime.Nakama, payload: string): string {
-  return JSON.stringify({ matchId: n.matchCreate(MATCH_NAME, { private: 'true', mode: readMode(payload) }) });
+  return JSON.stringify({ matchId: n.matchCreate(DUEL_MATCH, { private: 'true', mode: readMode(payload) }) });
 }
 
 // Mecz z botem na serwerze (trening albo brak przeciwnika w kolejce). Nie wpływa na ranking.
@@ -68,7 +78,7 @@ function rpcCreateBotMatch(c: nkruntime.Context, _l: nkruntime.Logger, n: nkrunt
   const bot = mode === 'frenzy'
     ? { botTapsPerS: String(FRENZY_BOT_TAPS_PER_S[level]) }
     : { botSigmaMs: String(BOT_SIGMA_MS[level]) };
-  const matchId = n.matchCreate(MATCH_NAME, {
+  const matchId = n.matchCreate(DUEL_MATCH, {
     private: 'true',
     mode,
     ...bot,
@@ -83,7 +93,7 @@ function InitModule(
   nk: nkruntime.Nakama,
   initializer: nkruntime.Initializer,
 ) {
-  initializer.registerMatch(MATCH_NAME, {
+  initializer.registerMatch(DUEL_MATCH, {
     matchInit,
     matchJoinAttempt,
     matchJoin,
@@ -101,6 +111,14 @@ function InitModule(
   initializer.registerRpc('get_nicks', rpcGetNicks);
   initializer.registerRpc('link_google', rpcLinkGoogle);
   initializer.registerRpc('switch_to_google', rpcSwitchToGoogle);
+  initializer.registerRpc('list_groups', rpcListGroups);
+  initializer.registerRpc('get_group', rpcGetGroup);
+  initializer.registerRpc('create_group', rpcCreateGroup);
+  initializer.registerRpc('join_group', rpcJoinGroup);
+  initializer.registerRpc('update_group', rpcUpdateGroup);
+  initializer.registerRpc('leave_group', rpcLeaveGroup);
+  initializer.registerRpc('delete_group', rpcDeleteGroup);
+  initializer.registerRpc('group_tournament', rpcGroupTournament);
 
   initializer.registerBeforeAuthenticateDevice(beforeAuthenticateDevice);
   initializer.registerAfterAuthenticateDevice(afterAuthenticateDevice);
@@ -112,6 +130,23 @@ function InitModule(
   initializer.registerBeforeListFriends(rejectRequest);
   initializer.registerBeforeListFriendsOfFriends(rejectRequest);
   initializer.registerBeforeListGroupUsers(rejectRequest);
+  // Grupy tylko przez RPC powyżej (ADR 0014): wbudowane API ominęłoby filtr nazw, kod i limity, a lista grup zdradza kody.
+  initializer.registerBeforeListGroups(rejectRequest);
+  initializer.registerBeforeListUserGroups(rejectRequest);
+  initializer.registerBeforeCreateGroup(rejectRequest);
+  initializer.registerBeforeUpdateGroup(rejectRequest);
+  initializer.registerBeforeDeleteGroup(rejectRequest);
+  initializer.registerBeforeJoinGroup(rejectRequest);
+  initializer.registerBeforeLeaveGroup(rejectRequest);
+  initializer.registerBeforeAddGroupUsers(rejectRequest);
+  initializer.registerBeforeKickGroupUsers(rejectRequest);
+  initializer.registerBeforeBanGroupUsers(rejectRequest);
+  initializer.registerBeforePromoteGroupUsers(rejectRequest);
+  initializer.registerBeforeDemoteGroupUsers(rejectRequest);
+  // Gra nie ma czatu: bez wejścia na kanał nie da się nic wysłać ani przeczytać.
+  initializer.registerRtBefore('ChannelJoin', rejectRequest);
+  initializer.registerRtBefore('ChannelMessageSend', rejectRequest);
+  initializer.registerBeforeListChannelMessages(rejectRequest);
   // Loguje tylko konto urządzenia; pozostałe sposoby też pozwalają podać własną nazwę konta. Google dopina
   // i przełącza RPC (google.ts).
   initializer.registerBeforeAuthenticateApple(rejectRequest);

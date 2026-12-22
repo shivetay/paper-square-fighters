@@ -358,6 +358,8 @@ Future<T?> showTornPage<T>(BuildContext context,
       builder: (context) => PopScope(
         canPop: allowBack,
         child: SafeArea(
+          // Nad klawiaturą, gdy kartka ma pole tekstowe.
+          minimum: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
           child: Column(
             children: [
               Expanded(

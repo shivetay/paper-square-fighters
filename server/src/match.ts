@@ -1,6 +1,7 @@
 // Autorytatywna pętla meczu 1v1 dla Nakamy. Szczegóły: docs/02-architektura.md
 // Tryb "moment" (domyślny, v1): wzrost automatyczny + pojedyncze tapy w Momentach.
 // Tryb "frenzy" (Szał, ADR 0009): ciągłe tapowanie, jeden tap = jedna kratka.
+import { awardGroupPoints } from './group_ranking';
 import {
   Board,
   Change,
@@ -27,12 +28,14 @@ import {
   rttEstimate,
   validTap,
 } from './tap';
+import { reportPair } from './tournament';
 
 export const TICK_RATE = 10;
 const TICK_MS = 1000 / TICK_RATE;
 const COUNTDOWN_S = 3;
 export const READY_S = 5; // mecz z matchmakera: tyle czasu na „Gotowy!”
 export const LOBBY_TIMEOUT_S = 10; // sparowany gracz nie wszedł do meczu
+export const TOURNAMENT_JOIN_S = 15; // turniej: tyle czasu na wejście do meczu, potem awansuje ten, kto jest
 const FIGHT_S = 30;
 const DISCONNECT_GRACE_S = 5;
 
@@ -94,7 +97,9 @@ interface State {
   final: MomentSpec | null;
   players: { [userId: string]: PlayerSlot };
   private: boolean;
-  kind: MatchKind; // tylko 'ranked' (matchmaker, dwóch ludzi) daje punkty
+  kind: MatchKind; // 'ranked' (matchmaker) daje punkty globalne, 'group' punkty grupy, reszta żadnych
+  tournament: boolean; // mecz pary z drabinki turnieju: wynik wraca do turnieju grupy [groupId]
+  groupId: string; // grupa, w której toczy się mecz; pusta = żadna
   botSigmaMs: number | null; // mecz z botem w Momencie: odchylenie tapu bota w ms
   botTapsPerS: number | null; // mecz z botem w Szale: tempo bota
   openMomentId: number | null; // ogłoszony, jeszcze nierozstrzygnięty Moment: tylko dla niego tap się liczy
@@ -149,6 +154,8 @@ export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: stri
     players: {},
     private: params?.private === 'true',
     kind: 'ranked',
+    tournament: params?.tournament === 'true',
+    groupId: params?.group ?? '',
     botSigmaMs: mode === 'moment' && sigma > 0 ? sigma : null,
     botTapsPerS: mode === 'frenzy' && rate > 0 ? rate : null,
     openMomentId: null,
@@ -156,11 +163,11 @@ export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: stri
     readyCheck: false,
   };
   const vsBot = state.botSigmaMs !== null || state.botTapsPerS !== null;
-  // Potwierdzenie gotowości tylko w meczu z matchmakera (dwóch ludzi), nie z botem i nie w wyzwaniu.
-  state.readyCheck = !state.private && !vsBot;
+  // Potwierdzenie gotowości tylko w meczu z matchmakera (dwóch ludzi), nie z botem, nie w wyzwaniu i nie w grupie.
+  state.readyCheck = !state.private && !vsBot && !state.groupId;
   // Bot zajmuje górę planszy (B), człowiek dołącza jako A.
   if (vsBot) state.players[BOT_ID] = newSlot(null, PLAYER_B);
-  state.kind = matchKind(state.private, vsBot);
+  state.kind = matchKind(state.private, vsBot, state.groupId !== '');
   return { state, tickRate: TICK_RATE, label: JSON.stringify({ mode, kind: state.kind }) };
 }
 
@@ -223,9 +230,19 @@ export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, 
     }
   }
 
-  // Walkower po zbyt długim rozłączeniu.
+  // Turniej: kto nie wszedł na czas, odpada, a rywal awansuje bez punktów, bo mecz się nie odbył.
+  // Do tego czasu pętla działa zwykłym torem, żeby czekający zsynchronizował zegar i miał zmierzony RTT.
+  const waiting = state.tournament && state.phase === 'lobby';
+  if (waiting && elapsed() >= TOURNAMENT_JOIN_S) {
+    const present = Object.keys(state.players).filter((id) => state.players[id].disconnectedAtTick === null);
+    const winner = present.length === 1 ? present[0] : null;
+    reportPair(nk, logger, state.groupId, ctx.matchId ?? '', { winner, end: 'no_show', scores: null, gained: 0 }, now);
+    return drop(d, tick, state, () => false);
+  }
+
+  // Walkower po zbyt długim rozłączeniu; w poczekalni turnieju można jeszcze wrócić.
   for (const s of slots) {
-    if (s.disconnectedAtTick !== null && (tick - s.disconnectedAtTick) / TICK_RATE > DISCONNECT_GRACE_S) {
+    if (!waiting && s.disconnectedAtTick !== null && (tick - s.disconnectedAtTick) / TICK_RATE > DISCONNECT_GRACE_S) {
       if (state.phase === 'lobby') return null;
       return finish(env, d, tick, state, opponent(s.side), 'forfeit');
     }
@@ -485,15 +502,27 @@ function finish(env: Env, d: nkruntime.MatchDispatcher, tick: number, state: Sta
   const ids = Object.keys(state.players);
   const winnerId = ids.find((id) => state.players[id].side === winner) ?? null;
   const result: { winner: string | null; reason: string; points?: PointsResult } = { winner: winnerId, reason };
-  // Ranking (ADR 0011): tylko mecz z matchmakera; finish kończy mecz, więc zapis jest raz na mecz.
-  if (state.kind === 'ranked' && ids.length === 2) {
+  // Ranking globalny (ADR 0011) tylko z matchmakera, ranking grupy (ADR 0014) tylko z meczu w grupie; finish kończy mecz, więc zapis jest raz na mecz.
+  // Remis w turnieju to powtórka albo los, więc nie daje punktów.
+  const replay = state.tournament && winnerId === null;
+  if ((state.kind === 'ranked' || state.kind === 'group') && ids.length === 2 && !replay) {
     const players = ids.map((id) => ({
       userId: id,
       username: state.players[id].presence?.username ?? '',
       flagged: state.players[id].flagged,
     }));
-    const points = awardRankedPoints(env.nk, env.logger, env.ctx.matchId ?? '', state.mode, players, winnerId, Date.now());
+    const matchId = env.ctx.matchId ?? '';
+    const points = state.kind === 'group'
+      ? awardGroupPoints(env.nk, env.logger, matchId, state.groupId, state.mode, players, winnerId, Date.now())
+      : awardRankedPoints(env.nk, env.logger, matchId, state.mode, players, winnerId, Date.now());
     if (points) result.points = points;
+  }
+  if (state.tournament) {
+    const scores: { [userId: string]: number } = {};
+    for (const id of ids) scores[id] = score(state.board, state.players[id].side);
+    const gained = (winnerId && result.points?.[winnerId]?.gained) || 0;
+    reportPair(env.nk, env.logger, state.groupId, env.ctx.matchId ?? '',
+      { winner: winnerId, end: winnerId ? 'match' : 'draw', scores, gained }, Date.now());
   }
   send(d, OP.RESULT, result);
   return null; // kończy mecz

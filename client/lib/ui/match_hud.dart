@@ -650,7 +650,8 @@ enum AfterMatch { menu, next }
 
 /// Kartka po meczu: wynik, sposób, kratki obu stron, w meczu rankingowym [points] („+3 · 42 pts”)
 /// i przyciski „Menu” oraz „Następny mecz”.
-/// Nie zamyka się cofnięciem: gracz wybiera jedno z dwóch. Pod kartką stoi baner reklamowy (ADR 0016).
+/// W turnieju ([tournament]) jest tylko powrót do drabinki. Nie zamyka się cofnięciem.
+/// Pod kartką stoi baner reklamowy (ADR 0016).
 Future<AfterMatch?> showMatchResult(
   BuildContext context, {
   required MatchOutcome outcome,
@@ -660,6 +661,7 @@ Future<AfterMatch?> showMatchResult(
   required Widget myAvatar,
   required Widget rivalAvatar,
   String? points,
+  bool tournament = false,
 }) {
   final (title, color) = matchOutcomeTitle[outcome]!;
   return showTornPage<AfterMatch>(
@@ -703,9 +705,10 @@ Future<AfterMatch?> showMatchResult(
     buttons: [
       Builder(
         builder: (context) =>
-            InkButton(label: 'Menu', width: 84, seed: 43, onPressed: () => Navigator.pop(context, AfterMatch.menu)),
+            InkButton(
+                label: tournament ? 'Bracket' : 'Menu', width: tournament ? 130 : 84, seed: 43, onPressed: () => Navigator.pop(context, AfterMatch.menu)),
       ),
-      Builder(
+      if (!tournament) Builder(
         builder: (context) => InkButton(
             label: 'Next match',
             primary: true,

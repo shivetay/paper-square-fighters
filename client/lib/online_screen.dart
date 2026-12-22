@@ -25,12 +25,15 @@ import 'ui/tap_button.dart';
 
 /// Szybki mecz: kolejka, a bez przeciwnika mecz z botem na serwerze.
 class OnlineScreen extends StatefulWidget {
-  const OnlineScreen({super.key, required this.host, this.avatar = 0, this.mode = GameMode.moment});
+  const OnlineScreen({super.key, required this.host, this.avatar = 0, this.mode = GameMode.moment, this.tournamentMatch});
 
   final String host;
 
   /// Moment albo Szał (ADR 0009): osobne kolejki matchmakera.
   final GameMode mode;
+
+  /// Mecz z drabinki turnieju (ADR 0015); null = szybki mecz z kolejki.
+  final String? tournamentMatch;
 
   /// Awatar gracza wybrany w menu.
   final int avatar;
@@ -96,11 +99,19 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     try {
       await net.connect();
       _sub = net.messages.listen(_onMessage);
-      await _search('10 s, then a bot match');
+      final tournamentMatch = widget.tournamentMatch;
+      if (tournamentMatch == null) {
+        await _search('10 s, then a bot match');
+      } else {
+        setState(() => status = 'They have 15 s to join');
+        await net.joinExisting(tournamentMatch);
+      }
     } catch (e) {
       // Graczowi bez adresu serwera i treści wyjątku; szczegóły tylko w konsoli buildu debug.
       if (kDebugMode) debugPrint('Nakama: $e');
       if (!mounted) return;
+      // Spóźniony do meczu turnieju: drabinka pokaże, co dalej, i zgłosi brak sieci.
+      if (widget.tournamentMatch != null) return Navigator.pop(context);
       setState(() => status = '');
       await showTornNote(context, title: 'No connection', message: 'Could not connect to the server. Try again in a moment.');
       if (mounted) Navigator.pop(context); // bez serwera nie ma meczu: wracamy do menu
@@ -126,6 +137,10 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       readyIds = {};
       _readySent = false;
     });
+    if (widget.tournamentMatch != null) {
+      Navigator.pop(context); // rywal nie wszedł: drabinka pokaże awans
+      return;
+    }
     if (requeue.contains(net.userId)) {
       phase = 'lobby';
       try {
@@ -207,16 +222,25 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
 
   Future<void> _showResult(MatchOutcome result, String reason, String? points) async {
     if (!mounted) return;
+    final tournament = widget.tournamentMatch != null;
+    // Następny mecz turnieju może już czekać, więc kartka sama wraca do drabinki.
+    if (tournament) {
+      _resultCard = Timer(const Duration(seconds: 4), () {
+        if (mounted) Navigator.pop(context, AfterMatch.menu);
+      });
+    }
     final choice = await showMatchResult(
       context,
       outcome: result,
-      how: matchHowText[reason] ?? '',
+      how: tournament && result == MatchOutcome.draw ? 'a rematch, or a draw by lot' : matchHowText[reason] ?? '',
       myScore: scores[me == playerA ? 0 : 1],
       theirScore: scores[me == playerA ? 1 : 0],
       myAvatar: DoodleAvatar(index: widget.avatar, size: 44),
       rivalAvatar: _rivalAvatar(44),
       points: points,
+      tournament: tournament,
     );
+    _resultCard?.cancel();
     if (!mounted) return;
     if (choice == AfterMatch.next) {
       // „Następny mecz” online: nowe wyszukiwanie w kolejce. Rewanż z tym samym rywalem to etap 2.
@@ -349,6 +373,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
           Positioned.fill(
             child: SearchCard(
               timeMs: DateTime.now().millisecondsSinceEpoch,
+              title: widget.tournamentMatch == null ? 'Looking for an opponent…' : 'Waiting for your opponent…',
               status: status,
               onCancel: () => Navigator.pop(context),
               footer: const AdBanner(), // nigdy na karcie gotowości ani w meczu (ADR 0016)

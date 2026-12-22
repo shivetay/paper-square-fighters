@@ -22,6 +22,9 @@ Reklamy są dokładnie w czterech miejscach i nie dają nagród. Są widoczne, a
    nie wstrzymuje.
 4. **Szukanie rywala:** baner na dole, z dala od „Cancel”, tylko w fazie `lobby`.
 
+Mecz turnieju ([ADR 0015](0015-turniej-w-grupie.md)) używa tych samych ekranów czekania i wyniku, więc ma te same
+banery. Ekrany grup i drabinka reklam nie mają.
+
 - **Przy szukaniu rywala tylko baner.** Mecz może znaleźć się w każdej chwili, a gracz ma 5 s na „Ready!”
   ([ADR 0006](0006-potwierdzenie-gotowosci-przed-meczem.md)). Reklama na środku zasłoniłaby kartkę gotowości.
 - **Po meczu reklama pojawia się 1,5 s po wejściu kartki.** Kartka wchodzi 800 ms po końcu meczu, a gracz Szału może

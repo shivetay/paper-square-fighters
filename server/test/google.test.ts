@@ -61,6 +61,7 @@ function fake(accounts: FakeAccount[], env: { [k: string]: string } = { GOOGLE_L
       if (displayName != null) get(id).displayName = displayName;
       if (avatarUrl != null) get(id).avatarUrl = avatarUrl;
     },
+    userGroupsList: () => ({}), // bez grup
     accountDeleteId: (id: string) => accounts.splice(accounts.indexOf(get(id)), 1),
     usersGetId: (ids: string[]) => accounts.filter((a) => ids.includes(a.userId)).map((a) => ({ ...a })),
     storageRead: () => [],
