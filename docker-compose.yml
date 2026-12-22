@@ -23,7 +23,7 @@ services:
       - >
         /nakama/nakama migrate up --database.address postgres:localdb@postgres:5432/nakama &&
         exec /nakama/nakama --name nakama1 --database.address postgres:localdb@postgres:5432/nakama
-        --runtime.js_entrypoint index.js --logger.level DEBUG --matchmaker.interval_sec 2
+        --runtime.js_entrypoint index.js --logger.level DEBUG --matchmaker.interval_sec 2 --runtime.env ENERGY=on
     volumes:
       - ./server/build:/nakama/data/modules
     ports:

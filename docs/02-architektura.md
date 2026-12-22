@@ -96,6 +96,14 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Matchmaking bez rankingu: pierwszy wolny rywal z kolejki (#15). Po 10 s bot.
 - Brak sezonów i lig. Glicko-2 i dobór po ratingu odrzucone.
 
+## Energia
+
+- Szybki mecz z człowiekiem kosztuje 1 z 25, jedna wraca co 20 minut ([ADR 0017](adr/0017-energia.md)). Limit działa na serwerze z `--runtime.env ENERGY=on`.
+- `get_energy` → `{enabled: true, energy, max, nextInMs}` albo `{enabled: false}`, gdy serwer nie ma limitu.
+- Wejście do kolejki bez energii serwer odrzuca. Opłatę pobiera pętla meczu na starcie odliczania, od obu graczy w jednej transakcji.
+- Stan leży w storage gracza (kolekcja `energy`, bez odczytu i zapisu dla klienta).
+- Klient nie zapisuje ani nie kasuje storage: serwer odrzuca `WriteStorageObjects` i `DeleteStorageObjects`.
+
 ## Grupy, znajomi i wyzwania
 
 - **Grupy** ([ADR 0014](adr/0014-grupy-graczy.md)): gracz zakłada grupę albo wchodzi kodem; do 10 członków, do 5 grup na gracza. Grupa pokazuje tylko graczy i wyniki, bez czatu. RPC (tożsamość z sesji, grupa widoczna tylko dla członków):
@@ -139,6 +147,7 @@ server/
   src/moment.ts          ocena tapu i rozstrzyganie Momentu (czysta logika)
   src/board.ts           zasady planszy (czysta logika, testowalna)
   src/frenzy.ts          zasady trybu Szał (czysta logika)
+  src/energy.ts          energia: odnawianie, opłata za mecz
   src/groups.ts          grupy graczy: kod, członkowie, właściciel
   src/group_ranking.ts   punkty i tabela grupy
   src/tournament.ts      turniej w grupie: poczekalnia, drabinka, awans

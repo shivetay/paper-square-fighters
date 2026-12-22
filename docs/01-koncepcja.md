@@ -17,7 +17,7 @@ Dalej opisany jest tryb Moment. Zasady Szału są w sekcji [Tryb Szał](#tryb-sz
 
 1. **Jeden przycisk, jeden tap.** Gracz nie spamuje. Każdy tap ma znaczenie i gracz widzi jego skutek. Dotyczy trybu Moment. Szał to świadomy wyjątek w osobnym trybie ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)).
 2. **Krótko.** 30–40 sekund na mecz. Od otwarcia aplikacji do pierwszego tapu poniżej 10 sekund.
-3. **Uczciwie.** Brak ulepszeń, brak power-upów, brak przewagi za pieniądze. Wynik zależy tylko od wyczucia.
+3. **Uczciwie.** Brak ulepszeń, brak power-upów, brak przewagi w meczu za pieniądze. Wynik zależy tylko od wyczucia. Dokupiona energia daje więcej meczów rankingowych, z dziennym limitem ([ADR 0017](adr/0017-energia.md)).
 4. **Rywalizacja.** Globalny ranking i wyzwania znajomych dają powód, żeby wrócić.
 5. **Estetyka zeszytu.** Kratka, długopis, ołówek, bazgroły na marginesie.
 
@@ -160,7 +160,7 @@ Alternatywny tryb z ciągłym tapowaniem, wygrywa szybszy palec. Zasady: [ADR 00
 ## Czego świadomie nie robimy
 
 - Ulepszeń, statystyk postaci, power-upów, mnożników za pieniądze.
-- Energii czy limitu meczów.
+- Limitu na trening, boty, grupy i turnieje. Energię kosztuje tylko szybki mecz z człowiekiem: 25 na start, jedna wraca co 20 minut ([ADR 0017](adr/0017-energia.md)).
 - Trybów, które wymagają czytania instrukcji.
 
 ## Ryzyko projektowe

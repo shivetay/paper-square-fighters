@@ -33,6 +33,11 @@ class MatchMessage {
   final Map<String, dynamic> body;
 }
 
+/// Serwer nie wpuścił do kolejki: brak energii (ADR 0017).
+class QueueRefused implements Exception {
+  const QueueRefused();
+}
+
 class NakamaService {
   /// [deviceId] konta; domyślnie nowe konto (narzędzia z kilkoma graczami w jednym procesie).
   NakamaService(this.host, {Future<String> Function()? deviceId}) : _deviceId = deviceId ?? (() async => newDeviceId());
@@ -84,6 +89,7 @@ class NakamaService {
   }
 
   /// Szybki mecz: kolejka trybu [mode], a bez przeciwnika po [wait] mecz z botem na serwerze.
+  /// Rzuca [QueueRefused], gdy serwer odmówi wejścia do kolejki.
   Future<bool> findMatch({GameMode mode = GameMode.moment, Duration wait = const Duration(seconds: 10)}) async {
     final matched = Completer<String>();
     final sub = _socket.onMatchmakerMatched.listen((m) {
@@ -92,6 +98,11 @@ class NakamaService {
     // Osobna kolejka na tryb: dobiera tylko zgłoszenia z tym samym `mode`.
     final ticket = await _socket.addMatchmaker(
         minCount: 2, maxCount: 2, query: '+properties.mode:${mode.name}', stringProperties: {'mode': mode.name});
+    // Biblioteka nie zgłasza błędu, gdy serwer odmówi: zwraca wtedy pusty bilet.
+    if (ticket.ticket.isEmpty) {
+      await sub.cancel();
+      throw const QueueRefused();
+    }
     String id;
     var vsBot = false;
     try {
