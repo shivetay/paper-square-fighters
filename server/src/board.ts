@@ -55,8 +55,8 @@ const isBase = (b: Board, [x, y]: Cell) =>
 
 /**
  * Wybiera kratkę, którą zajmie gracz p, albo null.
- * attack=true: kratki przeciwnika mają pierwszeństwo (wygrany Moment, tryb Szał).
- * attack=false: tylko puste kratki (wzrost automatyczny w trybie Moment), rzędami od bazy.
+ * attack=true: kratki przeciwnika mają pierwszeństwo (wygrany Moment).
+ * attack=false: tylko puste kratki, rzędami od bazy (wzrost automatyczny w Momencie, wypełnianie w Szale).
  */
 export function pickTarget(b: Board, p: Owner, attack = true): Cell | null {
   const opp = opponent(p);
@@ -154,7 +154,7 @@ function claimAt(b: Board, p: Owner, target: Cell): Change[] {
   return changes;
 }
 
-/** Wzrost automatyczny (tryb Moment): jedna pusta kratka. */
+/** Jedna pusta kratka: wzrost automatyczny (Moment) albo tap przy wypełnianiu kartki (Szał). */
 export const grow = (b: Board, p: Owner): Change[] => claim(b, p, false);
 
 /**
@@ -184,8 +184,34 @@ export function claimMany(b: Board, p: Owner, n: number): Change[] {
   return out;
 }
 
-/** Tryb Szał: jeden tap = jedna kratka. */
-export const applyTap = claim;
+/**
+ * Kratki, którymi szpica gracza p otacza bazę przeciwnika, po kolei: obok czubka i obok bazy,
+ * najpierw z lewej (z perspektywy gracza), potem z prawej.
+ */
+function siege(b: Board, p: Owner): Cell[] {
+  const [x, oy] = b.bases[opponent(p)];
+  const dir = oy < b.bases[p][1] ? -1 : 1;
+  return [[x + dir, oy - dir], [x + dir, oy], [x - dir, oy - dir], [x - dir, oy]];
+}
+
+/**
+ * Szpica w Szale (ADR 0020), przeciąganie liny: tap gracza p przesuwa front w środkowej kolumnie
+ * o jedną kratkę w stronę bazy przeciwnika, a pod bazą zajmuje kolejną kratkę wokół niej. Obie szpice
+ * idą tą samą drogą, więc gdy rywal otacza bazę gracza p, tap najpierw odbiera ostatnią z tych kratek.
+ */
+export function claimSpike(b: Board, p: Owner): Change[] {
+  const opp = opponent(p);
+  const lost = siege(b, opp).filter((c) => get(b, c) === opp).pop();
+  if (lost) return claimAt(b, p, lost);
+  const [x, y] = b.bases[p];
+  const oy = b.bases[opp][1];
+  const dir = oy < y ? -1 : 1;
+  for (let cy = y + dir; cy !== oy; cy += dir) {
+    if (get(b, [x, cy]) !== p) return claimAt(b, p, [x, cy]);
+  }
+  const next = siege(b, p).filter((c) => get(b, c) !== p)[0];
+  return next ? claimAt(b, p, next) : [];
+}
 
 /** Kratki gracza p, które straciły połączenie z jego bazą. */
 function cutOff(b: Board, p: Owner): Cell[] {

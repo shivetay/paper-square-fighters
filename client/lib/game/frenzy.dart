@@ -1,4 +1,4 @@
-// Tryb Szał: port server/src/frenzy.ts (ADR 0009). Używany w treningu offline; online liczy serwer.
+// Tryb Szał: port server/src/frenzy.ts (ADR 0009 i 0020). Używany w treningu offline; online liczy serwer.
 
 import 'board.dart';
 import 'moment.dart' show rng;
@@ -24,9 +24,22 @@ int frenzyFirst(int seed, int tick, int tapsA, int tapsB) {
   return rng((seed + tick) & 0xffffffff)() < 0.5 ? playerA : playerB;
 }
 
+/// Czy gracze już się spotkali. Włącza się raz, gdy znika ostatnia pusta kratka, i zostaje do końca
+/// meczu: kratki odcięte przez szpicę są puste, ale nie cofają meczu do wypełniania.
+class Clash {
+  bool on = false;
+}
+
+/// Jedna kratka z tapu: przed spotkaniem pusta, rzędami od bazy, po spotkaniu szpica.
+/// Gracz odcięty od ostatnich pustych kratek też już pcha szpicę, żeby tap nie przepadł.
+void _frenzyCell(Board b, int side, Clash clash) {
+  if (clash.on || !b.grow(side)) b.claimSpike(side);
+  if (!b.cells.contains(empty)) clash.on = true;
+}
+
 /// Rozlicza tapy obu graczy z jednego ticku: naprzemiennie od [first], każdy tap to jedna kratka
-/// (w dogrywce dwie) przez claim, nie claimMany. Nokaut przerywa rozliczanie: dalsze tapy przepadają.
-void frenzyTick(Board b, int tapsA, int tapsB, int first, {required bool overtime}) {
+/// (w dogrywce dwie). Zmienia planszę i [clash]. Nokaut przerywa rozliczanie: dalsze tapy przepadają.
+void frenzyTick(Board b, int tapsA, int tapsB, int first, {required bool overtime, required Clash clash}) {
   final left = {playerA: tapsA, playerB: tapsB};
   final perTap = overtime ? frenzyOvertimeCells : 1;
   var side = first;
@@ -34,7 +47,7 @@ void frenzyTick(Board b, int tapsA, int tapsB, int first, {required bool overtim
     if (left[side]! > 0) {
       left[side] = left[side]! - 1;
       for (var k = 0; k < perTap; k++) {
-        b.claim(side);
+        _frenzyCell(b, side, clash);
         if (b.isKnockedOut(opponentOf(side))) return;
       }
     }
@@ -89,6 +102,7 @@ class FrenzyMatch {
   final num botTapsPerS;
   final double Function() random;
   final board = Board();
+  final _clash = Clash();
 
   bool overtime = false;
   FrenzyVerdict? result;
@@ -116,7 +130,7 @@ class FrenzyMatch {
     _botCarry = bot.carry;
     final mine = _pending;
     _pending = 0;
-    frenzyTick(board, mine, bot.taps, frenzyFirst(seed, _tick, mine, bot.taps), overtime: overtime);
+    frenzyTick(board, mine, bot.taps, frenzyFirst(seed, _tick, mine, bot.taps), overtime: overtime, clash: _clash);
     final v = frenzyVerdict(board, overtime: overtime, elapsedMs: phaseMs);
     if (v == FrenzyVerdict.overtime) {
       overtime = true;

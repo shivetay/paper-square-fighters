@@ -1,7 +1,8 @@
-// Tryb Szał: ciągłe tapowanie, jeden tap = jedna kratka według reguły ataku.
-// Czysta logika, bez Nakamy. Zasady: docs/01-koncepcja.md#tryb-szał i ADR 0009.
+// Tryb Szał: ciągłe tapowanie, jeden tap = jedna kratka. Najpierw gracze wypełniają kartkę,
+// potem przepychają szpicę na środku.
+// Czysta logika, bez Nakamy. Zasady: docs/01-koncepcja.md#tryb-szał, ADR 0009 i ADR 0020.
 import type { Board, Change, Owner } from './board';
-import { claim, isKnockedOut, opponent, PLAYER_A, PLAYER_B, score } from './board';
+import { claimSpike, EMPTY, grow, isKnockedOut, opponent, PLAYER_A, PLAYER_B, score } from './board';
 import { rng } from './moment';
 
 export const FRENZY_FIGHT_MS = 30_000;
@@ -22,10 +23,27 @@ export function frenzyFirst(seed: number, tick: number, tapsA: number, tapsB: nu
 }
 
 /**
- * Rozlicza tapy obu graczy z jednego ticku: naprzemiennie od [first], każdy tap to jedna kratka
- * (w dogrywce dwie) przez claim, nie claimMany. Nokaut przerywa rozliczanie: dalsze tapy przepadają.
+ * Czy gracze już się spotkali. Włącza się raz, gdy znika ostatnia pusta kratka, i zostaje do końca
+ * meczu: kratki odcięte przez szpicę są puste, ale nie cofają meczu do wypełniania.
  */
-export function frenzyTick(b: Board, taps: [number, number], first: Owner, overtime: boolean): Change[] {
+export interface Clash {
+  on: boolean;
+}
+
+/** Jedna kratka z tapu: przed spotkaniem pusta, rzędami od bazy, po spotkaniu szpica. */
+function frenzyCell(b: Board, side: Owner, clash: Clash): Change[] {
+  const filled = clash.on ? [] : grow(b, side);
+  // Gracz odcięty od ostatnich pustych kratek też już pcha szpicę, żeby tap nie przepadł.
+  const changes = filled.length ? filled : claimSpike(b, side);
+  if (b.cells.indexOf(EMPTY) < 0) clash.on = true;
+  return changes;
+}
+
+/**
+ * Rozlicza tapy obu graczy z jednego ticku: naprzemiennie od [first], każdy tap to jedna kratka
+ * (w dogrywce dwie). Zmienia planszę i [clash]. Nokaut przerywa rozliczanie: dalsze tapy przepadają.
+ */
+export function frenzyTick(b: Board, taps: [number, number], first: Owner, overtime: boolean, clash: Clash): Change[] {
   const left: { [side: number]: number } = { [PLAYER_A]: taps[0], [PLAYER_B]: taps[1] };
   const perTap = overtime ? FRENZY_OVERTIME_CELLS : 1;
   const changes: Change[] = [];
@@ -34,7 +52,7 @@ export function frenzyTick(b: Board, taps: [number, number], first: Owner, overt
     if (left[side] > 0) {
       left[side]--;
       for (let k = 0; k < perTap; k++) {
-        changes.push(...claim(b, side));
+        changes.push(...frenzyCell(b, side, clash));
         if (isKnockedOut(b, opponent(side))) return changes;
       }
     }
