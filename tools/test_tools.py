@@ -116,10 +116,10 @@ class PlayUploadTest(unittest.TestCase):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             play_upload.main(["--aab", __file__, "--track", "production"])
 
-    def test_missing_key_is_warning(self) -> None:
-        with mock.patch.dict("os.environ", {"PLAY_SERVICE_ACCOUNT_JSON": ""}), redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(play_upload.main(["--aab", __file__]), 0)
-        self.assertIn("pomijam", out.getvalue())
+    def test_missing_token_fails(self) -> None:
+        with mock.patch.dict("os.environ", {"PLAY_ACCESS_TOKEN": ""}), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(play_upload.main(["--aab", __file__]), 1)
+        self.assertIn("::error::", out.getvalue())
 
     def test_dry_run_prints_body(self) -> None:
         with redirect_stdout(io.StringIO()) as out:

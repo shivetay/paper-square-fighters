@@ -8,11 +8,9 @@ tylko pl-PL. Przy błędzie edycja jest usuwana, więc w Play Console nic nie zo
 
   python3 tools/play_upload.py --aab build/psf-0.1.0.aab --notes build/notes.md \\
     --player-notes docs/opisy-play/0.1.0.md
-  python3 tools/play_upload.py ... --dry-run   # wypisuje wydanie, bez sieci i bez klucza
+  python3 tools/play_upload.py ... --dry-run   # wypisuje wydanie, bez sieci i bez tokenu
 
-Klucz konta usługi: zawartość JSON w zmiennej PLAY_SERVICE_ACCOUNT_JSON (sekret środowiska
-`google-play`) albo ścieżka w --key (lokalnie, poza repozytorium).
-Bez klucza skrypt kończy się ostrzeżeniem i kodem 0.
+Dostęp: krótki token konta usługi w zmiennej PLAY_ACCESS_TOKEN (w CI z logowania bez klucza, docs/WYDANIE.md).
 Biblioteki Google: pip install -r tools/requirements-play.txt.
 """
 from __future__ import annotations
@@ -31,7 +29,6 @@ STATUSES = ("completed", "draft")
 # sekcja pliku z opisem dla graczy → języki w sklepie
 NOTES_LANGUAGES = {"pl": ("pl-PL",), "en": ("en-US", "en-GB")}
 NOTES_LIMIT = 500  # limit Google na „Co nowego” w jednym języku
-SCOPES = ["https://www.googleapis.com/auth/androidpublisher"]
 
 _MD_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 _AUTOLINK = re.compile(r"<(?:https?|ftp)://[^>]*>")
@@ -96,21 +93,11 @@ def release_body(track: str, version_code: int, notes: dict[str, str], status: s
     return {"track": track, "releases": [release]}
 
 
-def load_key(key_path: str | None) -> dict[str, Any] | None:
-    """Dane konta usługi z --key albo PLAY_SERVICE_ACCOUNT_JSON; None, gdy nie ma żadnego."""
-    if key_path:
-        with open(key_path, encoding="utf-8") as f:
-            return json.load(f)
-    raw = os.environ.get("PLAY_SERVICE_ACCOUNT_JSON", "").strip()
-    return json.loads(raw) if raw else None
-
-
-def build_service(info: dict[str, Any]) -> Any:
-    from google.oauth2 import service_account
+def build_service(token: str) -> Any:
+    from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
 
-    creds = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
-    return build("androidpublisher", "v3", credentials=creds, cache_discovery=False)
+    return build("androidpublisher", "v3", credentials=Credentials(token), cache_discovery=False)
 
 
 def upload(service: Any, package: str, aab: str, track: str, notes: dict[str, str], status: str,
@@ -154,7 +141,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--status", choices=STATUSES, default="completed")
     parser.add_argument("--name", help="nazwa wydania w Play Console (domyślnie nadaje ją Google)")
     parser.add_argument("--package", default=PACKAGE)
-    parser.add_argument("--key", help="plik JSON konta usługi (zamiast PLAY_SERVICE_ACCOUNT_JSON)")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
@@ -180,17 +166,13 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(body, ensure_ascii=False, indent=2))
         return 0
 
-    try:
-        info = load_key(args.key)
-    except (OSError, json.JSONDecodeError) as err:
-        print(f"::error::Nie da się wczytać klucza konta usługi: {type(err).__name__}")
+    token = os.environ.get("PLAY_ACCESS_TOKEN", "")
+    if not token:
+        print("::error::Brak PLAY_ACCESS_TOKEN")
         return 1
-    if info is None:
-        print("::warning::Brak sekretu PLAY_SERVICE_ACCOUNT_JSON: pomijam wgranie do Google Play")
-        return 0
 
     try:
-        service = build_service(info)
+        service = build_service(token)
         version_code = upload(service, args.package, args.aab, args.track, notes, args.status, args.name)
     except Exception as err:  # noqa: BLE001 - każdy błąd API kończy job czytelnym komunikatem
         print(f"::error::Nie udało się wgrać AAB do Google Play: {describe_error(err)}")
