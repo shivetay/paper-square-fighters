@@ -6,8 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
-// ignore: implementation_imports
-import 'package:google_mobile_ads/src/ad_instance_manager.dart' show instanceManager;
 import 'package:paper_square_fighters/ads/ad_banner.dart';
 import 'package:paper_square_fighters/ads/game_ads.dart';
 import 'package:paper_square_fighters/frenzy_training_screen.dart';
@@ -21,31 +19,7 @@ import 'package:paper_square_fighters/ui/lobby_cards.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
 import 'package:paper_square_fighters/ui/notebook.dart' show TornPagePainter;
 
-/// Udaje natywną stronę google_mobile_ads: zapisuje wywołania i odsyła zdarzenia reklam.
-class FakeSdk {
-  final calls = <MethodCall>[];
-
-  TestDefaultBinaryMessenger get _messenger => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-
-  void install() {
-    _messenger.setMockMethodCallHandler(instanceManager.channel, (call) async {
-      calls.add(call);
-      if (call.method == 'MobileAds#initialize') return InitializationStatus(const {});
-      return null;
-    });
-    _messenger.setMockMethodCallHandler(SystemChannels.platform_views, (call) async => null);
-  }
-
-  int count(String method) => calls.where((c) => c.method == method).length;
-
-  int lastId(String method) => (calls.lastWhere((c) => c.method == method).arguments as Map)['adId'] as int;
-
-  Future<void> send(int adId, String event, [Map<String, Object?> extra = const {}]) => _messenger.handlePlatformMessage(
-      instanceManager.channel.name,
-      instanceManager.channel.codec.encodeMethodCall(
-          MethodCall('onAdEvent', <String, Object?>{'adId': adId, 'eventName': event, ...extra})),
-      (_) {});
-}
+import 'fake_ads_sdk.dart';
 
 class OfflineProfile implements ProfileSource {
   @override

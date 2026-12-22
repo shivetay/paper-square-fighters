@@ -91,7 +91,7 @@ Nagrodę przyznaje serwer: Google wywołuje endpoint Nakamy (SSV), a serwer spra
 
 - **Start: Google AdMob.** Najprostsza integracja (`google_mobile_ads` we Flutterze), dobre stawki w Polsce.
 - **Po ok. 1 000+ aktywnych graczy dziennie: mediacja AppLovin MAX** (lub AdMob mediation) z kilkoma sieciami (AppLovin, Unity Ads, Meta Audience Network, Mintegral). Licytacja sieci między sobą podnosi przychód.
-- RODO/ATT: formularz zgody (Google UMP SDK) w UE, okno App Tracking Transparency na iOS.
+- RODO/ATT: formularz zgody (Google UMP SDK) w UE przed startem SDK, tylko reklamy niespersonalizowane ([ADR 0018](adr/0018-zgoda-na-reklamy.md)). Okno App Tracking Transparency na iOS do rozstrzygnięcia.
 - Gra **nie** jest skierowana do dzieci (13+), żeby uniknąć ograniczeń reklam rodzinnych. Przy oznaczeniu „dla dzieci” zmienia się cały model.
 
 ## Realistyczne oczekiwania
@@ -102,7 +102,7 @@ Nagrodę przyznaje serwer: Google wywołuje endpoint Nakamy (SSV), a serwer spra
 
 ## Kolejność wdrażania
 
-Cztery miejsca na reklamy bez nagród są już w buildzie debug z testowymi reklamami Google; w wersji ze sklepu ruszą po formularzu zgody, polityce prywatności i prawdziwych identyfikatorach ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
+Cztery miejsca na reklamy bez nagród są już w buildzie debug z testowymi reklamami Google; formularz zgody i polityka prywatności są gotowe ([ADR 0018](adr/0018-zgoda-na-reklamy.md)), a w wersji ze sklepu reklamy ruszą po dodaniu prawdziwych identyfikatorów ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
 
 1. Prototyp i beta: zero monetyzacji, mierzymy zabawę i retencję.
 2. Wydanie miękkie (1–2 kraje): edytor kolorów, kilka narzędzi, reklama nagradzana „skrzynka dnia”.

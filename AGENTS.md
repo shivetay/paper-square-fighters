@@ -32,7 +32,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `docker-compose.yml` | To samo w Dockerze |
 | `deploy/` | Serwery na VPS: produkcja i testy, Caddy (HTTPS), skrypt wdrożenia; opis w `deploy/README.md` |
 | `client/lib/game/` | Port zasad w Dart (trening offline) |
-| `client/lib/ads/` | Reklamy AdMob: start SDK i banery w czterech miejscach ([ADR 0016](docs/adr/0016-reklamy-w-czterech-miejscach.md)); tylko build debug |
+| `client/lib/ads/` | Reklamy AdMob: zgoda gracza ([ADR 0018](docs/adr/0018-zgoda-na-reklamy.md)), start SDK i banery w czterech miejscach ([ADR 0016](docs/adr/0016-reklamy-w-czterech-miejscach.md)); tylko build debug |
 | `client/lib/net/nakama_service.dart` | Logowanie, kolejka z botem po 10 s, synchronizacja zegara, tapy |
 | `client/lib/net/server_endpoint.dart` | Porty, TLS i klucz serwera zależnie od adresu |
 | `client/lib/net/account.dart` | Sesja REST konta urządzenia i profil (nick, awatar, Google, usuwanie konta) |
