@@ -100,12 +100,13 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 
 - **Grupy** ([ADR 0014](adr/0014-grupy-graczy.md)): gracz zakłada grupę albo wchodzi kodem; do 10 członków, do 5 grup na gracza. Grupa pokazuje tylko graczy i wyniki, bez czatu. RPC (tożsamość z sesji, grupa widoczna tylko dla członków):
   - `list_groups` → `{groups: [{id, name, members, owner}]}`.
-  - `get_group` `{id}`, `create_group` `{name}`, `join_group` `{code}`, `update_group` `{id, name | newCode | kick}` (tylko właściciel) → `{id, name, code, owner, members: [{userId, nick}]}`.
+  - `get_group` `{id}`, `create_group` `{name}`, `join_group` `{code}`, `update_group` `{id, name | newCode | kick}` (tylko właściciel) → `{id, name, code, owner, members: [{userId, nick}], ranking, tournaments}`.
   - `leave_group` `{id}`, `delete_group` `{id}` (tylko właściciel) → `{}`.
   - Odmowa: `{error: invalid | profanity | limit | full | not_found | not_owner}`.
 - Wbudowane API grup i czatu Nakamy jest zamknięte.
 - **Ranking grupy**: `get_group` zwraca `ranking: {moment, frenzy: [{userId, points, wins}]}` w kolejności miejsc. Punkty zapisuje tylko serwer na koniec meczu z parametrem `group` (kolekcja `group_points`, jeden obiekt na tryb i grupę, bez odczytu dla klienta). Taki mecz nie zmienia rankingu globalnego.
-- Mecz z parametrem `group` utworzą wyzwania w grupie (#80, jeszcze niezrobione); do tego czasu tabele są puste.
+- **Turniej w grupie** ([ADR 0015](adr/0015-turniej-w-grupie.md)): RPC `group_tournament` `{id, action?: create | join | leave | start, mode?}` → `{current, last, nicks}`; bez `action` tylko odczyt, klient woła go co 2 s. Odmowa: `{error: busy | no_tournament | started | not_creator | too_few | invalid | not_found}`. Stan leży w kolekcji `group_tournaments` (jeden obiekt na grupę, bez odczytu dla klienta). Mecze par tworzy serwer z parametrami `group` i `tournament`; `matchId` dostaje tylko para, która go gra. Mecz czeka na obu graczy 15 s (SYNC i PING działają już wtedy) i sam zgłasza wynik do drabinki.
+- Wyzwania 1 na 1 w grupie (#80): jeszcze niezrobione.
 - Znajomi Nakamy (`addFriends`), dodawanie po nicku lub kodzie znajomego. Lista przez własne RPC ([ADR 0013](adr/0013-powiazanie-konta-z-google.md)).
 - **Wyzwanie przez link:** klient tworzy prywatny mecz (RPC `create_challenge`) i dostaje kod. Link `https://<domena>/c/<kod>` otwiera aplikację (App Links / Universal Links) albo sklep, jeśli gry nie ma.
 - Powiadomienie push do znajomego (Nakama notifications + FCM/APNs).
@@ -120,7 +121,7 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Google ([ADR 0013](adr/0013-powiazanie-konta-z-google.md)): `link_google` `{token}` → profil albo `{error: unavailable | token | in_use | already_linked, nick?}`; `switch_to_google` `{token}` przenosi urządzenie na zapisany profil i usuwa dotychczasowy. Serwer zapisuje tylko identyfikator konta Google.
 - `get_nicks` `{ids}` → `{<userId>: nick}`, do 100 graczy. Wbudowane listy graczy i znajomych są zamknięte, bo oddają identyfikator konta Google.
 - Wbudowane `UpdateAccount`, `DeleteAccount` i logowanie inne niż kontem urządzenia serwer odrzuca.
-- `delete_account` kasuje konto, storage gracza, rekordy tablic i historię par oraz wychodzi z grup (z punktami). Nowe dane gracza trzeba tam dopisać.
+- `delete_account` kasuje konto, storage gracza, rekordy tablic i historię par oraz wychodzi z grup (z punktami i drabinkami turniejów). Nowe dane gracza trzeba tam dopisać.
 
 ## Struktura repo
 
@@ -140,6 +141,7 @@ server/
   src/frenzy.ts          zasady trybu Szał (czysta logika)
   src/groups.ts          grupy graczy: kod, członkowie, właściciel
   src/group_ranking.ts   punkty i tabela grupy
+  src/tournament.ts      turniej w grupie: poczekalnia, drabinka, awans
   src/tap.ts             walidacja tapów i limity wiadomości
   package.json, tsconfig.json
 docker-compose.yml       Nakama + PostgreSQL lokalnie

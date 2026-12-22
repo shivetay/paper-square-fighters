@@ -4,6 +4,8 @@ import { claimPairSlot, forgetDeletedPlayers, Mode, PAIR_COLLECTION, pairKey, po
 
 /** Ta sama para dostaje punkty najwyżej za tyle meczów na dobę, osobno w każdej grupie i trybie. */
 export const GROUP_PAIR_LIMIT = 5;
+/** Premia za wygranie turnieju w grupie (ADR 0015). */
+export const TOURNAMENT_BONUS = 3;
 export const GROUP_POINTS_COLLECTION = 'group_points';
 const MODES: Mode[] = ['moment', 'frenzy'];
 /** Ponowienia zapisu, gdy inny mecz tej grupy kończy się w tej samej chwili. */
@@ -62,7 +64,8 @@ function update(nk: nkruntime.Nakama, groupId: string, mode: Mode, now: number, 
 
 function currentMembers(nk: nkruntime.Nakama, groupId: string): string[] {
   if (nk.groupsGetId([groupId]).length === 0) return [];
-  return (nk.groupUsersList(groupId, 100).groupUsers ?? []).map((m) => m.user.userId);
+  // Stany 0–2 to członkowie, 3 to prośba o wejście.
+  return (nk.groupUsersList(groupId, 100).groupUsers ?? []).filter((m) => Number(m.state ?? 0) <= 2).map((m) => m.user.userId);
 }
 
 /** Tabela trybu: wszyscy [members], najlepsi na górze. Równe punkty: więcej wygranych, potem kto był pierwszy, potem staż. */
@@ -149,8 +152,20 @@ export function awardGroupPoints(
   }
 }
 
+/** Premia za wygrany turniej; nie liczy się jako wygrany mecz. Dostaje ją tylko obecny członek. */
+export function addTournamentBonus(
+  nk: nkruntime.Nakama, logger: nkruntime.Logger, groupId: string, mode: Mode, userId: string, now: number,
+): void {
+  if (currentMembers(nk, groupId).indexOf(userId) < 0) return;
+  update(nk, groupId, mode, now, (old) => ({
+    ...old,
+    [userId]: { points: (old[userId]?.points ?? 0) + TOURNAMENT_BONUS, wins: old[userId]?.wins ?? 0, at: now },
+  }));
+  forgetGone(nk, logger, 'turnieju', groupId, [{ userId }]);
+}
+
 /** Gracz mógł wyjść, a grupa zniknąć już po sprawdzeniu członków, a przed zapisem punktów. */
-function forgetGone(nk: nkruntime.Nakama, logger: nkruntime.Logger, matchId: string, groupId: string, players: RankedPlayer[]): void {
+function forgetGone(nk: nkruntime.Nakama, logger: nkruntime.Logger, matchId: string, groupId: string, players: { userId: string }[]): void {
   try {
     const members = currentMembers(nk, groupId);
     if (members.length === 0) return deleteGroupRanking(nk, groupId);

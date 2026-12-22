@@ -7,15 +7,20 @@ import 'package:flutter/services.dart';
 import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
 import 'net/ranking.dart' show pointsText;
+import 'net/tournament.dart';
+import 'tournament_screen.dart';
 import 'ui/group_notes.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
 class GroupScreen extends StatefulWidget {
-  const GroupScreen({super.key, required this.source, required this.id, this.initial, this.mode = GameMode.moment});
+  const GroupScreen({super.key, required this.source, required this.id, required this.match, this.initial, this.mode = GameMode.moment});
 
   final GroupsSource source;
   final String id;
+
+  /// Ekran meczu turniejowego.
+  final MatchScreenBuilder match;
 
   /// Grupa z odpowiedzi serwera po założeniu albo wejściu; null = trzeba ją pobrać.
   final GroupDetails? initial;
@@ -85,6 +90,26 @@ class _GroupScreenState extends State<GroupScreen> {
     } finally {
       _busy = false;
     }
+  }
+
+  Future<void> _tournament(GroupDetails g) async {
+    await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+            builder: (_) => TournamentScreen(
+                source: widget.source, groupId: g.id, initial: g.tournaments, match: widget.match, mode: _mode)));
+    if (mounted) await _refresh();
+  }
+
+  String _tournamentText(Tournaments all) {
+    final current = all.current;
+    final champion = all.last?.champion;
+    if (current != null) {
+      return current.waiting
+          ? '${current.players.length == 1 ? '1 player is' : '${current.players.length} players are'} waiting. Join in!'
+          : 'A tournament is on right now.';
+    }
+    return champion == null ? 'The loser is out, the winner plays on.' : 'Last winner: ${all.nick(champion)}';
   }
 
   Future<void> _copy(GroupDetails g) async {
@@ -194,6 +219,14 @@ class _GroupScreenState extends State<GroupScreen> {
             style: hand(18, color: pencil)),
       ),
       const SizedBox(height: 20),
+      Semantics(header: true, child: Text('Tournament', style: hand(26, color: inkA))),
+      Text(_tournamentText(g.tournaments), style: hand(20, color: g.tournaments.current == null ? pencil : inkB)),
+      const SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: InkButton(label: 'Tournament', primary: true, width: 200, seed: 87, onPressed: () => _tournament(g)),
+      ),
+      const SizedBox(height: 20),
       Semantics(
         header: true,
         child: Text('Players ${g.members.length}/$groupMembersMax', style: hand(26, color: inkA)),
@@ -217,7 +250,7 @@ class _GroupScreenState extends State<GroupScreen> {
             onKick: owner && m.userId != me ? () => _kick(g, m) : null,
           ),
       const SizedBox(height: 6),
-      Text('Only matches played in this group count. Starts from zero every January 1.', style: hand(18, color: pencil)),
+      Text('Tournament matches give points. Starts from zero every January 1.', style: hand(18, color: pencil)),
       const SizedBox(height: 28),
       Wrap(
         spacing: 14,

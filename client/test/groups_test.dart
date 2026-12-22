@@ -7,6 +7,7 @@ import 'package:paper_square_fighters/group_screen.dart';
 import 'package:paper_square_fighters/groups_screen.dart';
 import 'package:paper_square_fighters/net/groups.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart' show GameMode;
+import 'package:paper_square_fighters/net/tournament.dart';
 
 /// Tabela w kolejności z serwera: podani w [points], potem reszta z zerem.
 List<GroupScore> scores(List<String> members, Map<String, int> points) => [
@@ -64,6 +65,9 @@ class FakeGroups implements GroupsSource {
   @override
   Future<void> leave(String id) async => _do('leave', null);
   @override
+  Future<Tournaments> tournament(String id, {TournamentAction? action, GameMode mode = GameMode.moment}) async =>
+      _do('tournament:${action?.name}', const Tournaments());
+  @override
   Future<void> delete(String id) async => _do('delete', null);
 }
 
@@ -84,17 +88,20 @@ void main() {
   }
 
   Future<void> openList(WidgetTester tester, FakeGroups source) async {
-    await tester.pumpWidget(MaterialApp(home: GroupsScreen(source: source)));
+    await tester.pumpWidget(MaterialApp(home: GroupsScreen(source: source, match: (id, mode) => const SizedBox())));
     await tester.pumpAndSettle();
   }
 
   /// Ekran grupy otwarty z innego ekranu, żeby było widać powrót.
   Future<void> openGroup(WidgetTester tester, FakeGroups source) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 1200); // cały ekran grupy naraz: lista nie buduje wierszy poza widokiem
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () => Navigator.push(
-              context, MaterialPageRoute<void>(builder: (_) => GroupScreen(source: source, id: 'g1'))),
+              context, MaterialPageRoute<void>(builder: (_) => GroupScreen(source: source, id: 'g1', match: (id, mode) => const SizedBox()))),
           child: const Text('open'),
         ),
       ),
@@ -254,7 +261,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       builder: (context, child) =>
           MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.6)), child: child!),
-      home: GroupsScreen(source: s),
+      home: GroupsScreen(source: s, match: (id, mode) => const SizedBox()),
     ));
     await tester.pumpAndSettle();
     await tapLabel(tester, 'Create group');

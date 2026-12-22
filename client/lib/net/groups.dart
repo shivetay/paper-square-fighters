@@ -2,6 +2,7 @@
 
 import 'account.dart';
 import 'nakama_service.dart' show GameMode;
+import 'tournament.dart';
 
 /// Limity do podpowiedzi na ekranie; pilnuje ich serwer (GROUPS_PER_PLAYER i GROUP_MEMBERS_MAX w server/src/groups.ts).
 const groupsPerPlayer = 5;
@@ -40,7 +41,8 @@ class GroupDetails {
       required this.code,
       required this.ownerId,
       required this.members,
-      required this.ranking});
+      required this.ranking,
+      this.tournaments = const Tournaments()});
 
   final String id;
   final String name;
@@ -48,6 +50,7 @@ class GroupDetails {
   final String ownerId;
   final List<GroupMember> members; // właściciel pierwszy, dalej według stażu
   final Map<GameMode, List<GroupScore>> ranking; // wszyscy członkowie, najlepsi na górze; kolejność z serwera
+  final Tournaments tournaments;
 
   /// Kod do pokazania i skopiowania, np. K7QX-2MPA. Serwer przyjmuje go z myślnikiem i bez.
   String get displayCode => code.length == 8 ? '${code.substring(0, 4)}-${code.substring(4)}' : code;
@@ -60,7 +63,13 @@ enum GroupError {
   limit('limit'),
   full('full'),
   notFound('not_found'),
-  notOwner('not_owner');
+  notOwner('not_owner'),
+  // Turniej (TournamentError w server/src/tournament.ts)
+  busy('busy'),
+  noTournament('no_tournament'),
+  started('started'),
+  notCreator('not_creator'),
+  tooFew('too_few');
 
   const GroupError(this.wire);
 
@@ -88,6 +97,9 @@ abstract interface class GroupsSource {
   /// Usuwa członka z grupy; serwer zmienia przy tym kod.
   Future<GroupDetails> kick(String id, String userId);
   Future<void> leave(String id);
+
+  /// Stan turnieju, a z [action] najpierw prośba gracza. [mode] liczy się tylko przy zakładaniu.
+  Future<Tournaments> tournament(String id, {TournamentAction? action, GameMode mode = GameMode.moment});
   Future<void> delete(String id);
 }
 
@@ -125,6 +137,8 @@ class NakamaGroups implements GroupsSource {
                   userId: r['userId'] as String, points: (r['points'] as num).toInt(), wins: (r['wins'] as num).toInt()),
           ],
       },
+      tournaments: Tournaments.parse(b['tournaments'] as Map<String, dynamic>,
+          {for (final m in (b['members'] as List).cast<Map<String, dynamic>>()) m['userId'] as String: m['nick'] as String}),
     );
   }
 
@@ -159,6 +173,16 @@ class NakamaGroups implements GroupsSource {
 
   @override
   Future<void> leave(String id) => _call('leave_group', {'id': id});
+
+  @override
+  Future<Tournaments> tournament(String id, {TournamentAction? action, GameMode mode = GameMode.moment}) async {
+    final b = await _call('group_tournament', {
+      'id': id,
+      if (action != null) 'action': action.name,
+      if (action == TournamentAction.create) 'mode': mode.name,
+    });
+    return Tournaments.parse(b, (b['nicks'] as Map).cast<String, String>());
+  }
 
   @override
   Future<void> delete(String id) => _call('delete_group', {'id': id});
