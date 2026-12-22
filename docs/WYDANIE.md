@@ -165,5 +165,7 @@ Ostatnia linia to `GOOGLE_WORKLOAD_IDENTITY_PROVIDER`, a `DRIVE_SERVICE_ACCOUNT`
 - Zmienne i sekrety serwerów w GitHubie (tabela wyżej). Serwery już działają: [deploy/README.md](../deploy/README.md).
 - Zmienne `NAKAMA_HOST` = `api.paperfighters.com` i `NAKAMA_HOST_TEST` = `test.paperfighters.com`, gdy Caddy
   obsługuje już nowe adresy ([deploy/README.md](../deploy/README.md)).
-- Ikona i nazwa w sklepie. W Play Console adresy `/privacy` i `/delete-account` strony gry
-  (repo `paper-fighters-lp`).
+- Przed produkcją w Play Console: ocena treści (IARC), zatwierdzenie strony w sklepie i wybór krajów. Teksty
+  i grafiki sklepu: [docs/sklep](sklep/opis.md), grafiki tworzy `node docs/sklep/render.mjs`.
+- W Google Cloud aplikacja OAuth jest w stanie „Testowanie”: do jej publikacji „Connect Google” działa tylko
+  kontom testowym.

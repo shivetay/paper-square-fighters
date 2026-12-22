@@ -227,7 +227,7 @@ test('Szał: remis po dogrywce to remis', () => {
 
 test('Szał: nokaut kończy mecz od razu', () => {
   const m = frenzyFight();
-  for (let i = 0; i < 40 && !m.ended; i++) m.loop([msg(A, OP.TAP, { n: 1 })]);
+  for (let i = 0; i < 240 && !m.ended; i++) m.loop([msg(A, OP.TAP, { n: 1 })]);
   assert.equal(m.ended, true);
   assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body, { winner: 'a', reason: 'ko' });
 });

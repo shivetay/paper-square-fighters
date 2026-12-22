@@ -1,7 +1,7 @@
 // Autorytatywna pętla meczu 1v1 dla Nakamy. Szczegóły: docs/02-architektura.md
 // Tryb "moment" (domyślny, v1): wzrost automatyczny + pojedyncze tapy w Momentach.
 // Tryb "combo" (ADR 0019): Moment z mnożnikiem za serię PERFECTÓW na większej planszy.
-// Tryb "frenzy" (Szał, ADR 0009): ciągłe tapowanie, jeden tap = jedna kratka.
+// Tryb "frenzy" (Szał, ADR 0009 i 0020): ciągłe tapowanie, jeden tap = jedna kratka.
 import { awardGroupPoints } from './group_ranking';
 import {
   Board,
@@ -18,7 +18,7 @@ import {
 } from './board';
 import { COMBO_GROWTH_EVERY_MS, comboBoard, comboNext, comboSchedule, resolveCombo } from './combo';
 import { chargeMatch, energyEnabled } from './energy';
-import { FRENZY_OVERTIME_MS, frenzyBotTaps, frenzyFirst, frenzyTick, frenzyVerdict } from './frenzy';
+import { Clash, FRENZY_OVERTIME_MS, frenzyBotTaps, frenzyFirst, frenzyTick, frenzyVerdict } from './frenzy';
 import { GRADE_WINDOWS, gradeTap, MomentSpec, resolveMoment, schedule } from './moment';
 import { awardRankedPoints, MatchKind, matchKind, Mode, parseMode, PointsResult } from './ranking';
 import {
@@ -89,6 +89,7 @@ interface State {
   mode: Mode;
   seed: number; // ziarno meczu: harmonogram Momentów, kolejność tapów w Szale
   board: Board;
+  clash: Clash; // Szał: czy kartka była już pełna i idą szpice
   phase: Phase;
   phaseStartTick: number;
   fightStartTick: number;
@@ -146,6 +147,7 @@ export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: stri
     mode,
     seed,
     board: mode === 'combo' ? comboBoard() : createBoard(),
+    clash: { on: false },
     phase: 'lobby',
     phaseStartTick: 0,
     fightStartTick: 0,
@@ -462,7 +464,7 @@ function loopFrenzy(env: Env, d: nkruntime.MatchDispatcher, tick: number, state:
   if (a) a.pending = 0;
   if (b) b.pending = 0;
   const first = frenzyFirst(state.seed, tick - state.fightStartTick, taps[0], taps[1]);
-  broadcastDelta(d, tick, state, frenzyTick(state.board, taps, first, overtime));
+  broadcastDelta(d, tick, state, frenzyTick(state.board, taps, first, overtime, state.clash));
   const verdict = frenzyVerdict(state.board, overtime, elapsedMs);
   if (verdict === 'overtime') setPhase(d, tick, state, 'overtime');
   else if (verdict) return finish(env, d, tick, state, verdict.winner, verdict.reason);

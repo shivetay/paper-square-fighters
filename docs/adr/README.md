@@ -17,7 +17,7 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0006 | [Potwierdzenie gotowości 5 s przed meczem z matchmakera](0006-potwierdzenie-gotowosci-przed-meczem.md) | przyjęty | 2026-12-21 |
 | 0007 | [Kratki z wygranego Momentu: połowa do przodu, reszta na boki](0007-kratki-z-momentu-do-przodu-i-na-boki.md) | przyjęty, częściowo zastąpiony przez 0008 | 2026-12-21 |
 | 0008 | [Wzrost rzędami od bazy i piramida z kratek z Momentu](0008-wzrost-rzedami-od-bazy.md) | przyjęty | 2026-12-21 |
-| 0009 | [Tryb Szał (ciągłe tapowanie)](0009-tryb-szal-ciagle-tapowanie.md) | przyjęty | 2026-12-21 |
+| 0009 | [Tryb Szał (ciągłe tapowanie)](0009-tryb-szal-ciagle-tapowanie.md) | przyjęty, częściowo zastąpiony przez 0020 | 2026-12-21 |
 | 0010 | [Interfejs gry tylko po angielsku](0010-interfejs-tylko-po-angielsku.md) | przyjęty | 2026-12-21 |
 | 0011 | [Ranking punktowy zerowany raz w roku](0011-ranking-punktowy-roczny.md) | przyjęty | 2026-12-21 |
 | 0012 | [Nick, awatar i usuwanie konta](0012-nick-awatar-i-usuwanie-konta.md) | przyjęty | 2026-12-21 |
@@ -28,3 +28,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0017 | [Energia na szybkie mecze z człowiekiem](0017-energia.md) | przyjęty | 2026-12-22 |
 | 0018 | [Zgoda na reklamy przed startem SDK, tylko niespersonalizowane](0018-zgoda-na-reklamy.md) | przyjęty | 2026-12-22 |
 | 0019 | [Tryb Combo: serie PERFECT z mnożnikiem, plansza A3 tylko w tym trybie](0019-tryb-combo.md) | przyjęty | 2026-12-22 |
+| 0020 | [Szał wypełnia kartkę, potem przepycha szpicę](0020-szal-wypelnianie-i-szpica.md) | przyjęty | 2026-12-22 |

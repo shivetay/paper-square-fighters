@@ -9,7 +9,7 @@ Pojedynek 1v1 na kartce w kratkę: twoje kratki same rosną w stronę przeciwnik
 | Tryb | Opis | Kiedy |
 |---|---|---|
 | **Moment** (tryb główny) | Pojedyncze tapy w kluczowych momentach. Liczy się wyczucie czasu, nie szybkość palca | Wersja 1 |
-| **Szał** (tryb alternatywny) | Ciągłe tapowanie: każdy tap zamalowuje kratkę, wygrywa szybszy palec | Etap 1 (w toku), ranking punktowy od etapu 2 ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)) |
+| **Szał** (tryb alternatywny) | Ciągłe tapowanie: gracze wypełniają kartkę, potem przepychają szpicę na środku. Wygrywa szybszy palec | Etap 1 (w toku), ranking punktowy od etapu 2 ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md), [ADR 0020](adr/0020-szal-wypelnianie-i-szpica.md)) |
 | **Combo** (tryb trzeci) | Moment z serią PERFECT: kolejne PERFECT-y mnożą siłę, plansza A3 | Etap 1, z rankingiem punktowym ([ADR 0019](adr/0019-tryb-combo.md)) |
 
 Dalej opisany jest tryb Moment. Zasady Szału są w sekcji [Tryb Szał](#tryb-szał), a Combo w sekcji [Tryb Combo](#tryb-combo).
@@ -85,15 +85,15 @@ Ani wzrost automatyczny, ani wygrany Moment nie pozwalają wybrać kratki. Wybie
 
 **Granica** to kratki sąsiadujące (góra, dół, lewo, prawo) z terenem gracza, które do niego nie należą.
 
-**Wzrost automatyczny** zajmuje tylko puste kratki z granicy:
+**Wzrost automatyczny** (i tap w Szale przed spotkaniem graczy) zajmuje tylko puste kratki z granicy:
 
 1. **Rzędami od bazy:** najpierw cały rząd bazy, potem rząd wyżej (dla B niżej), więc teren to pas przez całą szerokość kartki ([ADR 0008](adr/0008-wzrost-rzedami-od-bazy.md)).
 2. W rzędzie: bliżej środkowej kolumny, czyli od środka na boki.
 3. Dalszy remis: najpierw lewa, potem prawa strona (z perspektywy gracza).
 
-Gdy pustych kratek na granicy brak, wzrost stoi. Front przesuwają tylko Momenty.
+Gdy pustych kratek na granicy brak, wzrost stoi. Front przesuwają tylko Momenty, a w Szale [szpica](#tryb-szał).
 
-**Atak** (każdy tap w trybie Szał oraz pierwsza kratka z wygranego Momentu i bonusu, zob. niżej):
+**Atak** (pierwsza kratka z wygranego Momentu i bonusu, zob. niżej):
 
 1. **Kratka przeciwnika** ma pierwszeństwo przed pustą.
 2. Spośród kandydatów ta **najbliżej bazy przeciwnika**.
@@ -104,7 +104,7 @@ Gdy pustych kratek na granicy brak, wzrost stoi. Front przesuwają tylko Momenty
 1. Czubek: ⌈2n/3⌉ kratek po kolei według reguły ataku powyżej (PERFEKT 4, DOBRZE 2, OK 2, Moment Finałowy podwójnie).
 2. Piramida: każda kratka, dla której rząd od własnej bazy + odległość od kolumny czubka jest mniejsza niż rząd czubka. Zbocza idą pod kątem 45° od czubka do krawędzi kartki. Kratki przeciwnika pod zboczami też, z odcinaniem jak zwykle. Kolejność: od podstawy, kratka przeciwnika przed pustą, bliżej środka, lewa przed prawą.
 
-Liczba kratek zależy od tego, ile miejsca jest pod piramidą: wczesny PERFEKT daje kilkanaście kratek, późny kilka. W trybie Szał każdy tap to jedna kratka według reguły ataku, bez piramidy ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)).
+Liczba kratek zależy od tego, ile miejsca jest pod piramidą: wczesny PERFEKT daje kilkanaście kratek, późny kilka. W trybie Szał każdy tap to jedna kratka, bez piramidy ([ADR 0020](adr/0020-szal-wypelnianie-i-szpica.md)).
 
 Symulacja (300 meczów z botem na scenariusz, ze wzrostem rzędami) pokazuje, że przy wyrównanych Momentach mecz zwykle kończy się na punkty (np. 140:62, nokaut w ok. 1 na 10 meczów), a nokaut jest nagrodą za przewagę: gracz dużo precyzyjniejszy od rywala nokautuje w ok. 4 na 5 meczów, średnio po ok. 25 s. Do końca meczu kartka zapełnia się prawie cała.
 
@@ -147,7 +147,8 @@ Gdy w kolejce nikogo nie ma przez 10 s, gracz dostaje bota o precyzji dopasowane
 Alternatywny tryb z ciągłym tapowaniem, wygrywa szybszy palec. Zasady: [ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md).
 
 - **Walka:** 30 s, bez wzrostu automatycznego i bez Momentów. Start z samą bazą.
-- **Tap:** każdy przyjęty tap zamalowuje jedną kratkę według reguły ataku (zob. [reguła wyboru kratki](#reguła-wyboru-kratki)), bez piramidy.
+- **Wypełnianie:** każdy przyjęty tap zamalowuje jedną pustą kratkę, rzędami od własnej bazy, jak [wzrost automatyczny](#reguła-wyboru-kratki) ([ADR 0020](adr/0020-szal-wypelnianie-i-szpica.md)).
+- **Szpica:** gdy na kartce nie ma już pustych kratek (albo rywal odciął gracza od ostatnich), tap przebija się środkową kolumną o jeden rząd i zabiera rywalowi jedną kratkę. Obie szpice idą tą samą kolumną, więc tap rywala cofa Twoją. Pod bazą kolejne 4 tapy otaczają ją, najpierw z lewej, potem z prawej, a tap rywala odbiera ostatnią z tych kratek. Ze środka kartki nokaut to 12 tapów przewagi.
 - **Dogrywka:** tylko przy remisie w kratkach po 30 s. Trwa do 15 s, a tap daje 2 kratki. Kończy ją nokaut albo koniec czasu: więcej kratek wygrywa, po równo remis. Bez remisu mecz kończy się po 30 s.
 - **Nokaut** w każdej chwili kończy mecz, jak w trybie Moment.
 - **Limit:** serwer przyjmuje najwyżej 12 tapów/s na gracza (okno 1 s), nadmiar odrzuca po cichu. Zbyt równe odstępy między tapami dają flagę do przeglądu, bez automatycznego bana.

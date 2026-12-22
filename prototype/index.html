@@ -106,8 +106,8 @@ const isBase = (b       , [x, y]      ) =>
 
 /**
  * Wybiera kratkę, którą zajmie gracz p, albo null.
- * attack=true: kratki przeciwnika mają pierwszeństwo (wygrany Moment, tryb Szał).
- * attack=false: tylko puste kratki (wzrost automatyczny w trybie Moment), rzędami od bazy.
+ * attack=true: kratki przeciwnika mają pierwszeństwo (wygrany Moment).
+ * attack=false: tylko puste kratki, rzędami od bazy (wzrost automatyczny w Momencie, wypełnianie w Szale).
  */
 function pickTarget(b       , p       , attack = true)              {
   const opp = opponent(p);
@@ -203,7 +203,7 @@ function claimAt(b       , p       , target      )           {
   return changes;
 }
 
-/** Wzrost automatyczny (tryb Moment): jedna pusta kratka. */
+/** Jedna pusta kratka: wzrost automatyczny (Moment) albo tap przy wypełnianiu kartki (Szał). */
 const grow = (b       , p       )           => claim(b, p, false);
 
 /**
@@ -233,8 +233,34 @@ function claimMany(b       , p       , n        )           {
   return out;
 }
 
-/** Tryb Szał: jeden tap = jedna kratka. */
-const applyTap = claim;
+/**
+ * Kratki, którymi szpica gracza p otacza bazę przeciwnika, po kolei: obok czubka i obok bazy,
+ * najpierw z lewej (z perspektywy gracza), potem z prawej.
+ */
+function siege(b       , p       )         {
+  const [x, oy] = b.bases[opponent(p)];
+  const dir = oy < b.bases[p][1] ? -1 : 1;
+  return [[x + dir, oy - dir], [x + dir, oy], [x - dir, oy - dir], [x - dir, oy]];
+}
+
+/**
+ * Szpica w Szale (ADR 0020), przeciąganie liny: tap gracza p przesuwa front w środkowej kolumnie
+ * o jedną kratkę w stronę bazy przeciwnika, a pod bazą zajmuje kolejną kratkę wokół niej. Obie szpice
+ * idą tą samą drogą, więc gdy rywal otacza bazę gracza p, tap najpierw odbiera ostatnią z tych kratek.
+ */
+function claimSpike(b       , p       )           {
+  const opp = opponent(p);
+  const lost = siege(b, opp).filter((c) => get(b, c) === opp).pop();
+  if (lost) return claimAt(b, p, lost);
+  const [x, y] = b.bases[p];
+  const oy = b.bases[opp][1];
+  const dir = oy < y ? -1 : 1;
+  for (let cy = y + dir; cy !== oy; cy += dir) {
+    if (get(b, [x, cy]) !== p) return claimAt(b, p, [x, cy]);
+  }
+  const next = siege(b, p).filter((c) => get(b, c) !== p)[0];
+  return next ? claimAt(b, p, next) : [];
+}
 
 /** Kratki gracza p, które straciły połączenie z jego bazą. */
 function cutOff(b       , p       )         {
@@ -415,8 +441,9 @@ function resolveCombo(
 /** Harmonogram jak w Momencie, ale ostatni Moment ma zwykłą siłę: mnoży tylko seria. */
 const comboSchedule = (seed        )               => schedule(seed).map((m) => ({ ...m, multiplier: 1 }));
 
-// Tryb Szał: ciągłe tapowanie, jeden tap = jedna kratka według reguły ataku.
-// Czysta logika, bez Nakamy. Zasady: docs/01-koncepcja.md#tryb-szał i ADR 0009.
+// Tryb Szał: ciągłe tapowanie, jeden tap = jedna kratka. Najpierw gracze wypełniają kartkę,
+// potem przepychają szpicę na środku.
+// Czysta logika, bez Nakamy. Zasady: docs/01-koncepcja.md#tryb-szał, ADR 0009 i ADR 0020.
 
 
 
@@ -439,10 +466,27 @@ function frenzyFirst(seed        , tick        , tapsA        , tapsB        )  
 }
 
 /**
- * Rozlicza tapy obu graczy z jednego ticku: naprzemiennie od [first], każdy tap to jedna kratka
- * (w dogrywce dwie) przez claim, nie claimMany. Nokaut przerywa rozliczanie: dalsze tapy przepadają.
+ * Czy gracze już się spotkali. Włącza się raz, gdy znika ostatnia pusta kratka, i zostaje do końca
+ * meczu: kratki odcięte przez szpicę są puste, ale nie cofają meczu do wypełniania.
  */
-function frenzyTick(b       , taps                  , first       , overtime         )           {
+
+
+
+
+/** Jedna kratka z tapu: przed spotkaniem pusta, rzędami od bazy, po spotkaniu szpica. */
+function frenzyCell(b       , side       , clash       )           {
+  const filled = clash.on ? [] : grow(b, side);
+  // Gracz odcięty od ostatnich pustych kratek też już pcha szpicę, żeby tap nie przepadł.
+  const changes = filled.length ? filled : claimSpike(b, side);
+  if (b.cells.indexOf(EMPTY) < 0) clash.on = true;
+  return changes;
+}
+
+/**
+ * Rozlicza tapy obu graczy z jednego ticku: naprzemiennie od [first], każdy tap to jedna kratka
+ * (w dogrywce dwie). Zmienia planszę i [clash]. Nokaut przerywa rozliczanie: dalsze tapy przepadają.
+ */
+function frenzyTick(b       , taps                  , first       , overtime         , clash       )           {
   const left                             = { [PLAYER_A]: taps[0], [PLAYER_B]: taps[1] };
   const perTap = overtime ? FRENZY_OVERTIME_CELLS : 1;
   const changes           = [];
@@ -451,7 +495,7 @@ function frenzyTick(b       , taps                  , first       , overtime    
     if (left[side] > 0) {
       left[side]--;
       for (let k = 0; k < perTap; k++) {
-        changes.push(...claim(b, side));
+        changes.push(...frenzyCell(b, side, clash));
         if (isKnockedOut(b, opponent(side))) return changes;
       }
     }
@@ -622,6 +666,7 @@ const FRENZY_TICK_MS = 100;
 class FrenzyMatch {
   constructor({ seed, rate, random = Math.random }) {
     this.board = createBoard();
+    this.clash = { on: false }; // czy kartka była już pełna i idą szpice
     this.seed = seed;
     this.rate = rate; // tempo bota w tapach na sekundę
     this.random = random;
@@ -664,7 +709,7 @@ class FrenzyMatch {
     const overtime = this.phase === 'overtime';
     const elapsed = this.phaseMs;
     const first = frenzyFirst(this.seed, this.ticks, mine, bot.taps);
-    const changes = frenzyTick(this.board, [mine, bot.taps], first, overtime);
+    const changes = frenzyTick(this.board, [mine, bot.taps], first, overtime, this.clash);
     if (changes.length) events.push({ type: 'cells', changes });
     const v = frenzyVerdict(this.board, overtime, elapsed);
     this.ticks++;
@@ -696,7 +741,7 @@ let hiddenAt = null;
 const INFO = {
   moment: 'Your territory grows on its own. When the circle closes in on the button, tap once, exactly as it touches. On a computer: space.',
   combo: 'Combo: like Moment, but PERFECTs in a row get stronger: ×1, ×2, ×4, ×8. Anything else resets it. Bigger board, faster growth. On a computer: space.',
-  frenzy: 'Frenzy: tap as fast as you can, every tap is a square. 30 s; on a draw, overtime where a tap gives 2 squares. On a computer: space.',
+  frenzy: 'Frenzy: tap as fast as you can, every tap is a square. Fill the page, then push your spike up the middle. 30 s; on a draw, overtime where a tap gives 2 squares. On a computer: space.',
 };
 const mode = () => document.querySelector('[name=mode]:checked').value;
 let tapTimes = []; // tapy z ostatniej sekundy: licznik tapów/s w Szale
