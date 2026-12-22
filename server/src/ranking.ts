@@ -2,7 +2,7 @@
 // Tablice per tryb, zerowane raz w roku. Zapisuje tylko serwer, raz na mecz, w `finish`.
 
 export type Mode = 'moment' | 'frenzy';
-export type MatchKind = 'ranked' | 'challenge' | 'bot';
+export type MatchKind = 'ranked' | 'group' | 'challenge' | 'bot';
 
 /** Leaderboardy Nakamy dla trybów. */
 export const LEADERBOARDS: { [m in Mode]: string } = { moment: 'moment_points', frenzy: 'frenzy_points' };
@@ -38,11 +38,12 @@ export const PAIR_LIMIT = 3;
 export const PAIR_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** Historia par: storage tylko dla serwera (właściciel: użytkownik systemowy). */
 export const PAIR_COLLECTION = 'ranking_pairs';
-const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
+export const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
 
-/** Rodzaj meczu: punkty daje tylko mecz z matchmakera (dwóch ludzi). */
-export function matchKind(isPrivate: boolean, vsBot: boolean): MatchKind {
+/** Rodzaj meczu: ranking globalny daje tylko mecz z matchmakera (dwóch ludzi), ranking grupy tylko mecz w grupie. */
+export function matchKind(isPrivate: boolean, vsBot: boolean, inGroup = false): MatchKind {
   if (vsBot) return 'bot';
+  if (inGroup) return 'group';
   return isPrivate ? 'challenge' : 'ranked';
 }
 
@@ -63,8 +64,8 @@ export function recentPairTimes(times: number[], now: number): number[] {
 }
 
 /** Czy kolejny mecz pary może dać punkty. */
-export function pairAllows(times: number[], now: number): boolean {
-  return recentPairTimes(times, now).length < PAIR_LIMIT;
+export function pairAllows(times: number[], now: number, limit = PAIR_LIMIT): boolean {
+  return recentPairTimes(times, now).length < limit;
 }
 
 export interface RankedPlayer {
@@ -130,7 +131,7 @@ function existingPlayers(nk: nkruntime.Nakama, players: RankedPlayer[]): RankedP
  * Konto mogło zniknąć już po sprawdzeniu, a przed zapisem punktów. Drugą stronę wyścigu (konto znika
  * po tym sprawdzeniu) domyka rpcDeleteAccount, które czyści ranking jeszcze raz po usunięciu konta.
  */
-function forgetDeletedPlayers(nk: nkruntime.Nakama, logger: nkruntime.Logger, matchId: string, players: RankedPlayer[]) {
+export function forgetDeletedPlayers(nk: nkruntime.Nakama, logger: nkruntime.Logger, matchId: string, players: RankedPlayer[]) {
   try {
     const existing = existingPlayers(nk, players);
     for (const p of players) if (existing.indexOf(p) < 0) deleteRankingData(nk, p.userId);
@@ -148,11 +149,11 @@ export function deleteRankingData(nk: nkruntime.Nakama, userId: string): void {
 }
 
 /** Rezerwuje punktowany mecz pary w oknie. false, gdy limit wyczerpany. */
-function claimPairSlot(nk: nkruntime.Nakama, key: string, now: number): boolean {
+export function claimPairSlot(nk: nkruntime.Nakama, key: string, now: number, limit = PAIR_LIMIT): boolean {
   const read = nk.storageRead([{ collection: PAIR_COLLECTION, key, userId: SYSTEM_USER_ID }]);
   const obj = read[0];
   const times: number[] = Array.isArray(obj?.value?.times) ? obj.value.times : [];
-  if (!pairAllows(times, now)) return false;
+  if (!pairAllows(times, now, limit)) return false;
   // Wersja chroni przed podwójnym zapisem równoległych meczów tej samej pary (konflikt = wyjątek).
   nk.storageWrite([{
     collection: PAIR_COLLECTION,

@@ -1,6 +1,7 @@
 // Autorytatywna pętla meczu 1v1 dla Nakamy. Szczegóły: docs/02-architektura.md
 // Tryb "moment" (domyślny, v1): wzrost automatyczny + pojedyncze tapy w Momentach.
 // Tryb "frenzy" (Szał, ADR 0009): ciągłe tapowanie, jeden tap = jedna kratka.
+import { awardGroupPoints } from './group_ranking';
 import {
   Board,
   Change,
@@ -94,7 +95,8 @@ interface State {
   final: MomentSpec | null;
   players: { [userId: string]: PlayerSlot };
   private: boolean;
-  kind: MatchKind; // tylko 'ranked' (matchmaker, dwóch ludzi) daje punkty
+  kind: MatchKind; // 'ranked' (matchmaker) daje punkty globalne, 'group' punkty grupy, reszta żadnych
+  groupId: string; // grupa, w której toczy się mecz; pusta = żadna
   botSigmaMs: number | null; // mecz z botem w Momencie: odchylenie tapu bota w ms
   botTapsPerS: number | null; // mecz z botem w Szale: tempo bota
   openMomentId: number | null; // ogłoszony, jeszcze nierozstrzygnięty Moment: tylko dla niego tap się liczy
@@ -149,6 +151,7 @@ export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: stri
     players: {},
     private: params?.private === 'true',
     kind: 'ranked',
+    groupId: params?.group ?? '',
     botSigmaMs: mode === 'moment' && sigma > 0 ? sigma : null,
     botTapsPerS: mode === 'frenzy' && rate > 0 ? rate : null,
     openMomentId: null,
@@ -156,11 +159,11 @@ export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: stri
     readyCheck: false,
   };
   const vsBot = state.botSigmaMs !== null || state.botTapsPerS !== null;
-  // Potwierdzenie gotowości tylko w meczu z matchmakera (dwóch ludzi), nie z botem i nie w wyzwaniu.
-  state.readyCheck = !state.private && !vsBot;
+  // Potwierdzenie gotowości tylko w meczu z matchmakera (dwóch ludzi), nie z botem, nie w wyzwaniu i nie w grupie.
+  state.readyCheck = !state.private && !vsBot && !state.groupId;
   // Bot zajmuje górę planszy (B), człowiek dołącza jako A.
   if (vsBot) state.players[BOT_ID] = newSlot(null, PLAYER_B);
-  state.kind = matchKind(state.private, vsBot);
+  state.kind = matchKind(state.private, vsBot, state.groupId !== '');
   return { state, tickRate: TICK_RATE, label: JSON.stringify({ mode, kind: state.kind }) };
 }
 
@@ -485,14 +488,17 @@ function finish(env: Env, d: nkruntime.MatchDispatcher, tick: number, state: Sta
   const ids = Object.keys(state.players);
   const winnerId = ids.find((id) => state.players[id].side === winner) ?? null;
   const result: { winner: string | null; reason: string; points?: PointsResult } = { winner: winnerId, reason };
-  // Ranking (ADR 0011): tylko mecz z matchmakera; finish kończy mecz, więc zapis jest raz na mecz.
-  if (state.kind === 'ranked' && ids.length === 2) {
+  // Ranking globalny (ADR 0011) tylko z matchmakera, ranking grupy (ADR 0014) tylko z meczu w grupie; finish kończy mecz, więc zapis jest raz na mecz.
+  if ((state.kind === 'ranked' || state.kind === 'group') && ids.length === 2) {
     const players = ids.map((id) => ({
       userId: id,
       username: state.players[id].presence?.username ?? '',
       flagged: state.players[id].flagged,
     }));
-    const points = awardRankedPoints(env.nk, env.logger, env.ctx.matchId ?? '', state.mode, players, winnerId, Date.now());
+    const matchId = env.ctx.matchId ?? '';
+    const points = state.kind === 'group'
+      ? awardGroupPoints(env.nk, env.logger, matchId, state.groupId, state.mode, players, winnerId, Date.now())
+      : awardRankedPoints(env.nk, env.logger, matchId, state.mode, players, winnerId, Date.now());
     if (points) result.points = points;
   }
   send(d, OP.RESULT, result);

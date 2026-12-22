@@ -362,6 +362,22 @@ test('ranking: wyzwanie i mecz z botem nie mają punktów ani zapisu', () => {
   assert.deepEqual(r.writes, []);
 });
 
+test('mecz w grupie: bez potwierdzenia gotowości, punkty tylko do tabeli grupy (ADR 0014)', () => {
+  const r = rankingNk();
+  Object.assign(r.fake, {
+    groupsGetId: (ids: string[]) => ids.map((id) => ({ id })),
+    groupUsersList: () => ({ groupUsers: ['a', 'b'].map((userId) => ({ user: { userId }, state: 2 })) }),
+  });
+  const m = setup({ private: 'true', mode: 'moment', group: 'g-1', players: JSON.stringify(['a', 'b']) }, r.fake);
+  m.join(A, B);
+  m.run(3.1);
+  m.leave(B);
+  m.run(6);
+  assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body.points, { a: { gained: 3, total: 3 }, b: { gained: 0, total: 0 } });
+  assert.ok(!m.sent.some((s) => s.op === OP.PHASE && s.body.phase === 'ready'));
+  assert.deepEqual(r.writes, [], 'ranking globalny bez zmian');
+});
+
 test('ranking: matchmaker z botem w parametrach (publiczny) to nadal mecz z botem, bez punktów', () => {
   const r = rankingNk();
   const bot = setup({ private: 'false', mode: 'frenzy', botTapsPerS: '9', players: JSON.stringify(['a']) }, r.fake);

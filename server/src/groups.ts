@@ -1,6 +1,7 @@
 // Grupy graczy (ADR 0014): zakładanie, wejście kodem, członkowie i właściciel. Zmienia je tylko serwer, przez RPC.
 // Grupa Nakamy: `name` to kod wejścia (unikalność pilnuje baza), nazwa od gracza jest w metadata.name.
 // Właściciel to superadmin grupy, pozostali są zwykłymi członkami.
+import { deleteGroupRanking, forgetGroupPoints, groupStandings } from './group_ranking';
 import { hasProfanity, requireUser, UUID_PATTERN } from './profile';
 
 export const GROUP_MEMBERS_MAX = 20;
@@ -101,12 +102,18 @@ const ownerOf = (members: Member[]) => members[0].userId;
 function details(nk: nkruntime.Nakama, userId: string, groupId: string): string {
   const mine = myGroup(nk, userId, groupId);
   if (!mine) return refuse('not_found');
+  const ids = mine.members.map((m) => m.userId);
+  const now = Date.now();
   return JSON.stringify({
     id: mine.group.id,
     name: mine.group.metadata.name,
     code: mine.group.name,
     owner: ownerOf(mine.members),
     members: mine.members.map((m) => ({ userId: m.userId, nick: m.nick })),
+    ranking: {
+      moment: groupStandings(nk, groupId, 'moment', ids, now),
+      frenzy: groupStandings(nk, groupId, 'frenzy', ids, now),
+    },
   });
 }
 
@@ -135,6 +142,8 @@ function leave(nk: nkruntime.Nakama, group: MyGroup, userId: string): void {
     for (let s = others[0].state; s > STATE_OWNER; s--) nk.groupUsersPromote(group.group.id, [others[0].userId]);
   }
   nk.groupUserLeave(group.group.id, userId, me.username);
+  if (others.length > 0) forgetGroupPoints(nk, group.group.id, userId);
+  else deleteGroupRanking(nk, group.group.id);
 }
 
 /** Równoległe żądania mogły przejść przez sprawdzenie limitu razem, więc liczymy jeszcze raz po zapisie. */
@@ -164,7 +173,10 @@ export function rpcListGroups(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: 
   return JSON.stringify({ groups });
 }
 
-/** Grupa, do której gracz należy. payload: {"id"}. Zwraca {id, name, code, owner, members: [{userId, nick}]}. */
+/**
+ * Grupa, do której gracz należy. payload: {"id"}. Zwraca
+ * {id, name, code, owner, members: [{userId, nick}], ranking: {moment, frenzy: [{userId, points, wins}]}}.
+ */
 export function rpcGetGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   const userId = requireUser(ctx);
   const { id } = readBody(payload);
@@ -195,6 +207,7 @@ export function rpcJoinGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: n
   if (myGroup(nk, userId, group.id)) return details(nk, userId, group.id);
   if (groupsOf(nk, userId).length >= GROUPS_PER_PLAYER) return refuse('limit');
   if (group.edgeCount >= group.maxCount) return refuse('full');
+  forgetGroupPoints(nk, group.id, userId); // powrót zawsze od zera
   // Baza pilnuje limitu miejsc. Odrzuca też wejście w tej samej chwili co inny gracz (klucz to czas wejścia),
   // więc przy wolnym miejscu próbujemy ponownie.
   for (let i = 0; ; i++) {
@@ -234,6 +247,7 @@ export function rpcUpdateGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk:
     if (body.kick === userId || !mine.members.some((m) => m.userId === body.kick)) return refuse('invalid');
     rotateCode(nk, id); // najpierw kod, żeby usunięty nie zdążył wrócić starym
     nk.groupUsersKick(id, [body.kick as string]);
+    forgetGroupPoints(nk, id, body.kick as string);
   } else {
     return refuse('invalid');
   }
@@ -256,5 +270,6 @@ export function rpcDeleteGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk:
   if (!mine) return refuse('not_found');
   if (ownerOf(mine.members) !== userId) return refuse('not_owner');
   nk.groupDelete(mine.group.id);
+  deleteGroupRanking(nk, mine.group.id);
   return '{}';
 }
