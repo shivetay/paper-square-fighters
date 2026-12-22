@@ -1,5 +1,6 @@
 // Ekran główny: kartka zeszytu z paskiem gracza (ranking, ustawienia, awatar) i wyborem trybu gry.
 
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,7 @@ import 'game/frenzy.dart';
 import 'groups_screen.dart';
 import 'net/account.dart';
 import 'net/device_id.dart';
+import 'net/energy.dart';
 import 'net/google_token.dart';
 import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
@@ -22,6 +24,7 @@ import 'ranking_screen.dart';
 import 'settings_screen.dart';
 import 'training_screen.dart';
 import 'ui/avatars.dart';
+import 'ui/energy.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
@@ -38,17 +41,20 @@ String defaultHost() {
 /// Precyzja bota offline dla poziomów; te same wartości co BOT_SIGMA_MS w server/src/main.ts.
 const botSigmaMs = {'easy': 140.0, 'normal': 70.0, 'hard': 35.0};
 
-/// Ranking, profil i grupy z serwera [host], na jednej sesji konta urządzenia.
-(RankingSource, ProfileSource, GroupsSource) nakamaSources(String host) {
+/// Źródła danych z serwera dla menu i ekranów, które z niego się otwierają.
+typedef MenuSources = (RankingSource, ProfileSource, GroupsSource, EnergySource);
+
+/// Ranking, profil, grupy i energia z serwera [host], na jednej sesji konta urządzenia.
+MenuSources nakamaSources(String host) {
   final api = NakamaApi(host, appDeviceId.get);
-  return (NakamaRanking(api), NakamaProfile(api), NakamaGroups(api));
+  return (NakamaRanking(api), NakamaProfile(api), NakamaGroups(api), NakamaEnergy(api));
 }
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key, this.sources = nakamaSources});
 
-  /// Źródła rankingu, profilu i grup dla adresu serwera; w testach atrapy.
-  final (RankingSource, ProfileSource, GroupsSource) Function(String host) sources;
+  /// Źródła dla adresu serwera; w testach atrapy.
+  final MenuSources Function(String host) sources;
 
   @override
   State<MenuScreen> createState() => _MenuScreenState();
@@ -63,18 +69,26 @@ class _MenuScreenState extends State<MenuScreen> {
 
   /// Własne punkty w wybranym trybie; null = jeszcze nie wiadomo albo brak serwera.
   int? _points;
-  (RankingSource, ProfileSource, GroupsSource)? _sources;
+  MenuSources? _sources;
   String? _sourcesHost;
   int _pointsRequest = 0;
+
+  /// Energia (ADR 0017); null = jeszcze nie wiadomo, brak serwera albo serwer bez limitu.
+  Energy? _energy;
+  bool _showEnergy = false;
+  Timer? _energyTimer;
+  int _energyRequest = 0;
 
   @override
   void initState() {
     super.initState();
     _loadPoints();
+    _loadEnergy();
   }
 
   @override
   void dispose() {
+    _energyTimer?.cancel();
     _host.dispose();
     super.dispose();
   }
@@ -83,7 +97,7 @@ class _MenuScreenState extends State<MenuScreen> {
   Widget _tournamentMatch(String matchId, GameMode mode) =>
       OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: mode, tournamentMatch: matchId);
 
-  (RankingSource, ProfileSource, GroupsSource) _current() {
+  MenuSources _current() {
     final host = _host.text.trim();
     if (_sources == null || _sourcesHost != host) {
       _sources = widget.sources(host);
@@ -105,15 +119,49 @@ class _MenuScreenState extends State<MenuScreen> {
     if (mounted && request == _pointsRequest) setState(() => _points = points);
   }
 
+  Future<void> _loadEnergy() async {
+    final request = ++_energyRequest;
+    _energyTimer?.cancel();
+    Energy? energy;
+    var show = true;
+    try {
+      energy = await _current().$4.load();
+      show = energy != null; // serwer bez limitu: nie ma czego pokazywać
+    } catch (e) {
+      // Bez serwera znacznik pokazuje „—/25”.
+      if (kDebugMode) debugPrint('Nakama: $e');
+    }
+    if (!mounted || request != _energyRequest) return;
+    final left = energy?.leftAt(DateTime.now());
+    // Sekunda zapasu, żeby serwer na pewno już doliczył energię.
+    if (left != null) _energyTimer = Timer(left + const Duration(seconds: 1), _loadEnergy);
+    setState(() {
+      _energy = energy;
+      _showEnergy = show;
+    });
+  }
+
+  Future<void> _openEnergy() async {
+    await showEnergyPage(context, _current().$4);
+    if (mounted) _loadEnergy();
+  }
+
+  /// Bez energii od razu kartka; ostatecznie i tak decyduje serwer przy wejściu do kolejki.
+  void _quickMatch() => _energy?.empty ?? false
+      ? _openEnergy()
+      : _open(OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: _mode));
+
   void _setMode(GameMode mode) {
     setState(() => _mode = mode);
     _loadPoints();
   }
 
-  /// Po powrocie z meczu albo rankingu punkty mogły się zmienić.
+  /// Po powrocie z meczu albo rankingu punkty i energia mogły się zmienić.
   Future<void> _open(Widget screen) async {
     await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
-    if (mounted) _loadPoints();
+    if (!mounted) return;
+    _loadPoints();
+    _loadEnergy();
   }
 
   @override
@@ -128,6 +176,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   onRanking: () => _open(RankingScreen(source: _current().$1, mode: _mode)),
                   avatar: _avatar,
                   onAvatar: () => _open(ProfileScreen(source: _current().$2, googleToken: appGoogleToken)),
+                  energy: _showEnergy ? EnergyBadge(energy: _energy, onTap: _openEnergy) : null,
                   onSettings: () => _open(SettingsScreen(host: _host, profile: () => _current().$2)),
                 ),
                 Expanded(
@@ -149,7 +198,7 @@ class _MenuScreenState extends State<MenuScreen> {
                             label: 'Quick match',
                             primary: true,
                             seed: 11,
-                            onPressed: () => _open(OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: _mode)),
+                            onPressed: _quickMatch,
                           ),
                           const SizedBox(height: 22),
                           InkButton(
@@ -193,7 +242,7 @@ class _MenuScreenState extends State<MenuScreen> {
       );
 }
 
-/// Pasek u góry: własne punkty rankingu po lewej (tap otwiera ranking), ustawienia i awatar w prawym rogu.
+/// Pasek u góry: własne punkty rankingu po lewej (tap otwiera ranking), ustawienia, energia i awatar w prawym rogu.
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.points,
@@ -202,6 +251,7 @@ class _TopBar extends StatelessWidget {
     required this.avatar,
     required this.onAvatar,
     required this.onSettings,
+    required this.energy,
   });
 
   final int? points;
@@ -210,55 +260,69 @@ class _TopBar extends StatelessWidget {
   final int avatar;
   final VoidCallback onAvatar;
   final VoidCallback onSettings;
+  final Widget? energy;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(marginX + 12, 6, 10, 0),
-        child: Row(
-          children: [
-            // Punkty z tablicy trybu wybranego przełącznikiem (ADR 0011); zapisuje je tylko serwer.
-            Semantics(
-              button: true,
-              label: 'Ranking: ${points == null ? 'unknown' : pointsText(points!)} in ${mode == GameMode.frenzy ? 'Frenzy' : 'Moment'}. '
-                  'Open ranking',
-              excludeSemantics: true,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onRanking,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text('Ranking', style: hand(20, color: pencil)),
-                      const SizedBox(width: 8),
-                      Text(points == null ? '—' : pointsText(points!), style: hand(28, color: inkA)),
-                    ],
+        // Na wąskim telefonie znika podpis „Ranking”, żeby zmieściła się energia.
+        child: LayoutBuilder(builder: (context, box) => _row(energy == null || box.maxWidth >= 330)),
+      );
+
+  Widget _row(bool wide) => Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              // Punkty z tablicy trybu wybranego przełącznikiem (ADR 0011); zapisuje je tylko serwer.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Semantics(
+                  button: true,
+                  label: 'Ranking: ${points == null ? 'unknown' : pointsText(points!)} in ${mode == GameMode.frenzy ? 'Frenzy' : 'Moment'}. '
+                      'Open ranking',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onRanking,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          if (wide) ...[
+                            Text('Ranking', style: hand(20, color: pencil)),
+                            const SizedBox(width: 8),
+                          ],
+                          Text(points == null ? '—' : pointsText(points!), style: hand(28, color: inkA)),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-            const Spacer(),
-            IconButton(
-              tooltip: 'Settings',
-              onPressed: onSettings,
-              icon: const Icon(Icons.settings_outlined, color: inkA, size: 26),
+          ),
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: onSettings,
+            icon: const Icon(Icons.settings_outlined, color: inkA, size: 26),
+          ),
+          if (energy != null) energy!,
+          const SizedBox(width: 4),
+          Semantics(
+            button: true,
+            label: 'Profile',
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onAvatar,
+              child: DoodleAvatar(index: avatar, size: 52),
             ),
-            const SizedBox(width: 4),
-            Semantics(
-              button: true,
-              label: 'Profile',
-              excludeSemantics: true,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onAvatar,
-                child: DoodleAvatar(index: avatar, size: 52),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       );
 }
 

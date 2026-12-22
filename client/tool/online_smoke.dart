@@ -8,18 +8,24 @@
 // na sekundę) i musi wygrać, ale serwer przyjmuje od niego najwyżej 12 tapów/s. Potem mecz Szału z botem.
 // Gracz Momentu i gracz Szału w kolejce w tej samej chwili nie trafiają do jednego meczu.
 // Ranking (ADR 0011): mecz z matchmakera daje zwycięzcy 3 punkty w RESULT, mecz z botem nie daje punktów.
+// Energia (ADR 0017): rozegrany mecz z człowiekiem kosztuje 1, mecz przepadnięty przed startem nic.
+// Nowe konto nie może samo zapisać sobie energii w storage.
 // Wymaga działającego serwera (server/run-local.ps1). Użycie: dart run tool/online_smoke.dart [host]
 // Serwer z internetu wymaga klucza: dart run -DNAKAMA_SERVER_KEY=... tool/online_smoke.dart <host>
 
 import 'dart:async';
 import 'dart:io';
 
+import 'package:nakama/nakama.dart' show StorageObjectWrite;
+import 'package:paper_square_fighters/net/account.dart';
+import 'package:paper_square_fighters/net/energy.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart';
 import 'package:paper_square_fighters/net/ranking.dart';
 
 Future<void> main(List<String> args) async {
   final host = args.isNotEmpty ? args.first : '127.0.0.1';
-  final players = [_Player('precyzyjny', NakamaService(host), 0), _Player('oszust', NakamaService(host), 400, backdate: true)];
+  final device = NakamaService.newDeviceId();
+  final players = [_Player('precyzyjny', NakamaService(host, deviceId: () async => device), 0), _Player('oszust', NakamaService(host), 400, backdate: true)];
   for (final p in players) {
     await p.net.connect();
     p.listen();
@@ -59,9 +65,11 @@ Future<void> main(List<String> args) async {
   if (players[0].log.any((l) => !l.startsWith('perfect'))) _fail('tapy idealne nie zostały ocenione jako PERFEKT');
   if (players[1].log.any((l) => l != 'miss nullms')) _fail('serwer przyjął tap z cofniętym czasem');
   _expectPoints(result, players[0].net.userId, players[1].net.userId, 'Moment');
+  await _expectEnergy(host, device, 24, 'po rozegranym meczu');
   for (final p in players) {
     await p.net.close();
   }
+  await _forgeEnergy(host);
   await _dropScenario(host);
   await _separateQueues(host);
   await _frenzyScenario(host);
@@ -78,9 +86,33 @@ void _expectPoints(Map<String, dynamic> result, String winner, String loser, Str
   stdout.writeln('$mode: punkty rankingu w RESULT (+3 zwycięzca, 0 przegrany): OK');
 }
 
+/// Energia konta [device]; serwer bez `ENERGY=on` nie ma limitu, więc nie ma czego sprawdzać.
+Future<void> _expectEnergy(String host, String device, int expected, String when) async {
+  final energy = await NakamaEnergy(NakamaApi(host, () async => device)).load();
+  if (energy == null) return stdout.writeln('energia $when: serwer bez limitu, pominięte');
+  if (energy.value != expected) _fail('energia $when: ${energy.value} zamiast $expected');
+  stdout.writeln('energia $when: $expected/${energy.max}: OK');
+}
+
+/// Nowe konto nie ma jeszcze rekordu energii i próbuje utworzyć go samo.
+Future<void> _forgeEnergy(String host) async {
+  final device = NakamaService.newDeviceId();
+  final api = NakamaApi(host, () async => device);
+  try {
+    await api.client.writeStorageObjects(session: await api.session(), objects: [
+      StorageObjectWrite(collection: 'energy', key: 'state', value: '{"value":999,"at":0}'),
+    ]);
+  } catch (e) {
+    stdout.writeln('zapis storage przez klienta odrzucony: OK');
+    return;
+  }
+  _fail('klient zapisał własny storage');
+}
+
 /// Tylko jeden z dwóch graczy potwierdza gotowość.
 Future<void> _dropScenario(String host) async {
-  final players = [_Player('gotowy', NakamaService(host), 0), _Player('nieobecny', NakamaService(host), 0, confirm: false)];
+  final device = NakamaService.newDeviceId();
+  final players = [_Player('gotowy', NakamaService(host, deviceId: () async => device), 0), _Player('nieobecny', NakamaService(host), 0, confirm: false)];
   for (final p in players) {
     await p.net.connect();
     p.listen();
@@ -96,6 +128,7 @@ Future<void> _dropScenario(String host) async {
   if (players.any((p) => p.result.isCompleted)) _fail('przepadnięty mecz ma wynik');
   if (players.any((p) => p.log.isNotEmpty || p.sawFight)) _fail('przepadnięty mecz się rozpoczął');
   stdout.writeln('brak potwierdzenia: mecz przepadł bez wyniku, do kolejki wraca potwierdzający: OK');
+  await _expectEnergy(host, device, 25, 'po meczu, który przepadł');
   for (final p in players) {
     await p.net.close();
   }
