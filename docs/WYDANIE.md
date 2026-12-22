@@ -66,10 +66,11 @@ Robi ją właściciel. Nic z tego nie trafia do repozytorium.
 ### 1. Klucz wysyłania (upload key)
 
 ```powershell
-keytool -genkeypair -v -keystore psf-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+powershell -ExecutionPolicy Bypass -File tools/upload_key.ps1
 ```
 
-Plik i hasło trzymaj poza repo (menedżer haseł plus kopia zapasowa). Przy Play App Signing Google podpisuje
+Skrypt pyta o hasło, tworzy `%USERPROFILE%\psf-klucze\psf-upload.jks` i zapisuje w GitHubie trzy sekrety
+`ANDROID_UPLOAD_*` (wymaga `gh auth login`). Plik i hasło trzymaj poza repo (menedżer haseł plus kopia zapasowa). Przy Play App Signing Google podpisuje
 aplikację własnym kluczem, a zgubiony klucz wysyłania resetujesz w Play Console.
 
 Do lokalnych buildów `client/android/key.properties`:
@@ -102,7 +103,7 @@ Identyfikator `com.papersquare.paper_square_fighters` po pierwszym wgraniu jest 
 | Gdzie | Nazwa | Wartość |
 |---|---|---|
 | Secrets → Actions | `ANDROID_DEBUG_KEYSTORE_BASE64` | `%USERPROFILE%\.android\debug.keystore` w Base64; bez niego każdy debug APK ma inny klucz, nie aktualizuje poprzedniego i nie loguje przez Google |
-| Secrets → Actions | `ANDROID_UPLOAD_KEYSTORE_BASE64` | `[Convert]::ToBase64String([IO.File]::ReadAllBytes("psf-upload.jks"))` |
+| Secrets → Actions | `ANDROID_UPLOAD_KEYSTORE_BASE64` | klucz wysyłania w Base64 (ustawia `tools/upload_key.ps1`, tak jak dwa kolejne) |
 | Secrets → Actions | `ANDROID_UPLOAD_KEY_ALIAS` | `upload` |
 | Secrets → Actions | `ANDROID_UPLOAD_KEY_PASSWORD` | hasło klucza |
 | Secrets → Actions | `ANDROID_UPLOAD_STORE_PASSWORD` | hasło magazynu (puste = to samo co klucza) |
