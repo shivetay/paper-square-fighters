@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8">
+<!-- Źródło ikony i grafiki promocyjnej. ?k=icon | fg (przód ikony adaptacyjnej) | bg | feature | 1..6 (zrzuty z podpisem). Render: render.mjs. -->
+<style>@font-face{font-family:H;src:url(../../client/assets/fonts/PatrickHand-Regular.ttf)}body{margin:0;overflow:hidden}canvas{display:block}</style>
+<canvas id="c"></canvas><script>
+const k=new URLSearchParams(location.search).get('k'),W=innerWidth,H=innerHeight,c=document.getElementById('c');c.width=W;c.height=H;
+const g=c.getContext('2d'),BLUE='#1E4FD8',RED='#D62828',YELLOW='#FFE36E',PAPER='#FDFBF3';
+let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647,j=a=>(rnd()*2-1)*a;
+function paper(step,mx){g.fillStyle=PAPER;g.fillRect(0,0,W,H);g.strokeStyle='#BCD6EE';g.lineWidth=Math.max(1,step/22);g.beginPath();
+ for(let x=step;x<W;x+=step){g.moveTo(x,0);g.lineTo(x,H)}for(let y=step;y<H;y+=step){g.moveTo(0,y);g.lineTo(W,y)}g.stroke();
+ if(mx){g.strokeStyle='#E88C8C';g.lineWidth=3;for(const d of[0,7]){g.beginPath();g.moveTo(mx+d,0);g.lineTo(mx+d,H);g.stroke()}}}
+function box(x,y,a,col,lw){g.strokeStyle=col;g.lineWidth=lw;g.lineJoin=g.lineCap='round';const p=[[x,y],[x+a,y],[x+a,y+a],[x,y+a]],q=lw*.35;
+ g.beginPath();p.forEach(([u,v],i)=>{const[n,m]=p[(i+1)%4];if(!i)g.moveTo(u+j(q),v+j(q));g.quadraticCurveTo((u+n)/2+j(q*2),(v+m)/2+j(q*2),n+j(q),m+j(q))});g.closePath();g.stroke()}
+function cell(x,y,a,col,n){const m=a*.05;g.globalAlpha=.24;g.fillStyle=col;g.fillRect(x+m,y+m,a-2*m,a-2*m);g.globalAlpha=1;
+ g.save();g.beginPath();g.rect(x+m,y+m,a-2*m,a-2*m);g.clip();g.strokeStyle=col;g.lineWidth=a/n*.4;g.lineCap=g.lineJoin='round';g.beginPath();
+ for(let i=0;i<=n*2;i++){const t=i*a/n;g.lineTo(x+t+j(a*.012),y+j(a*.012));g.lineTo(x+j(a*.012),y+t+a/n*.5+j(a*.012))}g.stroke();g.restore();box(x+m,y+m,a-2*m,col,a*.065)}
+function emblem(x,y,a){for(const[u,v]of[[0,0],[0,1],[0,2],[1,2]])cell(x+u*a,y+v*a,a,BLUE,5);for(const[u,v]of[[1,0],[2,0],[2,1],[2,2]])cell(x+u*a,y+v*a,a,RED,5);
+ const m=a*.05,q=x+a,w=y+a;g.fillStyle=YELLOW;g.fillRect(q+m,w+m,a-2*m,a-2*m);box(q+m,w+m,a-2*m,'#1E293B',a*.065);
+ g.strokeStyle='#1E293B';g.lineWidth=a*.075;g.beginPath();g.arc(q+a/2,w+a/2,a*.25,.2,6.6);g.stroke();g.fillStyle='#1E293B';g.beginPath();g.arc(q+a/2,w+a/2,a*.095,0,7);g.fill()}
+function title(x,y,z){g.textBaseline='alphabetic';g.save();g.translate(x,y);g.rotate(-.035);g.fillStyle=BLUE;g.font=z+'px H';g.fillText('Paper Square',0,0);g.fillStyle=RED;g.font=z*1.42+'px H';g.fillText('FIGHTERS',0,z*1.22);
+ g.strokeStyle=RED;g.lineWidth=z*.06;g.lineCap='round';g.beginPath();g.moveTo(-5,z*1.42);g.quadraticCurveTo(z*2.6,z*1.36,z*5.1,z*1.41);g.stroke();g.restore()}
+const NAPISY=['One tap. Perfect timing.','Take over the page','Frenzy: tap like crazy','Win by knockout','Real 1v1 duels','Matches under a minute'];
+async function zrzut(n){const i=new Image();i.src=`surowe/${n}.png`;await i.decode();paper(64,0);
+ g.textAlign='center';g.textBaseline='middle';g.fillStyle=n%2?BLUE:RED;g.font='104px H';g.fillText(NAPISY[n-1],W/2,150);
+ const w=880,h=w*i.height/i.width,x=(W-w)/2,y=290;g.fillStyle='rgba(30,79,216,.85)';g.fillRect(x+16,y+16,w,h);g.drawImage(i,x,y,w,h);
+ g.strokeStyle=BLUE;g.lineWidth=8;g.lineJoin='round';g.strokeRect(x,y,w,h)}
+document.fonts.load('40px H').then(async()=>{
+ if(k>0)await zrzut(+k);
+ if(k=='icon'){paper(W/8);const a=W*.265;emblem((W-3*a)/2,(H-3*a)/2,a)}
+ if(k=='bg')paper(W/12);
+ if(k=='fg'){const a=W*.145;emblem((W-3*a)/2,(H-3*a)/2,a)}
+ if(k=='feature'){paper(40,60);title(118,212,84);g.fillStyle='#475569';g.font='38px H';g.fillText('One perfect tap wins the square',122,402);emblem(655,115,90)}
+ document.title='ok'});
+</script>
