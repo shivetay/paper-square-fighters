@@ -102,7 +102,7 @@ Nagrodę przyznaje serwer: Google wywołuje endpoint Nakamy (SSV), a serwer spra
 
 ## Kolejność wdrażania
 
-Cztery miejsca na reklamy bez nagród są już w buildzie debug z testowymi reklamami Google; formularz zgody i polityka prywatności są gotowe ([ADR 0018](adr/0018-zgoda-na-reklamy.md)), a w wersji ze sklepu reklamy ruszą po dodaniu prawdziwych identyfikatorów ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
+Cztery miejsca na reklamy bez nagród działają na Androidzie: w release prawdziwe, w debug testowe reklamy Google. Przed nimi gra zbiera zgodę ([ADR 0018](adr/0018-zgoda-na-reklamy.md)), a iOS czeka ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
 
 1. Prototyp i beta: zero monetyzacji, mierzymy zabawę i retencję.
 2. Wydanie miękkie (1–2 kraje): edytor kolorów, kilka narzędzi, reklama nagradzana „skrzynka dnia”.
