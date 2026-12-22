@@ -10,6 +10,7 @@ export const FRENZY_TICK_MS = 100;
 export class FrenzyMatch {
   constructor({ seed, rate, random = Math.random }) {
     this.board = createBoard();
+    this.clash = { on: false }; // czy kartka była już pełna i idą szpice
     this.seed = seed;
     this.rate = rate; // tempo bota w tapach na sekundę
     this.random = random;
@@ -52,7 +53,7 @@ export class FrenzyMatch {
     const overtime = this.phase === 'overtime';
     const elapsed = this.phaseMs;
     const first = frenzyFirst(this.seed, this.ticks, mine, bot.taps);
-    const changes = frenzyTick(this.board, [mine, bot.taps], first, overtime);
+    const changes = frenzyTick(this.board, [mine, bot.taps], first, overtime, this.clash);
     if (changes.length) events.push({ type: 'cells', changes });
     const v = frenzyVerdict(this.board, overtime, elapsed);
     this.ticks++;

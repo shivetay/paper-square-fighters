@@ -35,8 +35,9 @@ class Board {
   /// Ustawia kratkę wprost: klient online odtwarza planszę z różnic przysłanych przez serwer.
   void setCell(int x, int y, int owner) => _set(Point(x, y), owner);
 
-  /// [attack] = true: kratki przeciwnika mają pierwszeństwo (wygrany Moment, Szał).
-  /// [attack] = false: tylko puste kratki, rzędami od własnej bazy, w rzędzie od środka (wzrost automatyczny).
+  /// [attack] = true: kratki przeciwnika mają pierwszeństwo (wygrany Moment).
+  /// [attack] = false: tylko puste kratki, rzędami od własnej bazy, w rzędzie od środka
+  /// (wzrost automatyczny w Momencie, wypełnianie w Szale).
   Point<int>? pickTarget(int p, {bool attack = true}) {
     final opp = opponentOf(p);
     final ob = bases[opp]!;
@@ -71,8 +72,38 @@ class Board {
     return false;
   }
 
-  /// Wzrost automatyczny (tryb Moment): jedna pusta kratka.
+  /// Jedna pusta kratka: wzrost automatyczny (Moment) albo tap przy wypełnianiu kartki (Szał).
   bool grow(int p) => claim(p, attack: false);
+
+  /// Kratki, którymi szpica gracza [p] otacza bazę przeciwnika, po kolei: obok czubka i obok bazy,
+  /// najpierw z lewej (z perspektywy gracza), potem z prawej.
+  List<Point<int>> _siege(int p) {
+    final to = bases[opponentOf(p)]!;
+    final dir = to.y < bases[p]!.y ? -1 : 1;
+    return [
+      for (final x in [to.x + dir, to.x - dir])
+        for (final y in [to.y - dir, to.y]) Point(x, y),
+    ];
+  }
+
+  /// Szpica w Szale (ADR 0020), przeciąganie liny: tap gracza [p] przesuwa front w środkowej kolumnie
+  /// o jedną kratkę w stronę bazy przeciwnika, a pod bazą zajmuje kolejną kratkę wokół niej. Obie szpice
+  /// idą tą samą drogą, więc gdy rywal otacza bazę gracza [p], tap najpierw odbiera ostatnią z tych kratek.
+  /// Ta sama reguła co `claimSpike` w server/src/board.ts.
+  void claimSpike(int p) {
+    final opp = opponentOf(p);
+    final lost = _siege(opp).where((c) => get(c) == opp).lastOrNull;
+    if (lost != null) return _claimAt(p, lost);
+    final from = bases[p]!;
+    final to = bases[opp]!;
+    final dir = to.y < from.y ? -1 : 1;
+    for (var y = from.y + dir; y != to.y; y += dir) {
+      final c = Point(from.x, y);
+      if (get(c) != p) return _claimAt(p, c);
+    }
+    final next = _siege(p).where((c) => get(c) != p).firstOrNull;
+    if (next != null) _claimAt(p, next);
+  }
 
   /// Następna kratka piramidy pod czubkiem [tip], od podstawy. Najmniejsza suma rzędu od własnej bazy
   /// i odległości od kolumny czubka, potem kratka przeciwnika przed pustą, bliżej środka, lewa przed prawą.
