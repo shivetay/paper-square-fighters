@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../ads/ad_banner.dart';
 import 'avatars.dart';
 import 'notebook.dart';
 import 'painters.dart';
@@ -649,7 +650,7 @@ enum AfterMatch { menu, next }
 
 /// Kartka po meczu: wynik, sposób, kratki obu stron, w meczu rankingowym [points] („+3 · 42 pts”)
 /// i przyciski „Menu” oraz „Następny mecz”.
-/// Nie zamyka się cofnięciem: gracz wybiera jedno z dwóch.
+/// Nie zamyka się cofnięciem: gracz wybiera jedno z dwóch. Pod kartką stoi baner reklamowy (ADR 0014).
 Future<AfterMatch?> showMatchResult(
   BuildContext context, {
   required MatchOutcome outcome,
@@ -665,6 +666,7 @@ Future<AfterMatch?> showMatchResult(
     context,
     maxWidth: 360,
     allowBack: false,
+    footer: const ResultBanner(),
     content: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -11,31 +11,42 @@ import 'tap_button.dart' show tapGreen;
 
 /// Wydarta kartka na środku, nad przygaszonym meczem. Przy niskim ekranie treść się przewija.
 class _CardOverlay extends StatelessWidget {
-  const _CardOverlay({required this.seed, required this.child});
+  const _CardOverlay({required this.seed, required this.child, this.footer});
 
   final int seed;
   final Widget child;
+
+  /// Stoi pod kartką, na dole ekranu; kartka nigdy na niego nie wchodzi.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
         color: Colors.black38,
         child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, box) => Center(
-              child: Transform.rotate(
-                angle: -0.03,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: min(330, box.maxWidth - 24), maxHeight: box.maxHeight - 24),
-                  child: CustomPaint(
-                    painter: TornPagePainter(seed: seed),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(marginX + 12, 30, 20, 16),
-                      child: SingleChildScrollView(child: child),
+          child: Column(
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, box) => Center(
+                    child: Transform.rotate(
+                      angle: -0.03,
+                      child: ConstrainedBox(
+                        constraints:
+                            BoxConstraints(maxWidth: min(330, box.maxWidth - 24), maxHeight: box.maxHeight - 24),
+                        child: CustomPaint(
+                          painter: TornPagePainter(seed: seed),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(marginX + 12, 30, 20, 16),
+                            child: SingleChildScrollView(child: child),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+              if (footer != null) footer!,
+            ],
           ),
         ),
       );
@@ -43,16 +54,20 @@ class _CardOverlay extends StatelessWidget {
 
 /// Szukanie rywala: bazgrane kształty rysują się w kółko, dopóki serwer nie znajdzie meczu.
 class SearchCard extends StatelessWidget {
-  const SearchCard({super.key, required this.timeMs, required this.status, required this.onCancel});
+  const SearchCard({super.key, required this.timeMs, required this.status, required this.onCancel, this.footer});
 
   /// Czas do animacji kształtów (ms, rośnie co klatkę).
   final int timeMs;
   final String status;
   final VoidCallback onCancel;
 
+  /// Baner reklamowy pod kartką (ADR 0014).
+  final Widget? footer;
+
   @override
   Widget build(BuildContext context) => _CardOverlay(
         seed: 7,
+        footer: footer,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

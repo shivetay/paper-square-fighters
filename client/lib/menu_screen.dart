@@ -5,6 +5,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'ads/ad_banner.dart';
 import 'frenzy_training_screen.dart';
 import 'feedback/settings.dart';
 import 'game/frenzy.dart';
@@ -173,6 +174,7 @@ class _MenuScreenState extends State<MenuScreen> {
                     ),
                   ),
                 ),
+                const AdBanner(),
               ],
             ),
           ),

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'ads/game_ads.dart';
 import 'feedback/game_feedback.dart';
 import 'feedback/settings.dart';
 import 'menu_screen.dart';
@@ -16,6 +17,7 @@ Future<void> main() async {
   registerFontLicenses();
   await gameSettings.load();
   unawaited(gameFeedback.init()); // dźwięki ładują się w tle, menu nie czeka
+  unawaited(gameAds.init()); // reklamy też startują w tle (ADR 0014)
   runApp(const PaperSquareFightersApp());
 }
 

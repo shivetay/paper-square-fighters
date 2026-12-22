@@ -344,8 +344,13 @@ Future<void> showTornNote(BuildContext context,
 /// (np. `Navigator.pop(context, wynik)`), nie dotknięciem obok. Z [allowBack] = false także nie cofnięciem.
 /// Kartka mieści się w ekranie: przy niskim ekranie albo dużym tekście treść się przewija,
 /// a przyciski zostają na dole kartki, zawsze widoczne.
+/// [footer] stoi pod kartką, na dole ekranu; kartka nigdy na niego nie wchodzi.
 Future<T?> showTornPage<T>(BuildContext context,
-        {required Widget content, required List<Widget> buttons, double maxWidth = 300, bool allowBack = true}) =>
+        {required Widget content,
+        required List<Widget> buttons,
+        double maxWidth = 300,
+        bool allowBack = true,
+        Widget? footer}) =>
     showDialog<T>(
       context: context,
       barrierDismissible: false,
@@ -353,43 +358,50 @@ Future<T?> showTornPage<T>(BuildContext context,
       builder: (context) => PopScope(
         canPop: allowBack,
         child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, box) => Center(
-              child: Transform.rotate(
-                angle: -0.03,
-                child: ConstrainedBox(
-                  // Zapas na cień i obrót kartki.
-                  constraints:
-                      BoxConstraints(maxWidth: min(maxWidth, box.maxWidth - 24), maxHeight: box.maxHeight - 24),
-                  child: CustomPaint(
-                    painter: const TornPagePainter(seed: 5),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(marginX + 12, 30, 20, 14),
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Flexible(child: SingleChildScrollView(child: content)),
-                            const SizedBox(height: 14),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Wrap(
-                                alignment: WrapAlignment.end,
-                                spacing: 10,
-                                runSpacing: 10,
-                                children: buttons,
+          child: Column(
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, box) => Center(
+                    child: Transform.rotate(
+                      angle: -0.03,
+                      child: ConstrainedBox(
+                        // Zapas na cień i obrót kartki.
+                        constraints:
+                            BoxConstraints(maxWidth: min(maxWidth, box.maxWidth - 24), maxHeight: box.maxHeight - 24),
+                        child: CustomPaint(
+                          painter: const TornPagePainter(seed: 5),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(marginX + 12, 30, 20, 14),
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Flexible(child: SingleChildScrollView(child: content)),
+                                  const SizedBox(height: 14),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.end,
+                                      spacing: 10,
+                                      runSpacing: 10,
+                                      children: buttons,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+              if (footer != null) footer,
+            ],
           ),
         ),
       ),
