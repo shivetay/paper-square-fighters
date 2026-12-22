@@ -22,8 +22,9 @@
 - Ranking punktowy: tablice Moment i Szał, zerowane raz w roku, bez lig i sezonów ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Rewanż.
 
-## Etap 3. Znajomi (1–2 tygodnie)
+## Etap 3. Grupy i znajomi (1–2 tygodnie)
 
+- Grupy graczy ([ADR 0014](adr/0014-grupy-graczy.md)): zakładanie, wejście kodem i członkowie (#79, zrobione), wyzwania w grupie (#80), ranking grupy (#81).
 - Lista znajomych, kod znajomego.
 - Wyzwanie przez link (deep links), push.
 - Bilans z każdym znajomym.

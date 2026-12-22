@@ -96,8 +96,15 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Matchmaking bez rankingu: pierwszy wolny rywal z kolejki (#15). Po 10 s bot.
 - Brak sezonów i lig. Glicko-2 i dobór po ratingu odrzucone.
 
-## Znajomi i wyzwania
+## Grupy, znajomi i wyzwania
 
+- **Grupy** ([ADR 0014](adr/0014-grupy-graczy.md)): gracz zakłada grupę albo wchodzi kodem; do 20 członków, do 5 grup na gracza. Grupa pokazuje tylko graczy i wyniki, bez czatu. RPC (tożsamość z sesji, grupa widoczna tylko dla członków):
+  - `list_groups` → `{groups: [{id, name, members, owner}]}`.
+  - `get_group` `{id}`, `create_group` `{name}`, `join_group` `{code}`, `update_group` `{id, name | newCode | kick}` (tylko właściciel) → `{id, name, code, owner, members: [{userId, nick}]}`.
+  - `leave_group` `{id}`, `delete_group` `{id}` (tylko właściciel) → `{}`.
+  - Odmowa: `{error: invalid | profanity | limit | full | not_found | not_owner}`.
+- Wbudowane API grup i czatu Nakamy jest zamknięte.
+- Wyzwania w grupie (#80) i ranking grupy (#81): ustalone w ADR 0014, jeszcze niezrobione.
 - Znajomi Nakamy (`addFriends`), dodawanie po nicku lub kodzie znajomego. Lista przez własne RPC ([ADR 0013](adr/0013-powiazanie-konta-z-google.md)).
 - **Wyzwanie przez link:** klient tworzy prywatny mecz (RPC `create_challenge`) i dostaje kod. Link `https://<domena>/c/<kod>` otwiera aplikację (App Links / Universal Links) albo sklep, jeśli gry nie ma.
 - Powiadomienie push do znajomego (Nakama notifications + FCM/APNs).
@@ -112,7 +119,7 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Google ([ADR 0013](adr/0013-powiazanie-konta-z-google.md)): `link_google` `{token}` → profil albo `{error: unavailable | token | in_use | already_linked, nick?}`; `switch_to_google` `{token}` przenosi urządzenie na zapisany profil i usuwa dotychczasowy. Serwer zapisuje tylko identyfikator konta Google.
 - `get_nicks` `{ids}` → `{<userId>: nick}`, do 100 graczy. Wbudowane listy graczy i znajomych są zamknięte, bo oddają identyfikator konta Google.
 - Wbudowane `UpdateAccount`, `DeleteAccount` i logowanie inne niż kontem urządzenia serwer odrzuca.
-- `delete_account` kasuje konto, storage gracza, rekordy tablic i historię par. Nowe dane gracza trzeba tam dopisać.
+- `delete_account` kasuje konto, storage gracza, rekordy tablic i historię par oraz wychodzi z grup. Nowe dane gracza trzeba tam dopisać.
 
 ## Struktura repo
 
@@ -130,6 +137,7 @@ server/
   src/moment.ts          ocena tapu i rozstrzyganie Momentu (czysta logika)
   src/board.ts           zasady planszy (czysta logika, testowalna)
   src/frenzy.ts          zasady trybu Szał (czysta logika)
+  src/groups.ts          grupy graczy: kod, członkowie, właściciel
   src/tap.ts             walidacja tapów i limity wiadomości
   package.json, tsconfig.json
 docker-compose.yml       Nakama + PostgreSQL lokalnie
