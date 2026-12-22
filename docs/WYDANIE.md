@@ -14,6 +14,9 @@ Pusta zmienna zostawia domyślny adres z `defaultHost()` w `client/lib/menu_scre
 `10.0.2.2`, czyli komputer widziany z emulatora). Adres da się zmienić w ustawieniach tylko w debug APK;
 w AAB tego pola nie ma, więc wersja na Google Play potrzebuje ustawionego `NAKAMA_HOST`.
 
+Z adresem z internetu aplikacja łączy się tylko po TLS (port 443) i z kluczem `NAKAMA_SERVER_KEY`; bez TLS
+i z `defaultkey` działa wyłącznie adres lokalny (`client/lib/net/server_endpoint.dart`).
+
 Debug APK instaluje się obok wersji ze sklepu. Jest w trybie debug Fluttera, więc działa wolniej:
 nadaje się do sprawdzenia ekranów i połączenia, a nie do oceny płynności i odczucia tapu. To sprawdzasz
 na wersji z testu wewnętrznego.
@@ -106,6 +109,8 @@ Identyfikator `com.papersquare.paper_square_fighters` po pierwszym wgraniu jest 
 | Environments → `google-play` | Deployment branches and tags | tylko tagi `v*` |
 | Variables → Actions | `NAKAMA_HOST_TEST` | adres serwera testowego dla debug APK (opcjonalnie) |
 | Variables → Actions | `NAKAMA_HOST` | adres serwera dla wersji ze sklepu (opcjonalnie) |
+| Secrets → Actions | `NAKAMA_SERVER_KEY_TEST` | `SERVER_KEY` z `.env` serwera testowego (wymagany z `NAKAMA_HOST_TEST`) |
+| Secrets → Actions | `NAKAMA_SERVER_KEY` | `SERVER_KEY` z `.env` serwera produkcyjnego (wymagany z `NAKAMA_HOST`) |
 | Actions → General | Allow GitHub Actions to create pull requests | włączone (PR „Wydanie X.Y.Z”) |
 
 Bez sekretów klucza job AAB kończy się ostrzeżeniem i nic nie wgrywa. Bez `PLAY_SERVICE_ACCOUNT_JSON`
@@ -113,7 +118,6 @@ AAB powstaje jako artefakt, a wgranie jest pomijane z ostrzeżeniem.
 
 ## Czego jeszcze brakuje przed testami z ludźmi spoza domu
 
-- Serwer testowy dostępny z internetu ([ADR 0001](adr/0001-hosting-hostinger-vps.md)). Klient łączy się
-  dziś bez TLS (`ssl: false` w `nakama_service.dart`) i z kluczem `defaultkey`, więc publiczny serwer
-  wymaga osobnej zmiany: TLS przez Caddy i własny klucz serwera.
+- Zmienne i sekrety serwerów w GitHubie (tabela wyżej). Serwery już działają: [deploy/README.md](../deploy/README.md).
+- Własna domena przed wydaniem w sklepie, bo adres serwera jest wbudowany w aplikację.
 - Ikona i nazwa w sklepie, polityka prywatności (Play wymaga jej przy kontach graczy).

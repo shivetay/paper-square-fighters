@@ -4,6 +4,7 @@
 import 'package:nakama/nakama.dart';
 
 import 'nakama_service.dart';
+import 'server_endpoint.dart';
 
 /// Leaderboard Nakamy dla trybu; te same nazwy co LEADERBOARDS w server/src/ranking.ts.
 String leaderboardFor(GameMode mode) => mode == GameMode.frenzy ? 'frenzy_points' : 'moment_points';
@@ -63,7 +64,7 @@ class NakamaRanking implements RankingSource {
   String? get userId => _session?.userId;
 
   Future<(NakamaBaseClient, Session)> _connect() async {
-    final client = _client ??= getNakamaClient(host: host, ssl: false, serverKey: NakamaService.serverKey);
+    final client = _client ??= ServerEndpoint(host).client();
     final s = _session;
     if (s != null && !s.isExpired) return (client, s);
     final fresh = await client.authenticateDevice(deviceId: NakamaService.appDeviceId, create: true);

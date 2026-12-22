@@ -9,6 +9,7 @@
 // Gracz Momentu i gracz Szału w kolejce w tej samej chwili nie trafiają do jednego meczu.
 // Ranking (ADR 0011): mecz z matchmakera daje zwycięzcy 3 punkty w RESULT, mecz z botem nie daje punktów.
 // Wymaga działającego serwera (server/run-local.ps1). Użycie: dart run tool/online_smoke.dart [host]
+// Serwer z internetu wymaga klucza: dart run -DNAKAMA_SERVER_KEY=... tool/online_smoke.dart <host>
 
 import 'dart:async';
 import 'dart:io';

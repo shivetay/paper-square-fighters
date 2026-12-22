@@ -18,6 +18,7 @@ import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
 /// Adres serwera Nakamy. Można go nadpisać: flutter run --dart-define=NAKAMA_HOST=192.168.1.10
+/// Szyfrowanie, porty i klucz wynikają z adresu: net/server_endpoint.dart.
 String defaultHost() {
   const fromEnv = String.fromEnvironment('NAKAMA_HOST');
   if (fromEnv.isNotEmpty) return fromEnv;
