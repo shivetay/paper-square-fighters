@@ -43,6 +43,8 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         manifestPlaceholders["appLabel"] = "Paper Square Fighters"
+        // Identyfikator aplikacji AdMob: testowy od Google, prawdziwy tylko w release (ADR 0016).
+        manifestPlaceholders["adMobAppId"] = "ca-app-pub-3940256099942544~3347511713"
     }
 
     signingConfigs {
@@ -64,12 +66,10 @@ android {
             manifestPlaceholders["appLabel"] = "PSF debug"
         }
         release {
+            manifestPlaceholders["adMobAppId"] = "ca-app-pub-2144729765788406~4667260783"
             signingConfig = signingConfigs.getByName(if (hasUploadKey) "upload" else "debug")
         }
     }
-
-    // Reklamy są tylko w debug (ADR 0016), więc profile wycina SDK AdMob tym samym manifestem co release.
-    sourceSets.getByName("profile").manifest.srcFile("src/release/AndroidManifest.xml")
 }
 
 kotlin {

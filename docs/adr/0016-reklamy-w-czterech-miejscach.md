@@ -42,6 +42,20 @@ banery. Ekrany grup i drabinka reklam nie mają.
 - **Weryfikacja na serwerze (SSV) z [ADR 0004](0004-platnosci-sklepy-i-reklamy-ssv.md) nie jest tu potrzebna**, bo
   reklama niczego nie przyznaje. Dotyczy nadal reklam nagradzanych, jeśli powstaną.
 
+### Aktualizacja 2026-12-22: prawdziwe reklamy na Androidzie
+
+Zastępuje punkty o buildzie debug i o release bez SDK oraz konsekwencje, które z nich wynikają.
+
+- **Release na Androidzie pokazuje prawdziwe reklamy**, a debug i profile testowe reklamy Google. Identyfikator
+  aplikacji jest w `client/android/app/build.gradle.kts`, a banera w `client/lib/ads/game_ads.dart`. Oba są publiczne.
+- Manifest release, który wycinał SDK, jest usunięty. Wracają uprawnienia SDK, w tym `AD_ID`, więc Play Console
+  wymaga deklaracji reklam i identyfikatora reklamowego oraz aktualizacji Data safety.
+- `client/android/app/proguard-rules.pro` chroni bazę WorkManagera przed R8, bo bez tego release pada przy starcie.
+- `https://paperfighters.com/app-ads.txt` autoryzuje konto AdMob. Google Play musi mieć tę domenę jako stronę dewelopera.
+- Bez opublikowanego formularza zgody dla tej aplikacji w AdMob gracz z UE nie zobaczy reklam.
+- Telefony testerów trzeba dodać w AdMob jako urządzenia testowe, bo każdy tag trafia na test wewnętrzny.
+- **iOS bez zmian:** reklamy tylko w debug.
+
 ## Rozważane opcje
 
 - **Cztery stałe miejsca bez nagród** (wybrana): właściciel wie, gdzie i kiedy gracz widzi reklamę.

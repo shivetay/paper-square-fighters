@@ -1,6 +1,5 @@
 // Reklamy AdMob w czterech stałych miejscach, bez nagród (ADR 0016): menu, profil, szukanie rywala
-// i kartka wyniku. Poza buildem debug na telefonie nic tu nie wywołuje wtyczki,
-// a start SDK z procesem Androida wycina manifest release. Przed startem SDK zbieramy zgodę (ADR 0018).
+// i kartka wyniku. Przed startem SDK zbieramy zgodę (ADR 0018). Na iOS tylko build debug.
 
 import 'dart:async';
 
@@ -13,17 +12,20 @@ import 'menu_gate.dart';
 enum AdsStatus { off, starting, ready }
 
 class GameAds extends ChangeNotifier {
-  // Testowe jednostki Google (developers.google.com/admob/android/test-ads i /ios/test-ads).
-  // Prawdziwe dopiero przy włączaniu reklam w wersji ze sklepu (ADR 0016).
+  // Prawdziwa jednostka tylko w release na Androidzie. Poza tym testowe jednostki Google
+  // (developers.google.com/admob/android/test-ads i /ios/test-ads), bo klikanie własnych reklam grozi blokadą konta.
   static bool get _android => defaultTargetPlatform == TargetPlatform.android;
-  static String get _bannerId =>
-      _android ? 'ca-app-pub-3940256099942544/6300978111' : 'ca-app-pub-3940256099942544/2934735716';
+  static String get _bannerId => switch (_android) {
+        true when kReleaseMode => 'ca-app-pub-2144729765788406/9597162998',
+        true => 'ca-app-pub-3940256099942544/6300978111',
+        false => 'ca-app-pub-3940256099942544/2934735716',
+      };
 
   // Tylko niespersonalizowane, także za zgodą gracza (ADR 0018).
   static const _request = AdRequest(nonPersonalizedAds: true);
 
   static bool get _supported =>
-      kDebugMode && !kIsWeb && (_android || defaultTargetPlatform == TargetPlatform.iOS);
+      !kIsWeb && (_android || (kDebugMode && defaultTargetPlatform == TargetPlatform.iOS));
 
   AdsStatus _status = AdsStatus.off;
 

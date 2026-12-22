@@ -33,10 +33,10 @@ telefonie. Gra jest od 13 lat, a w Polsce samodzielnie zgadza się na przetwarza
 ## Konsekwencje
 
 - Nowa zależność `url_launcher`, bez nowych uprawnień.
-- Nadal tylko build debug. Treść formularza ustawia się w AdMob → Prywatność i wiadomości, osobno dla każdej aplikacji.
+- Treść formularza ustawia się w AdMob → Prywatność i wiadomości, osobno dla każdej aplikacji.
 - Odmowa w formularzu też jest odpowiedzią: `canRequestAds()` zwraca wtedy `true`, a Google może pokazać reklamy
-  ograniczone (bez identyfikatorów reklamowych) albo żadnych. Przed włączeniem reklam w sklepie trzeba wybrać
-  to w AdMob i opisać w polityce.
+  ograniczone (bez identyfikatorów reklamowych) albo żadnych. Polityka
+  opisuje oba przypadki.
 - Zgodę trzyma UMP na telefonie. Serwer gry jej nie zna, więc `delete_account` się nie zmienia.
 - Na iOS okno ATT nie jest dodane. Trzeba je rozstrzygnąć razem z resztą iOS (ADR 0016).
 

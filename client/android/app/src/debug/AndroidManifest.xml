@@ -4,11 +4,4 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- TESTOWY identyfikator aplikacji AdMob od Google: bez niego SDK wywala aplikację przy starcie.
-         Tylko w debug; release i profile nie uruchamiają SDK (ADR 0016). -->
-    <application>
-        <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
-    </application>
 </manifest>
