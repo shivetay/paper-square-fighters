@@ -1,6 +1,7 @@
 // Grupy graczy (ADR 0014): własne grupy, wejście kodem, członkowie. Wszystko zmienia serwer, przez RPC.
 
 import 'account.dart';
+import 'nakama_service.dart' show GameMode;
 
 /// Limity do podpowiedzi na ekranie; pilnuje ich serwer (GROUPS_PER_PLAYER i GROUP_MEMBERS_MAX w server/src/groups.ts).
 const groupsPerPlayer = 5;
@@ -23,15 +24,30 @@ class GroupMember {
   final String nick;
 }
 
+/// Wiersz tabeli grupy (ADR 0014): punkty i wygrane z meczów w tej grupie w bieżącym roku.
+class GroupScore {
+  const GroupScore({required this.userId, required this.points, required this.wins});
+
+  final String userId;
+  final int points;
+  final int wins;
+}
+
 class GroupDetails {
   const GroupDetails(
-      {required this.id, required this.name, required this.code, required this.ownerId, required this.members});
+      {required this.id,
+      required this.name,
+      required this.code,
+      required this.ownerId,
+      required this.members,
+      required this.ranking});
 
   final String id;
   final String name;
   final String code;
   final String ownerId;
   final List<GroupMember> members; // właściciel pierwszy, dalej według stażu
+  final Map<GameMode, List<GroupScore>> ranking; // wszyscy członkowie, najlepsi na górze; kolejność z serwera
 
   /// Kod do pokazania i skopiowania, np. K7QX-2MPA. Serwer przyjmuje go z myślnikiem i bez.
   String get displayCode => code.length == 8 ? '${code.substring(0, 4)}-${code.substring(4)}' : code;
@@ -101,6 +117,14 @@ class NakamaGroups implements GroupsSource {
         for (final m in (b['members'] as List).cast<Map<String, dynamic>>())
           GroupMember(userId: m['userId'] as String, nick: m['nick'] as String),
       ],
+      ranking: {
+        for (final mode in GameMode.values)
+          mode: [
+            for (final r in ((b['ranking'] as Map)[mode.name] as List).cast<Map<String, dynamic>>())
+              GroupScore(
+                  userId: r['userId'] as String, points: (r['points'] as num).toInt(), wins: (r['wins'] as num).toInt()),
+          ],
+      },
     );
   }
 

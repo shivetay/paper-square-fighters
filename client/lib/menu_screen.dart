@@ -174,7 +174,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           InkButton(
                             label: 'Groups',
                             seed: 29,
-                            onPressed: () => _open(GroupsScreen(source: _current().$3)),
+                            onPressed: () => _open(GroupsScreen(source: _current().$3, mode: _mode)),
                           ),
                         ],
                       ),

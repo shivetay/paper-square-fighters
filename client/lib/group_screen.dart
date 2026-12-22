@@ -1,16 +1,18 @@
-// Ekran grupy (ADR 0014): kod do wysłania znajomym, lista graczy i zarządzanie dla właściciela. Bez czatu.
+// Ekran grupy (ADR 0014): kod do wysłania znajomym, tabela wyników graczy i zarządzanie dla właściciela. Bez czatu.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'net/groups.dart';
+import 'net/nakama_service.dart' show GameMode;
+import 'net/ranking.dart' show pointsText;
 import 'ui/group_notes.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
 class GroupScreen extends StatefulWidget {
-  const GroupScreen({super.key, required this.source, required this.id, this.initial});
+  const GroupScreen({super.key, required this.source, required this.id, this.initial, this.mode = GameMode.moment});
 
   final GroupsSource source;
   final String id;
@@ -18,12 +20,16 @@ class GroupScreen extends StatefulWidget {
   /// Grupa z odpowiedzi serwera po założeniu albo wejściu; null = trzeba ją pobrać.
   final GroupDetails? initial;
 
+  /// Zakładka tabeli na starcie.
+  final GameMode mode;
+
   @override
   State<GroupScreen> createState() => _GroupScreenState();
 }
 
 class _GroupScreenState extends State<GroupScreen> {
   late GroupDetails? _group = widget.initial;
+  late GameMode _mode = widget.mode;
   bool _busy = false; // jedna zmiana naraz
   bool _copied = false;
 
@@ -99,7 +105,8 @@ class _GroupScreenState extends State<GroupScreen> {
 
   Future<void> _kick(GroupDetails g, GroupMember m) async {
     if (await confirmNote(context,
-        title: 'Remove ${m.nick}?', message: 'The group will also get a new code.', button: 'Remove')) {
+        title: 'Remove ${m.nick}?',
+        message: 'Their points in this group will be deleted and the group will get a new code.', button: 'Remove')) {
       await _change(() => widget.source.kick(g.id, m.userId));
     }
   }
@@ -108,8 +115,8 @@ class _GroupScreenState extends State<GroupScreen> {
     final message = g.members.length == 1
         ? 'You are the only player, so the group will be deleted.'
         : owner
-            ? '${g.members[1].nick} will become the owner.'
-            : 'You will need the code to come back.';
+            ? '${g.members[1].nick} will become the owner. Your points in this group will be deleted.'
+            : 'Your points in this group will be deleted.';
     if (await confirmNote(context, title: 'Leave ${g.name}?', message: message, button: 'Leave')) {
       await _exit(() => widget.source.leave(g.id));
     }
@@ -160,6 +167,8 @@ class _GroupScreenState extends State<GroupScreen> {
   List<Widget> _body(GroupDetails g) {
     final me = widget.source.userId;
     final owner = g.ownerId == me;
+    final scores = g.ranking[_mode]!;
+    final members = {for (final m in g.members) m.userId: m};
     return [
       Text('Group code', style: hand(20, color: pencil)),
       Row(
@@ -189,13 +198,26 @@ class _GroupScreenState extends State<GroupScreen> {
         header: true,
         child: Text('Players ${g.members.length}/$groupMembersMax', style: hand(26, color: inkA)),
       ),
-      for (final m in g.members)
-        _MemberRow(
-          member: m,
-          mine: m.userId == me,
-          owner: m.userId == g.ownerId,
-          onKick: owner && m.userId != me ? () => _kick(g, m) : null,
-        ),
+      CircledChoice<GameMode>(
+        options: const [(GameMode.moment, 'Moment'), (GameMode.frenzy, 'Frenzy')],
+        value: _mode,
+        onChanged: (mode) => setState(() => _mode = mode),
+      ),
+      _ColumnLabels(kick: owner),
+      for (final (i, s) in scores.indexed)
+        if (members[s.userId] case final m?)
+          _MemberRow(
+            member: m,
+            score: s,
+            // Miejsce dopiero od pierwszego punktu.
+            place: s.points > 0 ? i + 1 : null,
+            mine: m.userId == me,
+            owner: m.userId == g.ownerId,
+            kickColumn: owner,
+            onKick: owner && m.userId != me ? () => _kick(g, m) : null,
+          ),
+      const SizedBox(height: 6),
+      Text('Only matches played in this group count. Starts from zero every January 1.', style: hand(18, color: pencil)),
       const SizedBox(height: 28),
       Wrap(
         spacing: 14,
@@ -210,35 +232,132 @@ class _GroupScreenState extends State<GroupScreen> {
   }
 }
 
-/// Wiersz gracza. Własny jest zakreślony i ma dopisek „(you)”, żeby nie odróżniał go tylko kolor.
+const _placeWidth = 28.0;
+const _pointsWidth = 64.0;
+const _winsWidth = 44.0;
+const _kickWidth = 48.0;
+
+/// Liczba w kolumnie tabeli; przy dużym tekście zmniejsza się zamiast wyjść z kolumny.
+class _Cell extends StatelessWidget {
+  const _Cell(this.text, this.width, this.style, {this.alignment = Alignment.centerRight});
+
+  final String text;
+  final double width;
+  final TextStyle style;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: width,
+        child: Padding(
+          padding: EdgeInsets.only(left: alignment == Alignment.centerRight ? 8 : 0),
+          child: FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: Text(text, style: style)),
+        ),
+      );
+}
+
+/// Na wąskim ekranie z dużym tekstem kolumna wygranych ustępuje miejsca nickom; czytnik ekranu nadal je podaje.
+bool _showWins(BuildContext context) =>
+    MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(1) >= 280;
+
+/// Podpisy kolumn nad tabelą.
+class _ColumnLabels extends StatelessWidget {
+  const _ColumnLabels({required this.kick});
+
+  final bool kick; // czy tabela ma kolumnę z usuwaniem graczy
+
+  @override
+  Widget build(BuildContext context) {
+    final style = hand(18, color: pencil);
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Row(
+          children: [
+            _Cell('#', _placeWidth, style, alignment: Alignment.centerLeft),
+            Expanded(child: Text('Player', maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+            _Cell('Points', _pointsWidth, style),
+            if (_showWins(context)) _Cell('Wins', _winsWidth, style),
+            if (kick) const SizedBox(width: _kickWidth),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Wiersz tabeli. Własny jest zakreślony i ma dopisek „you”, żeby nie odróżniał go tylko kolor.
 class _MemberRow extends StatelessWidget {
-  const _MemberRow({required this.member, required this.mine, required this.owner, this.onKick});
+  const _MemberRow({
+    required this.member,
+    required this.score,
+    required this.place,
+    required this.mine,
+    required this.owner,
+    required this.kickColumn,
+    this.onKick,
+  });
 
   final GroupMember member;
+  final GroupScore score;
+  final int? place; // null = jeszcze bez punktów
   final bool mine;
   final bool owner;
+  final bool kickColumn;
   final VoidCallback? onKick;
 
   @override
-  Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        decoration:
-            mine ? BoxDecoration(color: marker.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(6)) : null,
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(mine ? '${member.nick} (you)' : member.nick,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(22, color: mine ? inkA : Colors.black87)),
-            ),
-            if (owner) Text('owner', style: hand(18, color: pencil)),
-            if (onKick != null)
-              IconButton(
-                tooltip: 'Remove ${member.nick}',
-                onPressed: onKick,
-                icon: const Icon(Icons.close, color: inkB),
+  Widget build(BuildContext context) {
+    final ink = mine ? inkA : Colors.black87;
+    final notes = [if (mine) 'you', if (owner) 'owner'].join(' · ');
+    final wins = score.wins == 1 ? '1 win' : '${score.wins} wins';
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration:
+          mine ? BoxDecoration(color: marker.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(6)) : null,
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              label: '${place == null ? 'No place yet' : 'Place $place'}, ${member.nick}'
+                  '${notes.isEmpty ? '' : ', $notes'}, ${pointsText(score.points)}, $wins',
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  _Cell(place == null ? '–' : '$place', _placeWidth, hand(22, color: pencil),
+                      alignment: Alignment.centerLeft),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(member.nick,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(22, color: ink)),
+                        if (notes.isNotEmpty)
+                          Text(notes, maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(16, color: pencil)),
+                      ],
+                    ),
+                  ),
+                  _Cell('${score.points}', _pointsWidth, hand(22, color: ink)),
+                  if (_showWins(context)) _Cell('${score.wins}', _winsWidth, hand(22, color: pencil)),
+                ],
               ),
-          ],
-        ),
-      );
+            ),
+          ),
+          if (kickColumn)
+            SizedBox(
+              width: _kickWidth,
+              child: onKick == null
+                  ? null
+                  : IconButton(
+                      tooltip: 'Remove ${member.nick}',
+                      onPressed: onKick,
+                      icon: const Icon(Icons.close, color: inkB),
+                    ),
+            ),
+        ],
+      ),
+    );
+  }
 }
