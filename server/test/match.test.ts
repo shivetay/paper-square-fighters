@@ -412,6 +412,22 @@ test('turniej: rywal nie wszedł w 15 s, więc obecny awansuje bez punktów', ()
   assert.equal(saved().last.rounds[0][0].end, 'no_show');
 });
 
+test('turniej: czekający na rywala synchronizuje zegar i ma mierzony RTT, a tapy przed startem nic nie dają', () => {
+  const { m } = tournamentMatch();
+  m.join(A);
+  m.run(2);
+  m.loop([msg(A, OP.SYNC, { c: 123 }), msg(A, OP.TAP, { momentId: 0, at: Date.now() }), msg(A, OP.READY)]);
+  assert.equal(m.sent.filter((s) => s.op === OP.SYNC).at(-1)?.body.c, 123);
+  const ping = m.sent.filter((s) => s.op === OP.PING).at(-1);
+  assert.ok(ping, 'serwer pinguje w poczekalni');
+  m.loop([msg(A, OP.PONG, { s: ping.body.s })]);
+  assert.equal(m.state.players.a.rttSamples.length, 1);
+  assert.deepEqual(m.state.players.a.tapAt, {});
+  assert.deepEqual(m.phases(), [], 'walka czeka na obu');
+  m.loop(Array.from({ length: 20 }, () => msg(A, OP.SYNC, { c: 1 })));
+  assert.ok(m.sent.filter((s) => s.op === OP.SYNC).length <= 8, 'limit wiadomości działa też w poczekalni');
+});
+
 test('turniej: wyjście i powrót przed startem nie przerywa czekania; bez nikogo para nie ma zwycięzcy', () => {
   const { m, saved } = tournamentMatch();
   m.join(A);

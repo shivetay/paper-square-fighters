@@ -45,7 +45,10 @@ class _Player {
       final over = m.op == Op.result || (m.op == Op.phase && m.body['phase'] == 'dropped');
       if (over && !done.isCompleted) done.complete();
     });
+    // Pierwszy gracz pary czeka na rywala, a zegar musi się zsynchronizować już wtedy (tapy Momentu).
+    net.clockOffsetMs = 1 << 20;
     await net.joinExisting(match);
+    if (net.clockOffsetMs.abs() > 1000) _check(false, 'synchronizacja zegara przed wejściem rywala');
     final timer = Timer.periodic(const Duration(milliseconds: 170), (_) {
       if (tapping) net.frenzyTaps(2);
     });
@@ -123,6 +126,7 @@ Future<void> _clean(List<_Player> players, String group) async {
 Future<void> main(List<String> args) async {
   final host = args.isEmpty ? '127.0.0.1' : args.first;
   await Future.wait([_full(host), _draws(host)]);
+  _check(true, 'synchronizacja zegara przed wejściem rywala');
   stdout.writeln('OK');
   exit(0);
 }

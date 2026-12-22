@@ -64,7 +64,8 @@ function update(nk: nkruntime.Nakama, groupId: string, mode: Mode, now: number, 
 
 function currentMembers(nk: nkruntime.Nakama, groupId: string): string[] {
   if (nk.groupsGetId([groupId]).length === 0) return [];
-  return (nk.groupUsersList(groupId, 100).groupUsers ?? []).map((m) => m.user.userId);
+  // Stany 0–2 to członkowie, 3 to prośba o wejście.
+  return (nk.groupUsersList(groupId, 100).groupUsers ?? []).filter((m) => Number(m.state ?? 0) <= 2).map((m) => m.user.userId);
 }
 
 /** Tabela trybu: wszyscy [members], najlepsi na górze. Równe punkty: więcej wygranych, potem kto był pierwszy, potem staż. */

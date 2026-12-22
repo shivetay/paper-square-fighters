@@ -222,11 +222,15 @@ test('wyjście z grupy: znika z poczekalni, a z drabinki jego identyfikator; nie
   const p = f.open().find((x) => x.a === 'p3' || x.b === 'p3')!;
   f.call(rpcLeaveGroup, 'p3');
   assert.doesNotMatch(JSON.stringify(f.storage), /p3/);
-  f.report(p.matchId!, { winner: 'p3' });
+  const rival = p.a === 'gone-3' || p.a === 'p3' ? p.b! : p.a;
+  f.report(p.matchId!, { winner: 'p3', scores: { p3: 70, [rival]: 20 } });
   const pair = f.state().current!.rounds[0].find((x) => x.matchId === p.matchId)!;
-  assert.equal(pair.winner, null);
+  assert.match(pair.winner!, /^gone-/, 'mecz wygrał gracz, którego już nie ma');
+  assert.equal(pair.score![pair.a === rival ? 0 : 1], 20);
+  assert.equal(pair.score![pair.a === rival ? 1 : 0], 70);
+  assert.doesNotMatch(JSON.stringify(f.storage), /p3/);
   f.report(f.open()[0].matchId!, { winner: f.open()[0].a });
-  assert.ok(f.state().last!.champion);
+  assert.match(f.state().last!.champion!, /^p\d$/, 'gracz spoza grupy nie gra dalej');
 });
 
 test('skasowanie grupy kasuje turnieje, a kończący się mecz niczego nie odtwarza', () => {

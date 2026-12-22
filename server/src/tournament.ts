@@ -61,6 +61,17 @@ const newPair = (a: string, b: string | null): Pair => ({
 /** Gracz, który wyszedł z grupy, zostaje w drabince pod nazwą zastępczą, bez swojego identyfikatora. */
 const isGone = (id: string) => id.indexOf('gone-') === 0;
 
+/** Nazwa gracza meczu w drabince: własny identyfikator albo zastępcza, gdy wyszedł z grupy w trakcie meczu. */
+function nameInPair(p: Pair, userId: string): string | null {
+  if (userId === p.a || userId === p.b) return userId;
+  return [p.a, p.b].find((id) => id !== null && isGone(id)) ?? null;
+}
+
+function pairScore(p: Pair, scores: { [userId: string]: number }): number[] {
+  const of = (name: string | null) => scores[Object.keys(scores).find((id) => nameInPair(p, id) === name) ?? ''] ?? 0;
+  return [of(p.a), of(p.b)];
+}
+
 /** Pierwsza runda: losowe pary i tyle wolnych losów, żeby w następnej została potęga dwójki. */
 export function firstRound(players: string[], seed: number): Pair[] {
   const random = rng(seed);
@@ -97,7 +108,10 @@ function advance(t: Tournament): boolean {
   }
 }
 
-/** Tworzy mecze par, które czekają na mecz. Do meczu wejdą tylko ci dwaj gracze. */
+/**
+ * Tworzy mecze par, które czekają na mecz. Do meczu wejdą tylko ci dwaj gracze.
+ * Mecz z nieudanego zapisu stanu nie trafia do nikogo i sam znika po czasie na wejście.
+ */
 function openMatches(nk: nkruntime.Nakama, groupId: string, t: Tournament): void {
   for (const p of t.rounds[t.rounds.length - 1]) {
     if (p.end !== null || p.matchId) continue;
@@ -222,7 +236,7 @@ export function reportPair(
       const index = round ? round.findIndex((p) => p.matchId === matchId && p.end === null) : -1;
       if (!t || !round || index < 0) return false;
       const p = round[index];
-      p.score = result.scores ? [result.scores[p.a] ?? 0, result.scores[p.b!] ?? 0] : null;
+      p.score = result.scores ? pairScore(p, result.scores) : null;
       if (result.end === 'draw') {
         p.draws++;
         if (p.draws < DRAWS_MAX) {
@@ -233,8 +247,8 @@ export function reportPair(
         }
       } else {
         p.end = result.end;
-        // Zwycięzca, który wyszedł z grupy, nie jest już w parze i nie awansuje.
-        p.winner = result.winner === p.a || result.winner === p.b ? result.winner : null;
+        // Zwycięzca, który wyszedł z grupy, zostaje w wyniku pod nazwą zastępczą; dalej nie gra (advance).
+        p.winner = result.winner === null ? null : nameInPair(p, result.winner);
         p.gained = p.winner ? result.gained : 0;
       }
       if (advance(t)) {

@@ -231,17 +231,18 @@ export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, 
   }
 
   // Turniej: kto nie wszedł na czas, odpada, a rywal awansuje bez punktów, bo mecz się nie odbył.
-  if (state.tournament && state.phase === 'lobby') {
-    if (elapsed() < TOURNAMENT_JOIN_S) return { state };
+  // Do tego czasu pętla działa zwykłym torem, żeby czekający zsynchronizował zegar i miał zmierzony RTT.
+  const waiting = state.tournament && state.phase === 'lobby';
+  if (waiting && elapsed() >= TOURNAMENT_JOIN_S) {
     const present = Object.keys(state.players).filter((id) => state.players[id].disconnectedAtTick === null);
     const winner = present.length === 1 ? present[0] : null;
     reportPair(nk, logger, state.groupId, ctx.matchId ?? '', { winner, end: 'no_show', scores: null, gained: 0 }, now);
     return drop(d, tick, state, () => false);
   }
 
-  // Walkower po zbyt długim rozłączeniu.
+  // Walkower po zbyt długim rozłączeniu; w poczekalni turnieju można jeszcze wrócić.
   for (const s of slots) {
-    if (s.disconnectedAtTick !== null && (tick - s.disconnectedAtTick) / TICK_RATE > DISCONNECT_GRACE_S) {
+    if (!waiting && s.disconnectedAtTick !== null && (tick - s.disconnectedAtTick) / TICK_RATE > DISCONNECT_GRACE_S) {
       if (state.phase === 'lobby') return null;
       return finish(env, d, tick, state, opponent(s.side), 'forfeit');
     }
