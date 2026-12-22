@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../net/groups.dart';
+import '../net/tournament.dart' show tournamentMinPlayers;
 import 'notebook.dart';
 import 'painters.dart';
 
@@ -14,6 +15,11 @@ String groupErrorText(GroupError e) => switch (e) {
       GroupError.full => 'This group is full ($groupMembersMax players).',
       GroupError.notFound => 'No group with this code.',
       GroupError.notOwner => 'Only the owner can do this.',
+      GroupError.busy => 'This group already has a tournament.',
+      GroupError.noTournament => 'This tournament is no longer open.',
+      GroupError.started => 'The tournament has already started.',
+      GroupError.notCreator => 'Only the player who made the tournament can start it.',
+      GroupError.tooFew => 'A tournament needs at least $tournamentMinPlayers players.',
     };
 
 /// Pyta o jeden tekst i wysyła go przez [send]. Po odmowie pyta ponownie, z tym samym tekstem i powodem.

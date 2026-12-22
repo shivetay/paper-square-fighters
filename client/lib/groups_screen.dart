@@ -6,14 +6,18 @@ import 'package:flutter/material.dart';
 import 'group_screen.dart';
 import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
+import 'tournament_screen.dart' show MatchScreenBuilder;
 import 'ui/group_notes.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
 class GroupsScreen extends StatefulWidget {
-  const GroupsScreen({super.key, required this.source, this.mode = GameMode.moment});
+  const GroupsScreen({super.key, required this.source, required this.match, this.mode = GameMode.moment});
 
   final GroupsSource source;
+
+  /// Ekran meczu turniejowego.
+  final MatchScreenBuilder match;
 
   /// Zakładka tabeli na starcie: tryb z przełącznika w menu.
   final GameMode mode;
@@ -46,7 +50,8 @@ class _GroupsScreenState extends State<GroupsScreen> {
   Future<void> _open(String id, [GroupDetails? group]) async {
     await Navigator.push(context,
         MaterialPageRoute<void>(
-            builder: (_) => GroupScreen(source: widget.source, id: id, initial: group, mode: widget.mode)));
+            builder: (_) => 
+                GroupScreen(source: widget.source, id: id, initial: group, match: widget.match, mode: widget.mode)));
     if (mounted) await _load();
   }
 
