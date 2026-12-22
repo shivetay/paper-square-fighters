@@ -5,7 +5,7 @@
 | Warstwa | Technologia | Dlaczego |
 |---|---|---|
 | Klient | **Flutter** (Dart), iOS + Android z jednego kodu | Szybki rendering 2D, jeden zespół na dwie platformy |
-| Rendering planszy | `CustomPainter` (bez silnika gier) | Siatka 13×18 nie potrzebuje Flame; mniej zależności |
+| Rendering planszy | `CustomPainter` (bez silnika gier) | Siatka 13×18 (w Combo 19×26) nie potrzebuje Flame; mniej zależności |
 | Backend | **Nakama** (open source, Heroic Labs) | Gotowy matchmaking, mecze realtime liczone na serwerze, rankingi, znajomi, konta |
 | Logika meczu | Moduł TypeScript uruchamiany w Nakamie | Serwer jest jedynym źródłem prawdy |
 | Baza | PostgreSQL (lub CockroachDB) na VPS, w prywatnej sieci Dockera | Wymagana przez Nakamę; zasady bezpieczeństwa: [ADR 0002](adr/0002-bezpieczenstwo-postgres-i-sekretow.md) |

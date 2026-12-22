@@ -27,7 +27,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/tournament.ts` | **Turniej w grupie** (ADR 0015): poczekalnia, drabinka, remisy, nieobecni, awans, sprzątanie po graczu |
 | `server/src/energy.ts` | **Energia** (ADR 0017): odnawianie, opłata za szybki mecz, sprawdzenie przy wejściu do kolejki |
 | `server/src/google.ts` | Powiązanie konta z Google i przejście na zapisany profil (ADR 0013) |
-| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_profile`, `update_profile`, `delete_account`, RPC grup), leaderboardów `moment_points` i `frenzy_points` (zapis tylko serwer, reset co rok) |
+| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_profile`, `update_profile`, `delete_account`, RPC grup), leaderboardów `moment_points`, `frenzy_points` i `combo_points` (zapis tylko serwer, reset co rok) |
 | `server/test/` | Testy zasad (`node:test`) |
 | `server/run-local.ps1` | Lokalny serwer bez Dockera: przenośny PostgreSQL i Nakama w `.local/` |
 | `docker-compose.yml` | To samo w Dockerze |

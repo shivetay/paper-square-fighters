@@ -4,7 +4,7 @@ Mobilna gra 1v1 na iOS i Androida. Kartka w kratkę, dwóch graczy, jeden przyci
 
 Bez ulepszeń, bez power-upów, bez pay-to-win. Liczy się tylko wyczucie chwili.
 
-Obok jest alternatywny tryb **Szał**: ciągłe tapowanie, każdy tap to kratka, wygrywa szybszy palec ([ADR 0009](docs/adr/0009-tryb-szal-ciagle-tapowanie.md)). Trzeci tryb, **Combo**, to Moment na większej kartce, w którym PERFECT-y z rzędu mnożą siłę ×2, ×4, ×8 ([ADR 0019](docs/adr/0019-tryb-combo.md)).
+Obok jest alternatywny tryb **Szał**: ciągłe tapowanie, każdy tap to kratka, wygrywa szybszy palec ([ADR 0009](docs/adr/0009-tryb-szal-ciagle-tapowanie.md)). Trzeci tryb, **Combo**, to Moment na większej kartce, w którym kolejne PERFECT-y z rzędu mają siłę ×1, ×2, ×4, ×8 ([ADR 0019](docs/adr/0019-tryb-combo.md)).
 
 ## Jak to wygląda
 
