@@ -21,3 +21,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0010 | [Interfejs gry tylko po angielsku](0010-interfejs-tylko-po-angielsku.md) | przyjęty | 2026-12-21 |
 | 0011 | [Ranking punktowy zerowany raz w roku](0011-ranking-punktowy-roczny.md) | przyjęty | 2026-12-21 |
 | 0012 | [Nick, awatar i usuwanie konta](0012-nick-awatar-i-usuwanie-konta.md) | przyjęty | 2026-12-21 |
+| 0013 | [Powiązanie konta z Google](0013-powiazanie-konta-z-google.md) | przyjęty | 2026-12-22 |

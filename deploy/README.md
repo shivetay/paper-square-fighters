@@ -35,6 +35,9 @@ Konsola przez tunel, login i hasło w `.env` (`CONSOLE_USER`, `CONSOLE_PASSWORD`
 ssh -L 7361:127.0.0.1:7361 root@adres
 ```
 
+Identyfikatory klientów Google są publiczne: `deploy.sh` wpisuje je do `.env` przy każdym wdrożeniu. Pusta lista
+wyłącza logowanie Google.
+
 ## Zabezpieczenia VPS
 
 SSH tylko kluczem (`/etc/ssh/sshd_config.d/00-hardening.conf`), ufw przepuszcza 22, 80 i 443, aktualizacje
@@ -44,6 +47,5 @@ bezpieczeństwa są automatyczne. Porty publikowane przez Dockera omijają ufw, 
 
 - Szyfrowane kopie bazy poza VPS i test odtworzenia (ADR 0002).
 - Szyfrowanie dysku (ADR 0002) i monitoring (ADR 0001).
-- `google_auth.client_ids` w `nakama.yml` przed włączeniem logowania Google. Bez tego Nakama nie sprawdza,
-  dla której aplikacji wydano token.
+- Logowanie Google na produkcji: klient OAuth z kluczem sklepu w `deploy.sh` ([WYDANIE](../docs/WYDANIE.md)).
 - Własna domena: zmiana w `caddy/Caddyfile` i w zmiennych repozytorium.

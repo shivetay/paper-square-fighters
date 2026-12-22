@@ -10,6 +10,7 @@ import 'feedback/settings.dart';
 import 'game/frenzy.dart';
 import 'net/account.dart';
 import 'net/device_id.dart';
+import 'net/google_token.dart';
 import 'net/nakama_service.dart' show GameMode;
 import 'net/ranking.dart';
 import 'online_screen.dart';
@@ -120,7 +121,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   mode: _mode,
                   onRanking: () => _open(RankingScreen(source: _current().$1, mode: _mode)),
                   avatar: _avatar,
-                  onAvatar: () => _open(ProfileScreen(source: _current().$2)),
+                  onAvatar: () => _open(ProfileScreen(source: _current().$2, googleToken: appGoogleToken)),
                   onSettings: () => _open(SettingsScreen(host: _host, profile: () => _current().$2)),
                 ),
                 Expanded(

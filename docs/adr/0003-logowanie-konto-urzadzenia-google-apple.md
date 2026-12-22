@@ -13,12 +13,13 @@ logowanie społecznościowe (wytyczna 4.8). Kosmetyki są płatne (ADR 0004), wi
 ## Decyzja
 
 1. Start bez rejestracji przez `authenticateDevice` (bez zmian).
-2. Gracz może powiązać konto z Google (Android, `linkGoogle`) i z Apple (iOS, `linkApple`).
+2. Gracz może powiązać konto z Google (Android) i z Apple (iOS, `linkApple`).
    - Klient wysyła ID token z pakietu `google_sign_in`. Nakama sprawdza go sama, bez własnego serwera logowania.
 3. Na iOS, gdy oferujemy logowanie Google, oferujemy też Sign in with Apple (wytyczna 4.8).
 4. Konfiguracja Google Cloud: identyfikatory klienta OAuth dla Androida z odciskiem SHA-1 klucza uploadu
    i klucza Play App Signing, oraz identyfikator klienta Web.
-5. Odzyskanie konta na nowym urządzeniu: `authenticateGoogle` albo `authenticateApple`.
+5. Odzyskanie konta na nowym urządzeniu: to samo powiązanie na nowym telefonie. Szczegóły dla Google:
+   [ADR 0013](0013-powiazanie-konta-z-google.md).
 
 ## Rozważane opcje
 

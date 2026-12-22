@@ -21,6 +21,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/match.ts` | **Mecz autorytatywny**: pętla 10 ticków/s, opcodes, synchronizacja zegara, bot na serwerze |
 | `server/src/ranking.ts` | **Ranking punktowy** (ADR 0011): punkty 3/1/0, rodzaj meczu, limit pary na dobę, zapis tablic w `finish` |
 | `server/src/profile.ts` | **Profil** (ADR 0012): zasady nicku, awatar, usuwanie konta, hooki logowania |
+| `server/src/google.ts` | Powiązanie konta z Google i przejście na zapisany profil (ADR 0013) |
 | `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_profile`, `update_profile`, `delete_account`), leaderboardów `moment_points` i `frenzy_points` (zapis tylko serwer, reset co rok) |
 | `server/test/` | Testy zasad (`node:test`) |
 | `server/run-local.ps1` | Lokalny serwer bez Dockera: przenośny PostgreSQL i Nakama w `.local/` |
@@ -29,7 +30,8 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/game/` | Port zasad w Dart (trening offline) |
 | `client/lib/net/nakama_service.dart` | Logowanie, kolejka z botem po 10 s, synchronizacja zegara, tapy |
 | `client/lib/net/server_endpoint.dart` | Porty, TLS i klucz serwera zależnie od adresu |
-| `client/lib/net/account.dart` | Sesja REST konta urządzenia i profil (nick, awatar, usuwanie konta) |
+| `client/lib/net/account.dart` | Sesja REST konta urządzenia i profil (nick, awatar, Google, usuwanie konta) |
+| `client/lib/net/google_token.dart` | Pytanie gracza o konto Google (tylko Android) |
 | `client/lib/net/device_id.dart` | Trwały identyfikator konta w bezpiecznym magazynie |
 | `client/lib/profile_screen.dart` | Ekran profilu: nick i awatar |
 | `client/lib/net/ranking.dart` | Odczyt tablic rankingu (top 100, gracz z sąsiadami) i punktów z `RESULT` |
@@ -43,7 +45,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `prototype/` | Prototyp w przeglądarce (`match.js`, `frenzy.js`, `template.html`, `build.mjs`) |
 | `docs/` | Koncepcja, architektura, monetyzacja, roadmapa, konkurencja |
 | `docs/WYDANIE.md`, `docs/opisy-play/` | Proces wydania Android i opisy wersji do Google Play |
-| `tools/` | `version.py` (wersja w `pubspec.yaml`, changelog), `play_upload.py` (test wewnętrzny), testy narzędzi |
+| `tools/` | `version.py` (wersja w `pubspec.yaml`, changelog), `play_upload.py` (test wewnętrzny), `drive_upload.py` (debug APK na Dysk Google), testy narzędzi |
 | `.github/workflows/` | `ci.yml` (testy), `prepare-release.yml`, `tag-release.yml`, `release.yml` (APK, AAB, Google Play) |
 | `docs/adr/` | Decyzje (ADR) |
 | `docs/PRACA-Z-AI.md` | Który skill kiedy |

@@ -7,7 +7,7 @@ Jak powstaje wersja do testów i wersja do Google Play. iOS (TestFlight) dojdzie
 
 | Build | Identyfikator | Serwer | Podpis | Dokąd trafia |
 |---|---|---|---|---|
-| Debug APK | `com.papersquare.paper_square_fighters.debug`, nazwa „PSF debug” | `NAKAMA_HOST_TEST` | klucz debug | artefakt Actions i GitHub Release (z tagu) |
+| Debug APK | `com.papersquare.paper_square_fighters.debug`, nazwa „PSF debug” | `NAKAMA_HOST_TEST` | stały klucz debug (sekret) | Dysk Google (folder `debug_apk`), artefakt Actions i GitHub Release (z tagu) |
 | AAB | `com.papersquare.paper_square_fighters` | `NAKAMA_HOST` | klucz wysyłania (upload key) | test wewnętrzny w Google Play |
 
 Pusta zmienna zostawia domyślny adres z `defaultHost()` w `client/lib/menu_screen.dart` (na Androidzie
@@ -43,7 +43,7 @@ Lokalnie zamiast kroku 1: `python tools/version.py bump minor`, commit, PR. Tag 
 i push) też uruchamia Wydanie.
 
 **Build bez wydania:** Actions → Wydanie → Run workflow na dowolnej gałęzi buduje debug APK i AAB jako
-artefakty. Opcja `play_internal` wgrywa AAB na test wewnętrzny, ale tylko z tagu (środowisko
+artefakty, a debug APK wysyła też na Dysk. Opcja `play_internal` wgrywa AAB na test wewnętrzny, ale tylko z tagu (środowisko
 `google-play` nie dopuszcza gałęzi), a Google Play przyjmie każdy versionCode tylko raz.
 
 **Lokalnie:**
@@ -101,6 +101,7 @@ Identyfikator `com.papersquare.paper_square_fighters` po pierwszym wgraniu jest 
 
 | Gdzie | Nazwa | Wartość |
 |---|---|---|
+| Secrets → Actions | `ANDROID_DEBUG_KEYSTORE_BASE64` | `%USERPROFILE%\.android\debug.keystore` w Base64; bez niego każdy debug APK ma inny klucz, nie aktualizuje poprzedniego i nie loguje przez Google |
 | Secrets → Actions | `ANDROID_UPLOAD_KEYSTORE_BASE64` | `[Convert]::ToBase64String([IO.File]::ReadAllBytes("psf-upload.jks"))` |
 | Secrets → Actions | `ANDROID_UPLOAD_KEY_ALIAS` | `upload` |
 | Secrets → Actions | `ANDROID_UPLOAD_KEY_PASSWORD` | hasło klucza |
@@ -111,10 +112,43 @@ Identyfikator `com.papersquare.paper_square_fighters` po pierwszym wgraniu jest 
 | Variables → Actions | `NAKAMA_HOST` | adres serwera dla wersji ze sklepu (opcjonalnie) |
 | Secrets → Actions | `NAKAMA_SERVER_KEY_TEST` | `SERVER_KEY` z `.env` serwera testowego (wymagany z `NAKAMA_HOST_TEST`) |
 | Secrets → Actions | `NAKAMA_SERVER_KEY` | `SERVER_KEY` z `.env` serwera produkcyjnego (wymagany z `NAKAMA_HOST`) |
+| Variables → Actions | `DRIVE_APK_FILE_ID`, `DRIVE_SERVICE_ACCOUNT`, `GOOGLE_WORKLOAD_IDENTITY_PROVIDER` | wysyłka debug APK na Dysk (sekcja 6); bez `DRIVE_APK_FILE_ID` jest pomijana |
 | Actions → General | Allow GitHub Actions to create pull requests | włączone (PR „Wydanie X.Y.Z”) |
 
 Bez sekretów klucza job AAB kończy się ostrzeżeniem i nic nie wgrywa. Bez `PLAY_SERVICE_ACCOUNT_JSON`
 AAB powstaje jako artefakt, a wgranie jest pomijane z ostrzeżeniem.
+
+### 5. Logowanie Google
+
+Projekt Google Cloud `paper-square-fighters`, klienci OAuth `PSF server` (Web) i `PSF debug` (Android, SHA-1 klucza
+debug). Po pierwszym wgraniu AAB utwórz klienta Android dla `com.papersquare.paper_square_fighters` z SHA-1 klucza
+Play App Signing (Play Console → Integralność aplikacji) i dopisz go razem z Web do `prod` w `deploy/deploy.sh`.
+Zły SHA-1 albo pakiet wygląda w aplikacji jak rezygnacja gracza: okno Google znika bez komunikatu.
+
+### 6. Debug APK na Dysku Google
+
+Każde Wydanie podmienia plik `psf-debug.apk` w folderze `debug_apk`; wersja i commit są w opisie pliku.
+Poprzednie wersje Dysk usuwa sam, zwykle po 30 dniach. Konto usługi
+nie ma miejsca na Dysku, więc plik musi należeć do właściciela, a konto być jego edytorem. Klucza nie ma: Google
+przyjmuje tylko tokeny GitHuba z tego repozytorium. W Cloud Shell, w projekcie `paper-square-fighters`:
+
+```bash
+P=paper-square-fighters; N=$(gcloud projects describe $P --format='value(projectNumber)')
+gcloud services enable drive.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project $P
+gcloud iam service-accounts create psf-drive --display-name "Debug APK na Dysk" --project $P
+gcloud iam workload-identity-pools create github --location global --project $P
+gcloud iam workload-identity-pools providers create-oidc paper-square-fighters --location global \
+  --workload-identity-pool github --issuer-uri https://token.actions.githubusercontent.com \
+  --attribute-mapping "google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
+  --attribute-condition "assertion.repository_id == '1503673289'" --project $P
+gcloud iam service-accounts add-iam-policy-binding psf-drive@$P.iam.gserviceaccount.com \
+  --role roles/iam.workloadIdentityUser --project $P \
+  --member "principalSet://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/github/attribute.repository_id/1503673289"
+echo "projects/$N/locations/global/workloadIdentityPools/github/providers/paper-square-fighters"
+```
+
+Ostatnia linia to `GOOGLE_WORKLOAD_IDENTITY_PROVIDER`, a `DRIVE_SERVICE_ACCOUNT` to
+`psf-drive@paper-square-fighters.iam.gserviceaccount.com`. Udostępnij temu adresowi sam plik (edytor), nie folder.
 
 ## Czego jeszcze brakuje przed testami z ludźmi spoza domu
 

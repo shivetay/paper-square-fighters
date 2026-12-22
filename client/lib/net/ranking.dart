@@ -64,16 +64,13 @@ class NakamaRanking implements RankingSource {
   @override
   String? get userId => _api.userId;
 
-  Future<Map<String, String>> _nicks(Session session, Iterable<LeaderboardRecord> records) async {
+  Future<Map<String, String>> _nicks(Iterable<LeaderboardRecord> records) async {
     final ids = records.map((r) => r.ownerId).nonNulls.toSet().toList();
     final nicks = <String, String>{};
-    // Nakama przyjmuje najwyżej 100 identyfikatorów na zapytanie.
+    // Serwer przyjmuje najwyżej 100 identyfikatorów na zapytanie (NICKS_MAX w server/src/profile.ts).
     for (var i = 0; i < ids.length; i += 100) {
-      final users = await _api.client.getUsers(session: session, ids: ids.sublist(i, min(i + 100, ids.length)));
-      for (final u in users) {
-        final nick = u.displayName;
-        if (nick != null && nick.isNotEmpty) nicks[u.id] = nick;
-      }
+      final res = await _api.rpc('get_nicks', {'ids': ids.sublist(i, min(i + 100, ids.length))});
+      nicks.addAll(res.cast<String, String>());
     }
     return nicks;
   }
@@ -92,7 +89,7 @@ class NakamaRanking implements RankingSource {
           session: session, leaderboardName: board, ownerId: session.userId, limit: rankingAroundLimit);
       around = near.records;
     }
-    final nicks = await _nicks(session, [...top.records, ...around, if (mine != null) mine]);
+    final nicks = await _nicks([...top.records, ...around, if (mine != null) mine]);
     RankingEntry entry(LeaderboardRecord r) => RankingEntry.fromRecord(r, nicks);
     return RankingPage(
       top: top.records.map(entry).toList(),

@@ -10,6 +10,11 @@ const NICK_PATTERN = /^[A-Za-z0-9_]{3,16}$/;
 const PROFILE_COLLECTION = 'profile';
 const NICK_KEY = 'nick';
 const AVATAR_PREFIX = 'avatar:';
+/** Awatar niewybrany, ale pole zajęte, żeby Nakama nie wpisała w nie zdjęcia z Google (google.ts). */
+export const NO_AVATAR = AVATAR_PREFIX;
+/** Najwięcej nicków na jedno zapytanie get_nicks. */
+const NICKS_MAX = 100;
+const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** Rdzenie wulgaryzmów (PL i EN) szukane w środku nicku, więc bez krótkich, które trafiają w zwykłe słowa. */
 const PROFANITY = [
@@ -29,6 +34,7 @@ interface Profile {
   nick: string;
   avatar: number | null; // null = gracz jeszcze nie wybrał
   nextNickAt: number; // kiedy można znów zmienić nick; 0 = od razu
+  google: boolean; // czy konto jest powiązane z Google; samego identyfikatora klient nie dostaje
 }
 
 /** Co jest nie tak z nickiem; null = dobry. Nie sprawdza, czy jest wolny. */
@@ -45,7 +51,7 @@ export function randomNick(): string {
   return `${pick(NICK_FIRST)}${pick(NICK_SECOND)}${1000 + Math.floor(Math.random() * 9000)}`;
 }
 
-function requireUser(ctx: nkruntime.Context): string {
+export function requireUser(ctx: nkruntime.Context): string {
   if (!ctx.userId) throw Error('wymagane zalogowanie');
   return ctx.userId;
 }
@@ -59,14 +65,15 @@ function readNickChange(nk: nkruntime.Nakama, userId: string): { nextNickAt: num
   };
 }
 
-function readProfile(nk: nkruntime.Nakama, userId: string): Profile {
+export function readProfile(nk: nkruntime.Nakama, userId: string): Profile {
   const user = nk.usersGetId([userId])[0];
   if (!user) throw Error('konto nie istnieje');
   const url = user.avatarUrl || '';
   return {
     nick: user.displayName || user.username,
-    avatar: url.indexOf(AVATAR_PREFIX) === 0 ? Number(url.slice(AVATAR_PREFIX.length)) : null,
+    avatar: url.indexOf(AVATAR_PREFIX) === 0 && url !== NO_AVATAR ? Number(url.slice(AVATAR_PREFIX.length)) : null,
     nextNickAt: readNickChange(nk, userId).nextNickAt,
+    google: !!user.googleId,
   };
 }
 
@@ -99,7 +106,7 @@ function changeNick(nk: nkruntime.Nakama, userId: string, nick: unknown): { erro
   return null;
 }
 
-/** Własny profil: {nick, avatar, nextNickAt}. */
+/** Własny profil: {nick, avatar, nextNickAt, google}. */
 export function rpcGetProfile(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, _p: string): string {
   return JSON.stringify(readProfile(nk, requireUser(ctx)));
 }
@@ -129,15 +136,39 @@ export function rpcUpdateProfile(ctx: nkruntime.Context, _l: nkruntime.Logger, n
 }
 
 /**
- * Usuwa konto wywołującego; Nakama kasuje razem z nim storage gracza. Ranking czyścimy dwa razy:
+ * Aktualne nicki innych graczy (ranking). payload: {"ids": string[]}, odpowiedź: {<userId>: nick}.
+ * Zastępuje wbudowane GetUsers, które każdemu oddaje identyfikator konta Google gracza.
+ */
+export function rpcGetNicks(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  requireUser(ctx);
+  let ids: unknown;
+  try {
+    ids = JSON.parse(payload)?.ids;
+  } catch (e) {
+    // zły JSON: odpowiedź niżej
+  }
+  if (!Array.isArray(ids) || ids.length > NICKS_MAX || !ids.every((id) => typeof id === 'string' && UUID_PATTERN.test(id))) {
+    return JSON.stringify({ error: 'invalid' });
+  }
+  const nicks: { [userId: string]: string } = {};
+  if (ids.length > 0) for (const u of nk.usersGetId(ids)) nicks[u.userId] = u.displayName || u.username;
+  return JSON.stringify(nicks);
+}
+
+/**
+ * Usuwa gracza; Nakama kasuje razem z nim storage i powiązanie z Google. Ranking czyścimy dwa razy:
  * przed usunięciem, żeby błąd bazy zostawił konto do ponownej próby, i po nim, bo kończący się mecz
  * mógł w międzyczasie zapisać punkty (patrz forgetDeletedPlayers).
  */
-export function rpcDeleteAccount(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, _p: string): string {
-  const userId = requireUser(ctx);
+export function deletePlayer(nk: nkruntime.Nakama, userId: string): void {
   deleteRankingData(nk, userId);
   nk.accountDeleteId(userId, false);
   deleteRankingData(nk, userId);
+}
+
+/** Usuwa konto wywołującego. */
+export function rpcDeleteAccount(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, _p: string): string {
+  deletePlayer(nk, requireUser(ctx));
   logger.info('Konto usunięte na prośbę gracza');
   return '{}';
 }

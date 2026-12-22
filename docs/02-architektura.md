@@ -98,7 +98,7 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 
 ## Znajomi i wyzwania
 
-- Znajomi Nakamy (`addFriends`), dodawanie po nicku lub kodzie znajomego.
+- Znajomi Nakamy (`addFriends`), dodawanie po nicku lub kodzie znajomego. Lista przez własne RPC ([ADR 0013](adr/0013-powiazanie-konta-z-google.md)).
 - **Wyzwanie przez link:** klient tworzy prywatny mecz (RPC `create_challenge`) i dostaje kod. Link `https://<domena>/c/<kod>` otwiera aplikację (App Links / Universal Links) albo sklep, jeśli gry nie ma.
 - Powiadomienie push do znajomego (Nakama notifications + FCM/APNs).
 - Bilans z każdym znajomym (np. „Ty 12 : 9 Marek”) zapisywany w storage Nakamy.
@@ -108,7 +108,9 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Start bez rejestracji: konto urządzenia (`authenticateDevice`), trwałe: losowy identyfikator w Keychain / Keystore ([ADR 0012](adr/0012-nick-awatar-i-usuwanie-konta.md)).
 - Opcjonalne powiązanie z Google (Android) i Apple (iOS), żeby nie stracić postępu i kosmetyków. Gdy na iOS jest logowanie Google, jest też Sign in with Apple (wytyczna App Store 4.8) ([ADR 0003](adr/0003-logowanie-konto-urzadzenia-google-apple.md)).
 - Nick losowy na start, do zmiany raz na 7 dni; unikalny bez względu na wielkość liter, filtrowany pod kątem wulgaryzmów.
-- RPC (tylko własne konto): `get_profile` → `{nick, avatar, nextNickAt}`; `update_profile` `{nick?, avatar?}` → profil albo `{error: invalid | profanity | taken | cooldown}`; `delete_account`.
+- RPC (tylko własne konto): `get_profile` → `{nick, avatar, nextNickAt, google}`; `update_profile` `{nick?, avatar?}` → profil albo `{error: invalid | profanity | taken | cooldown}`; `delete_account`.
+- Google ([ADR 0013](adr/0013-powiazanie-konta-z-google.md)): `link_google` `{token}` → profil albo `{error: unavailable | token | in_use | already_linked, nick?}`; `switch_to_google` `{token}` przenosi urządzenie na zapisany profil i usuwa dotychczasowy. Serwer zapisuje tylko identyfikator konta Google.
+- `get_nicks` `{ids}` → `{<userId>: nick}`, do 100 graczy. Wbudowane listy graczy i znajomych są zamknięte, bo oddają identyfikator konta Google.
 - Wbudowane `UpdateAccount`, `DeleteAccount` i logowanie inne niż kontem urządzenia serwer odrzuca.
 - `delete_account` kasuje konto, storage gracza, rekordy tablic i historię par. Nowe dane gracza trzeba tam dopisać.
 

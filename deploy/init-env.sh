@@ -1,12 +1,16 @@
 #!/bin/bash
 # Tworzy .env i nakama.yml z losowymi sekretami. Istniejących wartości nie zmienia.
-# Użycie, w katalogu serwera: init-env.sh <nazwa> <port konsoli> <limit RAM> <limit CPU> <nazwa węzła, do 16 znaków>
+# Wyjątek: identyfikatory Google są publiczne i zawsze przychodzą z deploy.sh.
+# Użycie, w katalogu serwera:
+# init-env.sh <nazwa> <port konsoli> <limit RAM> <limit CPU> <nazwa węzła, do 16 znaków> [klienci Google po przecinku]
 set -euo pipefail
 umask 077
 touch .env
 put() { grep -q "^$1=" .env || echo "$1=$2" >> .env; }
 rnd() { openssl rand -hex "$1"; }
 put STACK "$1"; put CONSOLE_PORT "$2"; put MEM_LIMIT "$3"; put CPU_LIMIT "$4"; put NODE_NAME "$5"
+sed -i '/^GOOGLE_CLIENT_IDS=/d' .env
+echo "GOOGLE_CLIENT_IDS=${6:-}" >> .env
 put POSTGRES_PASSWORD "$(rnd 32)"
 put NAKAMA_DB_PASSWORD "$(rnd 32)"
 put SERVER_KEY "$(rnd 16)"

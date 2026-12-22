@@ -10,6 +10,7 @@ import {
   rejectDeleteAccount,
   rejectRequest,
   rpcDeleteAccount,
+  rpcGetNicks,
   rpcGetProfile,
   rpcUpdateProfile,
 } from '../src/profile';
@@ -149,14 +150,14 @@ test('awatar: tylko numer z listy', () => {
 
 test('profil: awatar null, dopóki gracz go nie wybrał; zły JSON to błąd invalid', () => {
   const f = fake([user('a', 'Anna')]);
-  assert.deepEqual(JSON.parse(rpcGetProfile(f.ctx('a'), f.log, f.nk, '')), { nick: 'Anna', avatar: null, nextNickAt: 0 });
+  assert.deepEqual(JSON.parse(rpcGetProfile(f.ctx('a'), f.log, f.nk, '')), { nick: 'Anna', avatar: null, nextNickAt: 0, google: false });
   assert.deepEqual(JSON.parse(rpcUpdateProfile(f.ctx('a'), f.log, f.nk, '{')), { error: 'invalid' });
   assert.deepEqual(JSON.parse(rpcUpdateProfile(f.ctx('a'), f.log, f.nk, 'null')), { error: 'invalid' });
 });
 
 test('RPC bez zalogowanego gracza (klucz HTTP) są odrzucane', () => {
   const f = fake();
-  for (const rpc of [rpcGetProfile, rpcUpdateProfile, rpcDeleteAccount]) {
+  for (const rpc of [rpcGetProfile, rpcUpdateProfile, rpcDeleteAccount, rpcGetNicks]) {
     assert.throws(() => rpc(f.ctx(undefined), f.log, f.nk, '{}'));
   }
   assert.equal(f.deleted.length, 0);
@@ -194,4 +195,15 @@ test('logowanie: nazwa podana przez klienta jest ignorowana, nowe konto dostaje 
 test('zapisy z pominięciem RPC są odrzucane', () => {
   assert.equal((rejectRequest as () => unknown)(), null);
   assert.throws(rejectDeleteAccount, 'przy usuwaniu konta null nie wystarcza');
+});
+
+test('nicki do rankingu: tylko nick po userId, bez innych danych konta', () => {
+  const a = '11111111-1111-4111-8111-111111111111';
+  const f = fake([{ ...user(a, 'Anna'), googleId: 'g-1' } as FakeUser]);
+  const ask = (body: unknown) => JSON.parse(rpcGetNicks(f.ctx('x'), f.log, f.nk, JSON.stringify(body)));
+  assert.deepEqual(ask({ ids: [a] }), { [a]: 'Anna' });
+  assert.deepEqual(ask({ ids: [] }), {});
+  for (const bad of [null, {}, { ids: 'x' }, { ids: ['nie-uuid'] }, { ids: [5] }, { ids: Array(101).fill(a) }]) {
+    assert.deepEqual(ask(bad), { error: 'invalid' }, JSON.stringify(bad));
+  }
 });
