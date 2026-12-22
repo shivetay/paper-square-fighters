@@ -25,7 +25,7 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _deleteAccount(BuildContext context) async {
     if (!await _confirm(context,
         title: 'Delete account?',
-        message: 'Your nick, avatar and ranking points will be deleted.',
+        message: 'Your nick, avatar and ranking points will be deleted, and you will leave your groups.',
         action: 'Delete')) {
       return;
     }

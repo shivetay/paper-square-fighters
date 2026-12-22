@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paper_square_fighters/menu_screen.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart';
 import 'package:paper_square_fighters/net/account.dart';
+import 'package:paper_square_fighters/net/groups.dart';
 import 'package:paper_square_fighters/net/ranking.dart';
 import 'package:paper_square_fighters/ranking_screen.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
@@ -177,7 +178,7 @@ void main() {
       GameMode.moment: momentPage,
       GameMode.frenzy: RankingPage(top: const [], around: const [], me: entry(5, 'me', 1, 0)),
     });
-    await tester.pumpWidget(app(MenuScreen(sources: (_) => (src, _NoProfile()))));
+    await tester.pumpWidget(app(MenuScreen(sources: (_) => (src, _NoProfile(), NakamaGroups(NakamaApi('', () async => ''))))));
     await tester.pumpAndSettle();
     expect(find.text('30 pts'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Frenzy'));
@@ -190,14 +191,14 @@ void main() {
   });
 
   testWidgets('pasek w menu bez serwera pokazuje „—”', (tester) async {
-    await tester.pumpWidget(app(MenuScreen(sources: (_) => (FakeRanking(fail: true), _NoProfile()))));
+    await tester.pumpWidget(app(MenuScreen(sources: (_) => (FakeRanking(fail: true), _NoProfile(), NakamaGroups(NakamaApi('', () async => ''))))));
     await tester.pumpAndSettle();
     expect(find.text('—'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^Ranking: unknown in Moment')), findsOneWidget);
   });
 
   testWidgets('gracz bez rekordu ma w pasku 0 pkt', (tester) async {
-    await tester.pumpWidget(app(MenuScreen(sources: (_) => (FakeRanking(), _NoProfile()))));
+    await tester.pumpWidget(app(MenuScreen(sources: (_) => (FakeRanking(), _NoProfile(), NakamaGroups(NakamaApi('', () async => ''))))));
     expect(find.text('—'), findsOneWidget, reason: 'zanim przyjdzie odpowiedź');
     await tester.pumpAndSettle();
     expect(find.text('0 pts'), findsOneWidget);

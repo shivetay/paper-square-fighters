@@ -1,0 +1,106 @@
+// Kartki ekranów grup: pytanie o nazwę albo kod, potwierdzenie i opis odmowy serwera.
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../net/groups.dart';
+import 'notebook.dart';
+import 'painters.dart';
+
+String groupErrorText(GroupError e) => switch (e) {
+      GroupError.invalid => 'Use 3–20 letters, digits, spaces, - or _.',
+      GroupError.profanity => 'Please pick a different name.',
+      GroupError.limit => 'You are already in $groupsPerPlayer groups.',
+      GroupError.full => 'This group is full ($groupMembersMax players).',
+      GroupError.notFound => 'No group with this code.',
+      GroupError.notOwner => 'Only the owner can do this.',
+    };
+
+/// Pyta o jeden tekst i wysyła go przez [send]. Po odmowie pyta ponownie, z tym samym tekstem i powodem.
+/// Zwraca null, gdy gracz zrezygnował. [invalid] zastępuje opis błędu `invalid` (zasady nazwy).
+Future<GroupDetails?> askAndSend(
+  BuildContext context, {
+  required String title,
+  required String label,
+  required String button,
+  required int maxLength,
+  required Future<GroupDetails> Function(String text) send,
+  String initial = '',
+  bool capitals = false,
+  String? invalid,
+}) async {
+  var text = initial;
+  String? error;
+  while (context.mounted) {
+    final typed = await showTornPage<String>(
+      context,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: hand(30, color: inkB)),
+          const SizedBox(height: 8),
+          TextFormField(
+            initialValue: text,
+            autofocus: true,
+            autocorrect: false,
+            maxLength: maxLength,
+            textCapitalization: capitals ? TextCapitalization.characters : TextCapitalization.sentences,
+            style: hand(26, color: inkA),
+            onChanged: (value) => text = value,
+            decoration: InputDecoration(
+              labelText: label,
+              labelStyle: hand(20, color: pencil),
+              counterStyle: hand(16, color: pencil),
+              errorText: error,
+              errorMaxLines: 3,
+              errorStyle: hand(18, color: inkB),
+            ),
+          ),
+        ],
+      ),
+      buttons: [
+        Builder(
+            builder: (context) =>
+                InkButton(label: 'Cancel', width: 100, seed: 61, onPressed: () => Navigator.pop(context))),
+        Builder(
+            builder: (context) =>
+                InkButton(label: button, width: 100, seed: 67, onPressed: () => Navigator.pop(context, text))),
+      ],
+    );
+    if (typed == null) return null;
+    text = typed.trim();
+    try {
+      return await send(text);
+    } on GroupRefused catch (e) {
+      error = e.error == GroupError.invalid && invalid != null ? invalid : groupErrorText(e.error);
+    } catch (e) {
+      if (kDebugMode) debugPrint('Nakama: $e');
+      error = 'No connection. Try again in a moment.';
+    }
+  }
+  return null;
+}
+
+/// Pytanie przed zmianą, której nie da się cofnąć.
+Future<bool> confirmNote(BuildContext context,
+        {required String title, required String message, required String button}) async =>
+    await showTornPage<bool>(
+      context,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: hand(30, color: inkB)),
+          const SizedBox(height: 8),
+          Text(message, style: hand(22, color: inkA)),
+        ],
+      ),
+      buttons: [
+        Builder(
+            builder: (context) =>
+                InkButton(label: 'Cancel', width: 100, seed: 61, onPressed: () => Navigator.pop(context, false))),
+        Builder(
+            builder: (context) =>
+                InkButton(label: button, width: 100, seed: 71, onPressed: () => Navigator.pop(context, true))),
+      ],
+    ) ??
+    false;
