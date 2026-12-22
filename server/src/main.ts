@@ -3,6 +3,15 @@
 import { FRENZY_BOT_TAPS_PER_S } from './frenzy';
 import { rpcLinkGoogle, rpcSwitchToGoogle } from './google';
 import {
+  rpcCreateGroup,
+  rpcDeleteGroup,
+  rpcGetGroup,
+  rpcJoinGroup,
+  rpcLeaveGroup,
+  rpcListGroups,
+  rpcUpdateGroup,
+} from './groups';
+import {
   afterAuthenticateDevice,
   beforeAuthenticateDevice,
   rejectDeleteAccount,
@@ -101,6 +110,13 @@ function InitModule(
   initializer.registerRpc('get_nicks', rpcGetNicks);
   initializer.registerRpc('link_google', rpcLinkGoogle);
   initializer.registerRpc('switch_to_google', rpcSwitchToGoogle);
+  initializer.registerRpc('list_groups', rpcListGroups);
+  initializer.registerRpc('get_group', rpcGetGroup);
+  initializer.registerRpc('create_group', rpcCreateGroup);
+  initializer.registerRpc('join_group', rpcJoinGroup);
+  initializer.registerRpc('update_group', rpcUpdateGroup);
+  initializer.registerRpc('leave_group', rpcLeaveGroup);
+  initializer.registerRpc('delete_group', rpcDeleteGroup);
 
   initializer.registerBeforeAuthenticateDevice(beforeAuthenticateDevice);
   initializer.registerAfterAuthenticateDevice(afterAuthenticateDevice);
@@ -112,6 +128,23 @@ function InitModule(
   initializer.registerBeforeListFriends(rejectRequest);
   initializer.registerBeforeListFriendsOfFriends(rejectRequest);
   initializer.registerBeforeListGroupUsers(rejectRequest);
+  // Grupy tylko przez RPC powyżej (ADR 0014): wbudowane API ominęłoby filtr nazw, kod i limity, a lista grup zdradza kody.
+  initializer.registerBeforeListGroups(rejectRequest);
+  initializer.registerBeforeListUserGroups(rejectRequest);
+  initializer.registerBeforeCreateGroup(rejectRequest);
+  initializer.registerBeforeUpdateGroup(rejectRequest);
+  initializer.registerBeforeDeleteGroup(rejectRequest);
+  initializer.registerBeforeJoinGroup(rejectRequest);
+  initializer.registerBeforeLeaveGroup(rejectRequest);
+  initializer.registerBeforeAddGroupUsers(rejectRequest);
+  initializer.registerBeforeKickGroupUsers(rejectRequest);
+  initializer.registerBeforeBanGroupUsers(rejectRequest);
+  initializer.registerBeforePromoteGroupUsers(rejectRequest);
+  initializer.registerBeforeDemoteGroupUsers(rejectRequest);
+  // Gra nie ma czatu: bez wejścia na kanał nie da się nic wysłać ani przeczytać.
+  initializer.registerRtBefore('ChannelJoin', rejectRequest);
+  initializer.registerRtBefore('ChannelMessageSend', rejectRequest);
+  initializer.registerBeforeListChannelMessages(rejectRequest);
   // Loguje tylko konto urządzenia; pozostałe sposoby też pozwalają podać własną nazwę konta. Google dopina
   // i przełącza RPC (google.ts).
   initializer.registerBeforeAuthenticateApple(rejectRequest);

@@ -1,5 +1,6 @@
 // Profil gracza (ADR 0003, ADR 0012): nick, awatar i usuwanie konta. Zmienia je tylko serwer, przez RPC.
 // Nick małymi literami to nazwa konta Nakamy (unikalność pilnuje baza), pisownia gracza to displayName.
+import { leaveAllGroups } from './groups';
 import { deleteRankingData } from './ranking';
 
 /** Liczba awatarów do wyboru; ta sama co avatarNames w client/lib/ui/avatars.dart. */
@@ -14,7 +15,7 @@ const AVATAR_PREFIX = 'avatar:';
 export const NO_AVATAR = AVATAR_PREFIX;
 /** Najwięcej nicków na jedno zapytanie get_nicks. */
 const NICKS_MAX = 100;
-const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+export const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** Rdzenie wulgaryzmów (PL i EN) szukane w środku nicku, więc bez krótkich, które trafiają w zwykłe słowa. */
 const PROFANITY = [
@@ -24,6 +25,7 @@ const PROFANITY = [
   'pussy', 'penis', 'vagina', 'retard', 'rapist', 'porn', 'hitler', 'nazi',
 ];
 const LEET: { [c: string]: string } = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
+const PLAIN: { [c: string]: string } = { ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z' };
 
 const NICK_FIRST = ['Ink', 'Paper', 'Doodle', 'Blue', 'Red', 'Tiny', 'Swift', 'Lucky', 'Sharp', 'Bold', 'Quick', 'Brave'];
 const NICK_SECOND = ['Fox', 'Owl', 'Cat', 'Bear', 'Wolf', 'Crab', 'Frog', 'Hawk', 'Moth', 'Panda', 'Tiger', 'Otter'];
@@ -37,12 +39,20 @@ interface Profile {
   google: boolean; // czy konto jest powiązane z Google; samego identyfikatora klient nie dostaje
 }
 
+/** Filtr wulgaryzmów w nicku i w słowie nazwy grupy: także z cyframi zamiast liter, separatorami i powtórzeniami. */
+export function hasProfanity(word: string): boolean {
+  const letters = word.toLowerCase()
+    .replace(/[0-9]/g, (d) => LEET[d] ?? '')
+    .replace(/[ąćęłńóśźż]/g, (c) => PLAIN[c])
+    .replace(/[_-]/g, '');
+  const variants = [letters, letters.replace(/(.)\1+/g, '$1'), letters.replace(/(.)\1{2,}/g, '$1$1')];
+  return variants.some((v) => PROFANITY.some((p) => v.indexOf(p) >= 0));
+}
+
 /** Co jest nie tak z nickiem; null = dobry. Nie sprawdza, czy jest wolny. */
 export function nickProblem(nick: unknown): 'invalid' | 'profanity' | null {
   if (typeof nick !== 'string' || !NICK_PATTERN.test(nick)) return 'invalid';
-  const letters = nick.toLowerCase().replace(/[0-9]/g, (d) => LEET[d] ?? '').replace(/_/g, '');
-  const variants = [letters, letters.replace(/(.)\1+/g, '$1'), letters.replace(/(.)\1{2,}/g, '$1$1')];
-  return variants.some((v) => PROFANITY.some((p) => v.indexOf(p) >= 0)) ? 'profanity' : null;
+  return hasProfanity(nick) ? 'profanity' : null;
 }
 
 /** Nick na start, np. InkFox4821. Nie jest zasadą meczu, więc losowość nie idzie z ziarna. */
@@ -158,9 +168,10 @@ export function rpcGetNicks(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nk
 /**
  * Usuwa gracza; Nakama kasuje razem z nim storage i powiązanie z Google. Ranking czyścimy dwa razy:
  * przed usunięciem, żeby błąd bazy zostawił konto do ponownej próby, i po nim, bo kończący się mecz
- * mógł w międzyczasie zapisać punkty (patrz forgetDeletedPlayers).
+ * mógł w międzyczasie zapisać punkty (patrz forgetDeletedPlayers). Grupy dostają następnego właściciela.
  */
 export function deletePlayer(nk: nkruntime.Nakama, userId: string): void {
+  leaveAllGroups(nk, userId);
   deleteRankingData(nk, userId);
   nk.accountDeleteId(userId, false);
   deleteRankingData(nk, userId);

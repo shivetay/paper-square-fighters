@@ -83,6 +83,7 @@ function fake(users: FakeUser[] = []) {
       sql.push({ query, args });
     },
     leaderboardRecordDelete: (board: string, id: string) => calls.push(`${board}:${id}`),
+    userGroupsList: () => ({}), // bez grup; wychodzenie z grup sprawdza groups.test.ts
     accountDeleteId: (id: string) => {
       calls.push('account');
       deleted.push(id);
