@@ -4,6 +4,8 @@ import { claimPairSlot, forgetDeletedPlayers, Mode, PAIR_COLLECTION, pairKey, po
 
 /** Ta sama para dostaje punkty najwyżej za tyle meczów na dobę, osobno w każdej grupie i trybie. */
 export const GROUP_PAIR_LIMIT = 5;
+/** Premia za wygranie turnieju w grupie (ADR 0015). */
+export const TOURNAMENT_BONUS = 3;
 export const GROUP_POINTS_COLLECTION = 'group_points';
 const MODES: Mode[] = ['moment', 'frenzy'];
 /** Ponowienia zapisu, gdy inny mecz tej grupy kończy się w tej samej chwili. */
@@ -149,8 +151,20 @@ export function awardGroupPoints(
   }
 }
 
+/** Premia za wygrany turniej; nie liczy się jako wygrany mecz. Dostaje ją tylko obecny członek. */
+export function addTournamentBonus(
+  nk: nkruntime.Nakama, logger: nkruntime.Logger, groupId: string, mode: Mode, userId: string, now: number,
+): void {
+  if (currentMembers(nk, groupId).indexOf(userId) < 0) return;
+  update(nk, groupId, mode, now, (old) => ({
+    ...old,
+    [userId]: { points: (old[userId]?.points ?? 0) + TOURNAMENT_BONUS, wins: old[userId]?.wins ?? 0, at: now },
+  }));
+  forgetGone(nk, logger, 'turnieju', groupId, [{ userId }]);
+}
+
 /** Gracz mógł wyjść, a grupa zniknąć już po sprawdzeniu członków, a przed zapisem punktów. */
-function forgetGone(nk: nkruntime.Nakama, logger: nkruntime.Logger, matchId: string, groupId: string, players: RankedPlayer[]): void {
+function forgetGone(nk: nkruntime.Nakama, logger: nkruntime.Logger, matchId: string, groupId: string, players: { userId: string }[]): void {
   try {
     const members = currentMembers(nk, groupId);
     if (members.length === 0) return deleteGroupRanking(nk, groupId);

@@ -3,6 +3,17 @@
 // Właściciel to superadmin grupy, pozostali są zwykłymi członkami.
 import { deleteGroupRanking, forgetGroupPoints, groupStandings } from './group_ranking';
 import { hasProfanity, requireUser, UUID_PATTERN } from './profile';
+import {
+  createTournament,
+  deleteTournaments,
+  forgetTournamentPlayer,
+  joinTournament,
+  leaveTournament,
+  readTournaments,
+  startTournament,
+  TournamentError,
+  tournamentsView,
+} from './tournament';
 
 export const GROUP_MEMBERS_MAX = 10;
 export const GROUPS_PER_PLAYER = 5;
@@ -38,7 +49,7 @@ interface MyGroup {
   members: Member[]; // właściciel pierwszy, dalej według stażu
 }
 
-const refuse = (error: GroupError) => JSON.stringify({ error });
+const refuse = (error: GroupError | TournamentError) => JSON.stringify({ error });
 
 /** Co jest nie tak z nazwą grupy; null = dobra. */
 export function groupNameProblem(name: unknown): 'invalid' | 'profanity' | null {
@@ -114,6 +125,7 @@ function details(nk: nkruntime.Nakama, userId: string, groupId: string): string 
       moment: groupStandings(nk, groupId, 'moment', ids, now),
       frenzy: groupStandings(nk, groupId, 'frenzy', ids, now),
     },
+    tournaments: tournamentsView(readTournaments(nk, groupId, now), userId, now),
   });
 }
 
@@ -132,6 +144,16 @@ function rotateCode(nk: nkruntime.Nakama, groupId: string): void {
   withNewCode(nk, (code) => nk.groupUpdate(groupId, null, code));
 }
 
+function forgetMember(nk: nkruntime.Nakama, groupId: string, userId: string): void {
+  forgetGroupPoints(nk, groupId, userId);
+  forgetTournamentPlayer(nk, groupId, userId);
+}
+
+function forgetGroup(nk: nkruntime.Nakama, groupId: string): void {
+  deleteGroupRanking(nk, groupId);
+  deleteTournaments(nk, groupId);
+}
+
 /** Gracz wychodzi. Po właścicielu grupę przejmuje członek z najdłuższym stażem; po ostatnim grupa znika. */
 function leave(nk: nkruntime.Nakama, group: MyGroup, userId: string): void {
   const { members } = group;
@@ -142,8 +164,8 @@ function leave(nk: nkruntime.Nakama, group: MyGroup, userId: string): void {
     for (let s = others[0].state; s > STATE_OWNER; s--) nk.groupUsersPromote(group.group.id, [others[0].userId]);
   }
   nk.groupUserLeave(group.group.id, userId, me.username);
-  if (others.length > 0) forgetGroupPoints(nk, group.group.id, userId);
-  else deleteGroupRanking(nk, group.group.id);
+  if (others.length > 0) forgetMember(nk, group.group.id, userId);
+  else forgetGroup(nk, group.group.id);
 }
 
 /** Równoległe żądania mogły przejść przez sprawdzenie limitu razem, więc liczymy jeszcze raz po zapisie. */
@@ -175,7 +197,8 @@ export function rpcListGroups(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: 
 
 /**
  * Grupa, do której gracz należy. payload: {"id"}. Zwraca
- * {id, name, code, owner, members: [{userId, nick}], ranking: {moment, frenzy: [{userId, points, wins}]}}.
+ * {id, name, code, owner, members: [{userId, nick}], ranking: {moment, frenzy: [{userId, points, wins}]},
+ * tournaments: {current, last}}.
  */
 export function rpcGetGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   const userId = requireUser(ctx);
@@ -247,7 +270,7 @@ export function rpcUpdateGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk:
     if (body.kick === userId || !mine.members.some((m) => m.userId === body.kick)) return refuse('invalid');
     rotateCode(nk, id); // najpierw kod, żeby usunięty nie zdążył wrócić starym
     nk.groupUsersKick(id, [body.kick as string]);
-    forgetGroupPoints(nk, id, body.kick as string);
+    forgetMember(nk, id, body.kick as string);
   } else {
     return refuse('invalid');
   }
@@ -270,6 +293,31 @@ export function rpcDeleteGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk:
   if (!mine) return refuse('not_found');
   if (ownerOf(mine.members) !== userId) return refuse('not_owner');
   nk.groupDelete(mine.group.id);
-  deleteGroupRanking(nk, mine.group.id);
+  forgetGroup(nk, mine.group.id);
   return '{}';
+}
+
+/**
+ * Turniej w grupie (ADR 0015). payload: {"id", "action"?: "create" | "join" | "leave" | "start", "mode"?}.
+ * Bez action tylko odczyt: klient odświeża nim drabinkę. Zwraca {current, last, nicks: {userId: nick}}.
+ */
+export function rpcGroupTournament(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  const userId = requireUser(ctx);
+  const body = readBody(payload);
+  const mine = myGroup(nk, userId, body.id);
+  if (!mine) return refuse('not_found');
+  const id = mine.group.id;
+  const now = Date.now();
+  let error: TournamentError | null = null;
+  if (body.action === 'create') {
+    if (body.mode !== 'moment' && body.mode !== 'frenzy') return refuse('invalid');
+    error = createTournament(nk, id, userId, body.mode, now);
+  } else if (body.action === 'join') error = joinTournament(nk, id, userId, now);
+  else if (body.action === 'leave') error = leaveTournament(nk, id, userId, now);
+  else if (body.action === 'start') error = startTournament(nk, id, userId, now);
+  else if (body.action !== undefined) return refuse('invalid');
+  if (error) return refuse(error);
+  const nicks: { [userId: string]: string } = {};
+  for (const m of mine.members) nicks[m.userId] = m.nick;
+  return JSON.stringify({ ...tournamentsView(readTournaments(nk, id, now), userId, now), nicks });
 }
