@@ -10,6 +10,7 @@ import 'net/ranking.dart' show pointsText;
 import 'net/tournament.dart';
 import 'tournament_screen.dart';
 import 'ui/group_notes.dart';
+import 'ui/mode_choice.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
@@ -231,8 +232,7 @@ class _GroupScreenState extends State<GroupScreen> {
         header: true,
         child: Text('Players ${g.members.length}/$groupMembersMax', style: hand(26, color: inkA)),
       ),
-      CircledChoice<GameMode>(
-        options: const [(GameMode.moment, 'Moment'), (GameMode.frenzy, 'Frenzy')],
+      ModeChoice(
         value: _mode,
         onChanged: (mode) => setState(() => _mode = mode),
       ),

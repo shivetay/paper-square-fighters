@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import 'combo_badge.dart';
 import 'notebook.dart';
 import 'painters.dart';
 
@@ -38,6 +39,7 @@ class DoodleTapButton extends StatelessWidget {
     required this.active,
     this.ring,
     this.power = 1,
+    this.combo = 1,
     this.faint = false,
   });
 
@@ -49,6 +51,9 @@ class DoodleTapButton extends StatelessWidget {
   final double? ring;
   final int power;
 
+  /// Combo: mnożnik, który dostanie następny PERFECT gracza. 1 = bez znacznika.
+  final int combo;
+
   /// Zapowiedź Momentu: blady okrąg, jeszcze się nie zaciska.
   final bool faint;
 
@@ -59,7 +64,7 @@ class DoodleTapButton extends StatelessWidget {
     final text = shown.computeLuminance() > 0.35 ? Colors.black87 : Colors.white;
     return Semantics(
       button: true,
-      label: 'TAP',
+      label: combo > 1 ? 'TAP, ${comboLabel(combo)}' : 'TAP',
       excludeSemantics: true,
       child: Listener(
         onPointerDown: (_) => onTap(),
@@ -67,15 +72,19 @@ class DoodleTapButton extends StatelessWidget {
           dimension: size,
           child: CustomPaint(
             painter: _TapPainter(ring: ring, power: power, faint: faint, fill: fill),
-            child: Center(
-              child: Text(
-                power > 1 ? 'TAP ×2' : 'TAP',
-                // Biały napis z cieniem czyta się też na żółtym wchodzącym od dołu.
-                style: hand(power > 1 ? 28 : 34, color: text).copyWith(
-                  shadows: text == Colors.white ? const [Shadow(color: Colors.black54, blurRadius: 3)] : null,
+            child: Stack(children: [
+              Center(
+                child: Text(
+                  power > 1 ? 'TAP ×2' : 'TAP',
+                  // Biały napis z cieniem czyta się też na żółtym wchodzącym od dołu.
+                  style: hand(power > 1 ? 28 : 34, color: text).copyWith(
+                    shadows: text == Colors.white ? const [Shadow(color: Colors.black54, blurRadius: 3)] : null,
+                  ),
                 ),
               ),
-            ),
+              // W rogu pola, poza kołem przycisku.
+              if (combo > 1) Positioned(top: 0, right: 0, child: ComboBadge(combo, ink: inkA)),
+            ]),
           ),
         ),
       ),

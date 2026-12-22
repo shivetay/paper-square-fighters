@@ -25,6 +25,7 @@ import 'settings_screen.dart';
 import 'training_screen.dart';
 import 'ui/avatars.dart';
 import 'ui/energy.dart';
+import 'ui/mode_choice.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
@@ -188,8 +189,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           const _Title(),
                           const SizedBox(height: 24),
                           // Tryb dla szybkiego meczu i gry z botem (ADR 0009).
-                          CircledChoice<GameMode>(
-                            options: const [(GameMode.moment, 'Moment'), (GameMode.frenzy, 'Frenzy')],
+                          ModeChoice(
                             value: _mode,
                             onChanged: _setMode,
                           ),
@@ -210,6 +210,7 @@ class _MenuScreenState extends State<MenuScreen> {
                                     botFace: botFaceForLevel[_botLevel]!,
                                     avatar: _avatar)
                                 : TrainingScreen(
+                                    combo: _mode == GameMode.combo,
                                     botSigmaMs: botSigmaMs[_botLevel]!,
                                     botFace: botFaceForLevel[_botLevel]!,
                                     avatar: _avatar)),
@@ -279,7 +280,7 @@ class _TopBar extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Semantics(
                   button: true,
-                  label: 'Ranking: ${points == null ? 'unknown' : pointsText(points!)} in ${mode == GameMode.frenzy ? 'Frenzy' : 'Moment'}. '
+                  label: 'Ranking: ${points == null ? 'unknown' : pointsText(points!)} in ${mode.label}. '
                       'Open ranking',
                   excludeSemantics: true,
                   child: GestureDetector(

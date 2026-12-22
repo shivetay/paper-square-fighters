@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../ads/ad_banner.dart';
 import 'avatars.dart';
+import 'combo_badge.dart';
 import 'notebook.dart';
 import 'painters.dart';
 
@@ -105,6 +106,7 @@ class PlayerBadge extends StatelessWidget {
     required this.label,
     this.chat,
     this.bubbleBelow = false,
+    this.combo = 1,
     this.size = 52,
   });
 
@@ -116,6 +118,9 @@ class PlayerBadge extends StatelessWidget {
   final String label;
   final ChatController? chat;
   final bool bubbleBelow;
+
+  /// Combo: mnożnik, który dostanie następny PERFECT tego gracza. 1 = bez znacznika.
+  final int combo;
   final double size;
 
   @override
@@ -124,7 +129,10 @@ class PlayerBadge extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Semantics(label: label, excludeSemantics: true, child: avatar),
+        Semantics(
+            label: combo > 1 ? '$label, ${comboLabel(combo)}' : label, excludeSemantics: true, child: avatar),
+        // Na rogu awatara: nie zabiera miejsca wynikowi i zegarowi.
+        if (combo > 1) Positioned(left: -10, bottom: -8, child: ExcludeSemantics(child: ComboBadge(combo, ink: ink))),
         if (c != null)
           ListenableBuilder(
             listenable: c,
@@ -515,6 +523,7 @@ class MatchTopBar extends StatelessWidget {
     required this.rivalAvatar,
     required this.rivalName,
     this.rivalChat,
+    this.rivalCombo = 1,
   });
 
   final int myScore;
@@ -527,6 +536,9 @@ class MatchTopBar extends StatelessWidget {
   final Widget rivalAvatar;
   final String rivalName;
   final ChatController? rivalChat;
+
+  /// Combo: mnożnik następnego PERFECTA rywala.
+  final int rivalCombo;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -552,6 +564,7 @@ class MatchTopBar extends StatelessWidget {
               label: 'Opponent: $rivalName',
               chat: rivalChat,
               bubbleBelow: true,
+              combo: rivalCombo,
             ),
           ],
         ),

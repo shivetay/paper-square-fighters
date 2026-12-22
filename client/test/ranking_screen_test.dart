@@ -106,6 +106,7 @@ void main() {
     expect(pointsLine(0, 9, PointsBlock.flagged), '+0 · 9 pts (under review)');
     expect(leaderboardFor(GameMode.moment), 'moment_points');
     expect(leaderboardFor(GameMode.frenzy), 'frenzy_points');
+    expect(leaderboardFor(GameMode.combo), 'combo_points');
   });
 
   testWidgets('ranking: rok, zakładka z menu, top i własny wiersz z dopiskiem „you”', (tester) async {
@@ -136,6 +137,16 @@ void main() {
     expect(src.loaded, [GameMode.frenzy, GameMode.moment]);
     expect(find.text('player_zenek'), findsNothing);
     expect(find.text('player_ala'), findsNWidgets(2));
+  });
+
+  testWidgets('ranking: zakładka Combo ładuje tablicę Combo', (tester) async {
+    final src = FakeRanking(pages: {GameMode.combo: frenzyPage});
+    await tester.pumpWidget(app(RankingScreen(source: src, year: 2026)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Combo'));
+    await tester.pumpAndSettle();
+    expect(src.loaded, [GameMode.moment, GameMode.combo]);
+    expect(find.text('player_zenek'), findsOneWidget);
   });
 
   testWidgets('ranking: pusta tablica ma pusty stan', (tester) async {

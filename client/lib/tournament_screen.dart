@@ -13,6 +13,7 @@ import 'net/nakama_service.dart' show GameMode;
 import 'net/tournament.dart';
 import 'ui/bracket.dart';
 import 'ui/group_notes.dart';
+import 'ui/mode_choice.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
@@ -196,8 +197,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
             style: hand(20, color: pencil)),
         Align(
           alignment: Alignment.centerLeft,
-          child: CircledChoice<GameMode>(
-            options: const [(GameMode.moment, 'Moment'), (GameMode.frenzy, 'Frenzy')],
+          child: ModeChoice(
             value: _mode,
             onChanged: (mode) => setState(() => _mode = mode),
           ),
@@ -218,7 +218,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
     final missing = tournamentMinPlayers - t.players.length;
     final minutes = (t.expiresInMs / 60000).ceil();
     return [
-      _Heading('${_modeName(t.mode)} · ${t.players.length}/$groupMembersMax'),
+      _Heading('${t.mode.label} · ${t.players.length}/$groupMembersMax'),
       for (final id in t.players)
         Text('${_all.nick(id)}${id == me ? ' (you)' : ''}',
             maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(24, color: id == me ? inkA : Colors.black87)),
@@ -284,7 +284,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
     final champion = t.champion;
     return [
       const SizedBox(height: 24),
-      _Heading('Last tournament · ${_modeName(t.mode)}'),
+      _Heading('Last tournament · ${t.mode.label}'),
       Row(
         children: [
           const Icon(Icons.emoji_events, color: inkB),
@@ -307,8 +307,6 @@ class _TournamentScreenState extends State<TournamentScreen> {
         child: BracketView(key: ValueKey(t.id), tournament: t, nick: _all.nick, me: widget.source.userId),
       );
 }
-
-String _modeName(GameMode mode) => mode == GameMode.moment ? 'Moment' : 'Frenzy';
 
 class _Heading extends StatelessWidget {
   const _Heading(this.text);

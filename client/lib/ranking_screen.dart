@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'net/nakama_service.dart' show GameMode;
 import 'net/ranking.dart';
+import 'ui/mode_choice.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
@@ -92,8 +93,7 @@ class _RankingScreenState extends State<RankingScreen> {
                   ],
                 ),
               ),
-              CircledChoice<GameMode>(
-                options: const [(GameMode.moment, 'Moment'), (GameMode.frenzy, 'Frenzy')],
+              ModeChoice(
                 value: _mode,
                 onChanged: _switch,
               ),

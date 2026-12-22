@@ -1,4 +1,4 @@
-// Plansza meczu narysowana w zeszycie: kratka zeszytu przez cały ekran, pole gry 13×18 obwiedzione
+// Plansza meczu narysowana w zeszycie: kratka zeszytu przez cały ekran, pole gry obwiedzione
 // ołówkiem, kratki kreskowane długopisem. Nowa kratka „dopisuje się”, a przejęta najpierw znika pod gumką.
 
 import 'dart:math';
