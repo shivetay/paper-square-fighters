@@ -650,7 +650,7 @@ enum AfterMatch { menu, next }
 
 /// Kartka po meczu: wynik, sposób, kratki obu stron, w meczu rankingowym [points] („+3 · 42 pts”)
 /// i przyciski „Menu” oraz „Następny mecz”.
-/// Nie zamyka się cofnięciem: gracz wybiera jedno z dwóch. Pod kartką stoi baner reklamowy (ADR 0014).
+/// Nie zamyka się cofnięciem: gracz wybiera jedno z dwóch. Pod kartką stoi baner reklamowy (ADR 0016).
 Future<AfterMatch?> showMatchResult(
   BuildContext context, {
   required MatchOutcome outcome,

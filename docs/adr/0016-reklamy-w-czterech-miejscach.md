@@ -1,4 +1,4 @@
-# ADR 0014: Reklamy w czterech stałych miejscach, bez nagród
+# ADR 0016: Reklamy w czterech stałych miejscach, bez nagród
 
 - **Status:** przyjęty
 - **Data:** 2026-12-22
@@ -29,9 +29,13 @@ Reklamy są dokładnie w czterech miejscach i nie dają nagród. Są widoczne, a
 - **Ta decyzja uchyla regułę „Banery: Nie”** i argument o przypadkowych kliknięciach z `docs/03-monetyzacja.md`
   dla menu, profilu, szukania rywala i kartki wyniku: tam się nie tapuje na czas. **W meczu, na odliczaniu i na kartce
   gotowości banery są nadal zakazane.**
-- **Na razie tylko build debug** na Androidzie i iOS, z testowymi identyfikatorami Google. Wersja release nie
-  uruchamia SDK i nie prosi o reklamy, dopóki nie ma prawdziwych identyfikatorów, formularza zgody (Google UMP,
-  ATT na iOS) i polityki prywatności.
+- **Na razie tylko build debug**, z testowymi identyfikatorami Google, dopóki nie ma prawdziwych identyfikatorów,
+  formularza zgody (Google UMP, ATT na iOS) i polityki prywatności. Kod Dart prosi o reklamy tylko przy `kDebugMode`.
+- **Na Androidzie release i profile nie uruchamiają SDK.** Sam `kDebugMode` nie wystarcza, bo SDK startuje z procesem,
+  przed `main()`. Manifest release usuwa więc `MobileAdsInitProvider` i start WorkManagera, którego używa tylko SDK
+  reklam. Biblioteka zostaje w paczce, ale nic jej nie uruchamia.
+- **iOS jest niesprawdzony.** `Info.plist` jest wspólny dla wszystkich buildów i ma testowy identyfikator. Nie wiadomo,
+  co SDK robi tam przy starcie. Trzeba to rozstrzygnąć przed pierwszym wydaniem na iOS.
 - **Weryfikacja na serwerze (SSV) z [ADR 0004](0004-platnosci-sklepy-i-reklamy-ssv.md) nie jest tu potrzebna**, bo
   reklama niczego nie przyznaje. Dotyczy nadal reklam nagradzanych, jeśli powstaną.
 
@@ -46,18 +50,25 @@ Reklamy są dokładnie w czterech miejscach i nie dają nagród. Są widoczne, a
 ## Konsekwencje
 
 - Nowa zależność `google_mobile_ads`. Kod reklam jest w `client/lib/ads/`.
-- SDK bez identyfikatora aplikacji wywala grę przy starcie, więc w `AndroidManifest.xml` i `Info.plist` są testowe.
-- Z wersji release usunięte są uprawnienia reklamowe dokładane przez SDK, w tym `AD_ID`
-  (`client/android/app/src/release/AndroidManifest.xml`).
+- SDK bez identyfikatora aplikacji wywala grę przy starcie, więc testowy jest w `src/debug/AndroidManifest.xml`
+  i w `Info.plist`.
+- `client/android/app/src/release/AndroidManifest.xml` wycina start SDK i uprawnienia, które wnosi tylko ono, w tym
+  `AD_ID`. Build profile używa tego samego pliku.
+- W release zostają nieaktywne wpisy SDK: aktywności i usługa reklam, składniki WorkManagera, dwie flagi i `queries`.
+- Bez tego manifestu release pada przy starcie: R8 psuje bazę WorkManagera
+  ([googleads-mobile-flutter#1532](https://github.com/googleads/googleads-mobile-flutter/issues/1532), odtworzone na
+  emulatorze).
 - Gracz, który kliknie baner przy szukaniu rywala, wychodzi z gry i może przegapić „Ready!”.
 - Debug APK trafia do testerów i łączy się z Google po reklamy testowe bez formularza zgody. Zapytania są
   oznaczone jako niespersonalizowane.
-- Przed włączeniem w release: prawdziwe identyfikatory aplikacji i jednostek,
-  zgoda (#30), `SKAdNetworkItems` w `Info.plist`, `app-ads.txt`, polityka prywatności, deklaracje Data safety, App Privacy i identyfikatora
-  reklamowego, usunięcie manifestu release i warunku `kDebugMode`.
+- Przed włączeniem w release: prawdziwe identyfikatory aplikacji i jednostek, zgoda (#30), `SKAdNetworkItems`
+  w `Info.plist`, `app-ads.txt`, polityka prywatności, deklaracje Data safety, App Privacy i identyfikatora
+  reklamowego, usunięcie manifestu release i warunku `kDebugMode`, a przed tym reguły R8 dla WorkManagera
+  i uruchomienie release na urządzeniu.
 
 ## Dotknięte dokumenty
 
+- `docs/02-architektura.md`: wiersz o reklamach.
 - `docs/03-monetyzacja.md`: tabela źródeł, ceny, sekcje o banerach i kartce wyniku, kolejność wdrażania.
 - `docs/04-roadmapa.md`: miejsca na reklamy przed etapami 5 i 6.
 - `README.md`: status.

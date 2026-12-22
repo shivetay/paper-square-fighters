@@ -17,7 +17,7 @@ Future<void> main() async {
   registerFontLicenses();
   await gameSettings.load();
   unawaited(gameFeedback.init()); // dźwięki ładują się w tle, menu nie czeka
-  unawaited(gameAds.init()); // reklamy też startują w tle (ADR 0014)
+  unawaited(gameAds.init()); // reklamy też startują w tle (ADR 0016)
   runApp(const PaperSquareFightersApp());
 }
 

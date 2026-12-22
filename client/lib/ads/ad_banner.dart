@@ -1,4 +1,4 @@
-// Baner na dole ekranu (ADR 0014). Bez aktywnych reklam nie zajmuje miejsca.
+// Baner na dole ekranu (ADR 0016). Bez aktywnych reklam nie zajmuje miejsca.
 
 import 'dart:async';
 

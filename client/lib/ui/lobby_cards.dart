@@ -61,7 +61,7 @@ class SearchCard extends StatelessWidget {
   final String status;
   final VoidCallback onCancel;
 
-  /// Baner reklamowy pod kartką (ADR 0014).
+  /// Baner reklamowy pod kartką (ADR 0016).
   final Widget? footer;
 
   @override

@@ -1,4 +1,4 @@
-// Reklamy (ADR 0014): cztery miejsca na baner i brak reklam bez uruchomionego SDK.
+// Reklamy (ADR 0016): cztery miejsca na baner i brak reklam bez uruchomionego SDK.
 // Zamiast natywnego SDK odpowiada atrapa kanału wtyczki, więc testy widzą prawdziwe wywołania.
 
 import 'package:flutter/foundation.dart';

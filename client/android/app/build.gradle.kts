@@ -67,6 +67,9 @@ android {
             signingConfig = signingConfigs.getByName(if (hasUploadKey) "upload" else "debug")
         }
     }
+
+    // Reklamy są tylko w debug (ADR 0016), więc profile wycina SDK AdMob tym samym manifestem co release.
+    sourceSets.getByName("profile").manifest.srcFile("src/release/AndroidManifest.xml")
 }
 
 kotlin {

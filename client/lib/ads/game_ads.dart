@@ -1,5 +1,6 @@
-// Reklamy AdMob w czterech stałych miejscach, bez nagród (ADR 0014): menu, profil, szukanie rywala
-// i kartka wyniku. Poza buildem debug na telefonie nic tu nie wywołuje wtyczki.
+// Reklamy AdMob w czterech stałych miejscach, bez nagród (ADR 0016): menu, profil, szukanie rywala
+// i kartka wyniku. Poza buildem debug na telefonie nic tu nie wywołuje wtyczki,
+// a start SDK z procesem Androida wycina manifest release.
 
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -9,7 +10,7 @@ enum AdsStatus { off, starting, ready }
 
 class GameAds extends ChangeNotifier {
   // Testowe jednostki Google (developers.google.com/admob/android/test-ads i /ios/test-ads).
-  // Prawdziwe dopiero ze zgodą i polityką prywatności (ADR 0014).
+  // Prawdziwe dopiero ze zgodą i polityką prywatności (ADR 0016).
   static bool get _android => defaultTargetPlatform == TargetPlatform.android;
   static String get _bannerId =>
       _android ? 'ca-app-pub-3940256099942544/6300978111' : 'ca-app-pub-3940256099942544/2934735716';

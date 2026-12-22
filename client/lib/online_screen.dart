@@ -351,7 +351,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               timeMs: DateTime.now().millisecondsSinceEpoch,
               status: status,
               onCancel: () => Navigator.pop(context),
-              footer: const AdBanner(), // nigdy na karcie gotowości ani w meczu (ADR 0014)
+              footer: const AdBanner(), // nigdy na karcie gotowości ani w meczu (ADR 0016)
             ),
           ),
         // Potwierdzenie gotowości (mecz z matchmakera, ADR 0006).

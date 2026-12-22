@@ -12,7 +12,7 @@
 | Reklamy nagradzane (opt-in) | Przychód od większości, która nic nie kupi | 1 |
 | „Bez reklam” (IAP) | Prosty zakup dla osób, które nie lubią reklam | 2 |
 | Karnet sezonowy | Dopiero przy stabilnej bazie graczy. Zależy od sezonów, których ranking nie ma ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)); wymaga nowej decyzji | Później |
-| Banery | Tylko menu, profil, szukanie rywala i kartka wyniku ([ADR 0014](adr/0014-reklamy-w-czterech-miejscach.md)); w meczu **nie** | 3 |
+| Banery | Tylko menu, profil, szukanie rywala i kartka wyniku ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)); w meczu **nie** | 3 |
 
 ### Dlaczego nie banery w meczu
 
@@ -20,7 +20,7 @@
 2. Przy tapowaniu w okolicy przycisku (a w trybie Szał przy szybkim tapowaniu) będą przypadkowe kliknięcia w reklamę. Google AdMob traktuje to jako nieprawidłowy ruch i może zablokować konto wydawcy.
 3. Banery w grach mają najniższe stawki (eCPM) ze wszystkich formatów.
 
-W menu, profilu, przy szukaniu rywala i na kartce wyniku nie tapuje się na czas, więc tam baner jest dozwolony, z odstępem od przycisków. Na kartce wyniku pojawia się z opóźnieniem 1,5 s, bo gracz Szału może jeszcze stukać w TAP ([ADR 0014](adr/0014-reklamy-w-czterech-miejscach.md)).
+W menu, profilu, przy szukaniu rywala i na kartce wyniku nie tapuje się na czas, więc tam baner jest dozwolony, z odstępem od przycisków. Na kartce wyniku pojawia się z opóźnieniem 1,5 s, bo gracz Szału może jeszcze stukać w TAP ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
 
 ## Kosmetyki: co sprzedawać
 
@@ -77,7 +77,7 @@ Nagrodę przyznaje serwer: Google wywołuje endpoint Nakamy (SSV), a serwer spra
 
 ### Baner pod kartką wyniku
 
-- Reklama jest widoczna, ale niczego nie blokuje: stoi pod kartką, a „Menu” i „Next match” działają od razu ([ADR 0014](adr/0014-reklamy-w-czterech-miejscach.md)).
+- Reklama jest widoczna, ale niczego nie blokuje: stoi pod kartką, a „Menu” i „Next match” działają od razu ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
 - Reklam pełnoekranowych ani okien z reklamą gra nie pokazuje.
 - Baner jest po każdym meczu, bez limitów, bo na nic nie każe czekać i niczego nie trzeba zamykać.
 - Wyłączany zakupem „Bez reklam”, jak pozostałe banery.
@@ -97,7 +97,7 @@ Nagrodę przyznaje serwer: Google wywołuje endpoint Nakamy (SSV), a serwer spra
 
 ## Kolejność wdrażania
 
-Cztery miejsca na reklamy bez nagród są już w buildzie debug z testowymi reklamami Google; w wersji ze sklepu ruszą po formularzu zgody, polityce prywatności i prawdziwych identyfikatorach ([ADR 0014](adr/0014-reklamy-w-czterech-miejscach.md)).
+Cztery miejsca na reklamy bez nagród są już w buildzie debug z testowymi reklamami Google; w wersji ze sklepu ruszą po formularzu zgody, polityce prywatności i prawdziwych identyfikatorach ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
 
 1. Prototyp i beta: zero monetyzacji, mierzymy zabawę i retencję.
 2. Wydanie miękkie (1–2 kraje): edytor kolorów, kilka narzędzi, reklama nagradzana „skrzynka dnia”.
