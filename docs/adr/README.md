@@ -23,3 +23,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0012 | [Nick, awatar i usuwanie konta](0012-nick-awatar-i-usuwanie-konta.md) | przyjęty | 2026-12-21 |
 | 0013 | [Powiązanie konta z Google](0013-powiazanie-konta-z-google.md) | przyjęty | 2026-12-22 |
 | 0014 | [Grupy graczy z własnym rankingiem](0014-grupy-graczy.md) | przyjęty | 2026-12-22 |
+| 0015 | [Turniej pucharowy w grupie](0015-turniej-w-grupie.md) | przyjęty | 2026-12-22 |

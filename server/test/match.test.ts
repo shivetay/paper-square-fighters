@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LOBBY_TIMEOUT_S, matchInit, matchJoin, matchLeave, matchLoop, OP, READY_S, TICK_RATE } from '../src/match';
+import { LOBBY_TIMEOUT_S, matchInit, matchJoin, matchLeave, matchLoop, OP, READY_S, TICK_RATE, TOURNAMENT_JOIN_S } from '../src/match';
 
 // Atrapy Nakamy: dyspozytor zapisuje rozesłane wiadomości, nk tylko dekoduje bajty.
 interface Sent {
@@ -360,6 +360,104 @@ test('ranking: wyzwanie i mecz z botem nie mają punktów ani zapisu', () => {
   bot.run(60);
   assert.equal(bot.sent.find((s) => s.op === OP.RESULT)!.body.points, undefined);
   assert.deepEqual(r.writes, []);
+});
+
+test('mecz w grupie: bez potwierdzenia gotowości, punkty tylko do tabeli grupy (ADR 0014)', () => {
+  const r = rankingNk();
+  Object.assign(r.fake, {
+    groupsGetId: (ids: string[]) => ids.map((id) => ({ id })),
+    groupUsersList: () => ({ groupUsers: ['a', 'b'].map((userId) => ({ user: { userId }, state: 2 })) }),
+  });
+  const m = setup({ private: 'true', mode: 'moment', group: 'g-1', players: JSON.stringify(['a', 'b']) }, r.fake);
+  m.join(A, B);
+  m.run(3.1);
+  m.leave(B);
+  m.run(6);
+  assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body.points, { a: { gained: 3, total: 3 }, b: { gained: 0, total: 0 } });
+  assert.ok(!m.sent.some((s) => s.op === OP.PHASE && s.body.phase === 'ready'));
+  assert.deepEqual(r.writes, [], 'ranking globalny bez zmian');
+});
+
+/** Mecz pary turnieju: storage z jedną parą a–b, której mecz to 'm-1'. */
+function tournamentMatch(mode = 'moment') {
+  const r = rankingNk();
+  const pair = { a: 'a', b: 'b', winner: null, end: null, score: null, matchId: 'm-1', draws: 0, gained: 0 };
+  let saved: any = {
+    current: { id: 't', mode, creator: 'a', createdAt: 0, seed: 1, players: ['a', 'b', 'c'], rounds: [[pair]], champion: null, bonus: false },
+    last: null,
+  };
+  const inner = r.fake as any;
+  const nk = {
+    ...inner,
+    groupsGetId: (ids: string[]) => ids.map((id) => ({ id })),
+    groupUsersList: () => ({ groupUsers: ['a', 'b', 'c'].map((userId) => ({ user: { userId }, state: 2 })) }),
+    matchCreate: () => 'm-2',
+    storageRead: (keys: any[]) => (keys[0].collection === 'group_tournaments' ? [{ value: saved, version: 'v' }] : inner.storageRead(keys)),
+    storageWrite: (reqs: any[]) => (reqs[0].collection === 'group_tournaments' ? (saved = reqs[0].value) : inner.storageWrite(reqs)),
+  };
+  (ctx as any).matchId = 'm-1';
+  const m = setup({ private: 'true', mode, group: 'g-1', tournament: 'true', players: JSON.stringify(['a', 'b']) }, nk);
+  return { m, saved: () => saved };
+}
+
+test('turniej: rywal nie wszedł w 15 s, więc obecny awansuje bez punktów', () => {
+  const { m, saved } = tournamentMatch();
+  m.join(A);
+  m.run(TOURNAMENT_JOIN_S - 1);
+  assert.equal(m.ended, false);
+  m.run(2);
+  assert.equal(m.ended, true);
+  assert.deepEqual(m.lastPhase().requeue, []);
+  assert.equal(saved().last.champion, 'a');
+  assert.equal(saved().last.rounds[0][0].end, 'no_show');
+});
+
+test('turniej: czekający na rywala synchronizuje zegar i ma mierzony RTT, a tapy przed startem nic nie dają', () => {
+  const { m } = tournamentMatch();
+  m.join(A);
+  m.run(2);
+  m.loop([msg(A, OP.SYNC, { c: 123 }), msg(A, OP.TAP, { momentId: 0, at: Date.now() }), msg(A, OP.READY)]);
+  assert.equal(m.sent.filter((s) => s.op === OP.SYNC).at(-1)?.body.c, 123);
+  const ping = m.sent.filter((s) => s.op === OP.PING).at(-1);
+  assert.ok(ping, 'serwer pinguje w poczekalni');
+  m.loop([msg(A, OP.PONG, { s: ping.body.s })]);
+  assert.equal(m.state.players.a.rttSamples.length, 1);
+  assert.deepEqual(m.state.players.a.tapAt, {});
+  assert.deepEqual(m.phases(), [], 'walka czeka na obu');
+  m.loop(Array.from({ length: 20 }, () => msg(A, OP.SYNC, { c: 1 })));
+  assert.ok(m.sent.filter((s) => s.op === OP.SYNC).length <= 8, 'limit wiadomości działa też w poczekalni');
+});
+
+test('turniej: wyjście i powrót przed startem nie przerywa czekania; bez nikogo para nie ma zwycięzcy', () => {
+  const { m, saved } = tournamentMatch();
+  m.join(A);
+  m.leave(A);
+  m.run(8);
+  assert.equal(m.ended, false, 'czeka do 15 s mimo rozłączenia');
+  m.run(8);
+  assert.equal(m.ended, true);
+  assert.equal(saved().last.champion, null);
+});
+
+test('turniej: walkower w trakcie daje punkty i wynik trafia do drabinki', () => {
+  const { m, saved } = tournamentMatch();
+  m.join(A, B);
+  m.run(3.1);
+  m.leave(B);
+  m.run(6);
+  assert.equal(m.sent.find((s) => s.op === OP.RESULT)!.body.points.a.gained, 3);
+  const p = saved().last.rounds[0][0];
+  assert.equal(p.winner, 'a');
+  assert.equal(p.gained, 3);
+  assert.equal(p.score.length, 2);
+});
+
+test('turniej: remis nie daje punktów i tworzy powtórkę', () => {
+  const { m, saved } = tournamentMatch('frenzy');
+  m.join(A, B);
+  m.run(60);
+  assert.equal(m.sent.find((s) => s.op === OP.RESULT)!.body.points, undefined);
+  assert.equal(saved().current.rounds[0][0].matchId, 'm-2');
 });
 
 test('ranking: matchmaker z botem w parametrach (publiczny) to nadal mecz z botem, bez punktów', () => {

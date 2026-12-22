@@ -15,7 +15,9 @@ import {
   rpcListGroups,
   rpcUpdateGroup,
 } from '../src/groups';
+import { awardGroupPoints, GROUP_PAIR_LIMIT, rankingYear } from '../src/group_ranking';
 import { deletePlayer } from '../src/profile';
+import { Mode } from '../src/ranking';
 
 test('nazwa grupy: 3–20 znaków, słowa z liter (także polskich) i cyfr', () => {
   for (const ok of ['Klasa 3B', 'Żółwie', 'abc', 'Team-A_1', 'a2345678901234567890', 'Push it']) {
@@ -59,7 +61,8 @@ interface FakeGroup {
 function fake() {
   const groups: FakeGroup[] = [];
   let clock = 0;
-  const hooks: { beforeAdd?: () => void } = {};
+  const hooks: { beforeAdd?: () => void; beforeWrite?: () => void } = {};
+  const storage: { [k: string]: any } = {};
   const deleted: string[] = [];
   const byId = (id: string) => groups.find((g) => g.id === id)!;
   const view = (g: FakeGroup) => ({ id: g.id, name: g.name, metadata: g.metadata, maxCount: g.maxCount, edgeCount: g.edges.length });
@@ -107,7 +110,20 @@ function fake() {
       if (!rest.some((e) => e.state === 0)) throw new Error('last superadmin');
       g.edges = rest;
     },
-    sqlExec: () => undefined,
+    sqlExec(_q: string, [collection, , like]: string[]) {
+      for (const k of Object.keys(storage)) if (k.startsWith(collection) && k.includes(like.replace(/%/g, ''))) delete storage[k];
+    },
+    usersGetId: (ids: string[]) => ids.filter((id) => deleted.indexOf(id) < 0).map((userId) => ({ userId })),
+    storageRead: (keys: any[]) => keys.map((k) => storage[`${k.collection}/${k.key}`]).filter(Boolean),
+    storageWrite(reqs: any[]) {
+      hooks.beforeWrite?.();
+      for (const r of reqs) {
+        const k = `${r.collection}/${r.key}`;
+        if (r.version === '*' ? storage[k] : storage[k]?.version !== r.version) throw new Error('version conflict');
+        storage[k] = { ...r, version: String(++clock) };
+      }
+    },
+    storageDelete: (keys: any[]) => keys.forEach((k) => delete storage[`${k.collection}/${k.key}`]),
     leaderboardRecordDelete: () => undefined,
     accountDeleteId(id: string) {
       assert.ok(!groups.some((g) => g.edges.some((e) => e.userId === id)), 'konto usuwane dopiero po wyjściu z grup');
@@ -124,7 +140,14 @@ function fake() {
     for (const id of ids) call(rpcJoinGroup, id, { code: g.code });
     return g;
   };
-  return { nk, ctx, call, groups, hooks, deleted, withMembers };
+  const lines: string[] = [];
+  const add = (m: string) => lines.push(m);
+  const log = { warn: add, error: add } as unknown as nkruntime.Logger;
+  /** Mecz w grupie: wygrywa [winner], null = remis. */
+  const play = (groupId: string, a: string, b: string, winner: string | null, opts: { mode?: Mode; now?: number; flagged?: boolean } = {}) =>
+    awardGroupPoints(nk, log, 'mecz-1', groupId, opts.mode ?? 'moment',
+      [a, b].map((userId) => ({ userId, username: userId, flagged: !!opts.flagged })), winner, opts.now ?? Date.now());
+  return { nk, ctx, call, groups, hooks, deleted, withMembers, storage, lines, play };
 }
 
 const ids = (g: any) => g.members.map((m: any) => m.userId);
@@ -271,4 +294,152 @@ test('złe dane i brak logowania', () => {
   for (const rpc of [rpcListGroups, rpcGetGroup, rpcCreateGroup, rpcJoinGroup, rpcUpdateGroup, rpcLeaveGroup, rpcDeleteGroup]) {
     assert.throws(() => rpc(f.ctx(undefined), {} as nkruntime.Logger, f.nk, '{}'));
   }
+});
+
+// ---------- ranking grupy ----------
+
+const row = (userId: string, points: number, wins: number) => ({ userId, points, wins });
+
+test('ranking grupy: 3/1/0, osobno Moment i Szał, wszyscy członkowie na liście', () => {
+  const f = fake();
+  const g = f.withMembers('b', 'c');
+  assert.deepEqual(f.play(g.id, 'a', 'b', 'b'), { a: { gained: 0, total: 0 }, b: { gained: 3, total: 3 } });
+  assert.deepEqual(f.play(g.id, 'a', 'b', null), { a: { gained: 1, total: 1 }, b: { gained: 1, total: 4 } });
+  f.play(g.id, 'a', 'c', 'c', { mode: 'frenzy' });
+  const { ranking } = f.call(rpcGetGroup, 'a', { id: g.id });
+  assert.deepEqual(ranking.moment, [row('b', 4, 1), row('a', 1, 0), row('c', 0, 0)]);
+  assert.deepEqual(ranking.frenzy, [row('c', 3, 1), row('a', 0, 0), row('b', 0, 0)]);
+});
+
+test('ranking grupy: przy równych punktach więcej wygranych, potem kto był pierwszy', () => {
+  const f = fake();
+  const g = f.withMembers('b', 'c', 'd');
+  const now = Date.now();
+  for (let i = 0; i < 3; i++) f.play(g.id, 'a', 'b', null, { now: now + i });
+  f.play(g.id, 'd', 'a', 'd', { now: now + 10 });
+  f.play(g.id, 'c', 'a', 'c', { now: now + 20 });
+  assert.deepEqual(f.call(rpcGetGroup, 'a', { id: g.id }).ranking.moment.map((r: any) => r.userId), ['d', 'c', 'a', 'b']);
+});
+
+test('ranking grupy: grupy są niezależne, a obcy nie widzi tabeli', () => {
+  const f = fake();
+  const one = f.withMembers('b');
+  const two = f.withMembers('b');
+  f.play(one.id, 'a', 'b', 'a');
+  assert.equal(f.call(rpcGetGroup, 'a', { id: two.id }).ranking.moment[0].points, 0);
+  assert.deepEqual(f.call(rpcGetGroup, 'obcy', { id: one.id }), { error: 'not_found' });
+  assert.ok(Object.values(f.storage).every((o) => o.permissionRead === 0 && o.permissionWrite === 0));
+});
+
+test('ranking grupy: szósty mecz pary w dobie bez punktów, w innej grupie i trybie limit jest osobny', () => {
+  const f = fake();
+  const one = f.withMembers('b', 'c');
+  const two = f.withMembers('b');
+  assert.equal(GROUP_PAIR_LIMIT, 5);
+  for (let i = 0; i < 5; i++) assert.equal(f.play(one.id, 'a', 'b', 'a')!.a.gained, 3);
+  assert.deepEqual(f.play(one.id, 'b', 'a', 'a')!.a, { gained: 0, total: 15, blocked: 'pair_limit' });
+  assert.equal(f.play(one.id, 'a', 'b', 'a', { mode: 'frenzy' })!.a.gained, 3);
+  assert.equal(f.play(two.id, 'a', 'b', 'a')!.a.gained, 3);
+  assert.equal(f.play(one.id, 'a', 'c', 'a')!.a.gained, 3);
+});
+
+test('ranking grupy: wyjście i powrót nie zerują limitu pary', () => {
+  const f = fake();
+  const g = f.withMembers('b');
+  for (let i = 0; i < 5; i++) f.play(g.id, 'a', 'b', 'a');
+  f.call(rpcLeaveGroup, 'b', { id: g.id });
+  f.call(rpcJoinGroup, 'b', { code: g.code });
+  assert.equal(f.play(g.id, 'a', 'b', 'a')!.a.blocked, 'pair_limit');
+});
+
+test('ranking grupy: flaga autoklikera to zero punktów dla obu i log bez danych gracza', () => {
+  const f = fake();
+  const g = f.withMembers('bartek');
+  const r = f.play(g.id, 'a', 'bartek', 'a', { flagged: true });
+  assert.deepEqual(r, { a: { gained: 0, total: 0, blocked: 'flagged' }, bartek: { gained: 0, total: 0, blocked: 'flagged' } });
+  assert.equal(f.lines.length, 1);
+  assert.doesNotMatch(f.lines[0], /bartek/);
+});
+
+test('ranking grupy: wyjście, usunięcie i usunięcie konta kasują punkty; powrót od zera', () => {
+  const f = fake();
+  const g = f.withMembers('b', 'c', 'd');
+  for (const id of ['b', 'c', 'd']) f.play(g.id, 'a', id, id);
+  f.call(rpcLeaveGroup, 'b', { id: g.id });
+  const { code } = f.call(rpcUpdateGroup, 'a', { id: g.id, kick: 'c' });
+  deletePlayer(f.nk, 'd');
+  assert.ok(!Object.entries(f.storage).some(([k, o]) => k.startsWith('group_points') && Object.keys(o.value.scores).length));
+  assert.ok(!Object.keys(f.storage).some((k) => /_d$|_d_/.test(k)), 'historia par usuniętego konta');
+  for (const id of ['b', 'c']) f.call(rpcJoinGroup, id, { code });
+  assert.ok(f.call(rpcGetGroup, 'a', { id: g.id }).ranking.moment.every((r: any) => r.points === 0));
+});
+
+test('ranking grupy: skasowana i opuszczona grupa nie zostawia danych', () => {
+  const f = fake();
+  const one = f.withMembers('b');
+  f.play(one.id, 'a', 'b', 'a');
+  f.call(rpcDeleteGroup, 'a', { id: one.id });
+  const two = f.withMembers('b');
+  f.play(two.id, 'a', 'b', 'a');
+  for (const id of ['a', 'b']) f.call(rpcLeaveGroup, id, { id: two.id });
+  assert.deepEqual(f.storage, {});
+  assert.equal(f.play(one.id, 'a', 'b', 'a'), null, 'mecz kończy się po skasowaniu grupy');
+  assert.deepEqual(f.storage, {});
+});
+
+test('ranking grupy: gracz, który wyszedł w trakcie meczu, nie dostaje punktów; rywal tak', () => {
+  const f = fake();
+  const g = f.withMembers('b');
+  f.call(rpcLeaveGroup, 'b', { id: g.id });
+  assert.deepEqual(f.play(g.id, 'a', 'b', 'a'), { a: { gained: 3, total: 3 } });
+  assert.deepEqual(f.play(g.id, 'a', 'b', 'b'), { a: { gained: 0, total: 3 } });
+  // Wyjście dokładnie między sprawdzeniem członków a zapisem punktów.
+  f.call(rpcJoinGroup, 'b', { code: g.code });
+  f.hooks.beforeWrite = () => {
+    f.hooks.beforeWrite = undefined;
+    f.call(rpcLeaveGroup, 'b', { id: g.id });
+  };
+  f.play(g.id, 'a', 'b', 'b');
+  const scores = f.storage[`group_points/moment_${g.id}`].value.scores;
+  assert.deepEqual(Object.keys(scores), ['a']);
+});
+
+test('ranking grupy: konto usunięte w trakcie meczu nie zostawia śladu w punktach ani historii par', () => {
+  const f = fake();
+  const g = f.withMembers('bartek');
+  deletePlayer(f.nk, 'bartek');
+  assert.deepEqual(f.play(g.id, 'a', 'bartek', 'a'), { a: { gained: 3, total: 3 } });
+  assert.doesNotMatch(JSON.stringify(f.storage), /bartek/);
+});
+
+test('ranking grupy: dwa mecze zapisujące naraz nie gubią punktów', () => {
+  const f = fake();
+  const g = f.withMembers('b', 'c');
+  let writes = 0;
+  f.hooks.beforeWrite = () => {
+    // Drugi zapis pierwszego meczu to punkty; w tej chwili kończy się inny mecz.
+    if (++writes === 2) f.play(g.id, 'a', 'c', 'c');
+  };
+  assert.equal(f.play(g.id, 'a', 'b', 'b')!.b.total, 3);
+  assert.deepEqual(f.call(rpcGetGroup, 'a', { id: g.id }).ranking.moment.map((r: any) => r.points), [3, 3, 0]);
+});
+
+test('ranking grupy: rok zmienia się o polskiej północy, tabela zaczyna od zera', () => {
+  const midnight = Date.UTC(2026, 11, 31, 23);
+  assert.equal(rankingYear(midnight - 1), 2026);
+  assert.equal(rankingYear(midnight), 2027);
+  const f = fake();
+  const g = f.withMembers('b');
+  f.play(g.id, 'a', 'b', 'a', { now: midnight - 1 });
+  assert.deepEqual(f.play(g.id, 'a', 'b', 'a', { now: midnight })!.a, { gained: 3, total: 3 });
+});
+
+test('ranking grupy: błąd bazy nie przerywa meczu', () => {
+  const f = fake();
+  const g = f.withMembers('b');
+  f.hooks.beforeWrite = () => {
+    throw new Error('db down');
+  };
+  assert.equal(f.play(g.id, 'a', 'b', 'a'), null);
+  assert.equal(f.lines.length, 1);
 });

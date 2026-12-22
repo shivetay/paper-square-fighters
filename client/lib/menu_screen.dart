@@ -79,6 +79,9 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   /// Źródła dla bieżącego adresu serwera (adres można zmienić w ustawieniach).
+  Widget _tournamentMatch(String matchId, GameMode mode) =>
+      OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: mode, tournamentMatch: matchId);
+
   (RankingSource, ProfileSource, GroupsSource) _current() {
     final host = _host.text.trim();
     if (_sources == null || _sourcesHost != host) {
@@ -174,7 +177,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           InkButton(
                             label: 'Groups',
                             seed: 29,
-                            onPressed: () => _open(GroupsScreen(source: _current().$3)),
+                            onPressed: () => _open(GroupsScreen(source: _current().$3, mode: _mode, match: _tournamentMatch)),
                           ),
                         ],
                       ),

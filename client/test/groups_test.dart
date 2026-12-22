@@ -6,11 +6,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paper_square_fighters/group_screen.dart';
 import 'package:paper_square_fighters/groups_screen.dart';
 import 'package:paper_square_fighters/net/groups.dart';
+import 'package:paper_square_fighters/net/nakama_service.dart' show GameMode;
+import 'package:paper_square_fighters/net/tournament.dart';
 
-GroupDetails group({String owner = 'me', String name = 'Klasa 3B', String code = 'K7QX2MPA', List<String>? members}) =>
+/// Tabela w kolejności z serwera: podani w [points], potem reszta z zerem.
+List<GroupScore> scores(List<String> members, Map<String, int> points) => [
+      for (final e in points.entries) GroupScore(userId: e.key, points: e.value, wins: e.value ~/ 3),
+      for (final id in members)
+        if (!points.containsKey(id)) GroupScore(userId: id, points: 0, wins: 0),
+    ];
+
+GroupDetails group(
+    {String owner = 'me',
+    String name = 'Klasa 3B',
+    String code = 'K7QX2MPA',
+    List<String> members = const ['me', 'ala', 'olek'],
+    Map<String, int> moment = const {},
+    Map<String, int> frenzy = const {}}) =>
     GroupDetails(id: 'g1', name: name, code: code, ownerId: owner, members: [
-      for (final id in members ?? ['me', 'ala', 'olek']) GroupMember(userId: id, nick: 'Nick_$id'),
-    ]);
+      for (final id in members) GroupMember(userId: id, nick: 'Nick_$id'),
+    ], ranking: {
+      GameMode.moment: scores(members, moment),
+      GameMode.frenzy: scores(members, frenzy),
+    });
 
 class FakeGroups implements GroupsSource {
   FakeGroups({this.groups = const [], GroupDetails? details}) : details = details ?? group();
@@ -47,6 +65,9 @@ class FakeGroups implements GroupsSource {
   @override
   Future<void> leave(String id) async => _do('leave', null);
   @override
+  Future<Tournaments> tournament(String id, {TournamentAction? action, GameMode mode = GameMode.moment}) async =>
+      _do('tournament:${action?.name}', const Tournaments());
+  @override
   Future<void> delete(String id) async => _do('delete', null);
 }
 
@@ -67,17 +88,20 @@ void main() {
   }
 
   Future<void> openList(WidgetTester tester, FakeGroups source) async {
-    await tester.pumpWidget(MaterialApp(home: GroupsScreen(source: source)));
+    await tester.pumpWidget(MaterialApp(home: GroupsScreen(source: source, match: (id, mode) => const SizedBox())));
     await tester.pumpAndSettle();
   }
 
   /// Ekran grupy otwarty z innego ekranu, żeby było widać powrót.
   Future<void> openGroup(WidgetTester tester, FakeGroups source) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 1200); // cały ekran grupy naraz: lista nie buduje wierszy poza widokiem
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () => Navigator.push(
-              context, MaterialPageRoute<void>(builder: (_) => GroupScreen(source: source, id: 'g1'))),
+              context, MaterialPageRoute<void>(builder: (_) => GroupScreen(source: source, id: 'g1', match: (id, mode) => const SizedBox()))),
           child: const Text('open'),
         ),
       ),
@@ -162,7 +186,7 @@ void main() {
 
   testWidgets('członek nie widzi zarządzania, właściciel tak', (tester) async {
     await openGroup(tester, FakeGroups(details: group(owner: 'ala', members: ['ala', 'me'])));
-    expect(find.text('Nick_me (you)'), findsOneWidget);
+    expect(find.text('you'), findsOneWidget);
     expect(find.text('owner'), findsOneWidget);
     expect(find.text('Leave group'), findsOneWidget);
     for (final hidden in ['Rename', 'Delete group']) {
@@ -170,6 +194,19 @@ void main() {
     }
     expect(find.byTooltip('New code'), findsNothing);
     expect(find.byTooltip('Remove Nick_ala'), findsNothing);
+  });
+
+  testWidgets('tabela: kolejność z serwera, miejsca tylko z punktami, zakładki trybów', (tester) async {
+    await openGroup(tester, FakeGroups(details: group(moment: {'olek': 12, 'me': 4}, frenzy: {'ala': 3})));
+    double y(String nick) => tester.getTopLeft(find.text(nick)).dy;
+    expect(y('Nick_olek'), lessThan(y('Nick_me')));
+    expect(y('Nick_me'), lessThan(y('Nick_ala')));
+    expect(find.bySemanticsLabel('Place 1, Nick_olek, 12 pts, 4 wins'), findsOneWidget);
+    expect(find.bySemanticsLabel('Place 2, Nick_me, you · owner, 4 pts, 1 win'), findsOneWidget);
+    expect(find.bySemanticsLabel('No place yet, Nick_ala, 0 pts, 0 wins'), findsOneWidget);
+    await tapLabel(tester, 'Frenzy');
+    expect(find.bySemanticsLabel('Place 1, Nick_ala, 3 pts, 1 win'), findsOneWidget);
+    expect(find.bySemanticsLabel('No place yet, Nick_olek, 0 pts, 0 wins'), findsOneWidget);
   });
 
   testWidgets('usunięcie gracza wymaga potwierdzenia; siebie nie można usunąć', (tester) async {
@@ -192,7 +229,7 @@ void main() {
     final s = FakeGroups();
     await openGroup(tester, s);
     await tapLabel(tester, 'Leave group');
-    expect(find.text('Nick_ala will become the owner.'), findsOneWidget);
+    expect(find.textContaining('Nick_ala will become the owner.'), findsOneWidget);
     await tapLabel(tester, 'Leave');
     expect(s.calls.last, 'leave');
     expect(find.byType(GroupScreen), findsNothing);
@@ -220,11 +257,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 568);
     addTearDown(tester.view.reset);
-    final s = FakeGroups(groups: [summary(1)], details: group(name: 'WWWWWWWWWWWWWWWWWWWW'));
+    final s = FakeGroups(groups: [summary(1)], details: group(name: 'WWWWWWWWWWWWWWWWWWWW', moment: {'me': 1500, 'ala': 1200}));
     await tester.pumpWidget(MaterialApp(
       builder: (context, child) =>
           MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.6)), child: child!),
-      home: GroupsScreen(source: s),
+      home: GroupsScreen(source: s, match: (id, mode) => const SizedBox()),
     ));
     await tester.pumpAndSettle();
     await tapLabel(tester, 'Create group');
