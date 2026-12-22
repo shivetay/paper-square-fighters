@@ -15,6 +15,7 @@ import {
   PLAYER_B,
   score,
 } from './board';
+import { chargeMatch, energyEnabled } from './energy';
 import { FRENZY_OVERTIME_MS, frenzyBotTaps, frenzyFirst, frenzyTick, frenzyVerdict } from './frenzy';
 import { GRADE_WINDOWS, gradeTap, MomentSpec, resolveMoment, schedule } from './moment';
 import { awardRankedPoints, MatchKind, matchKind, Mode, PointsResult } from './ranking';
@@ -277,7 +278,15 @@ export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, 
       if (state.phase === 'ready' && !s.ready) {
         s.ready = true;
         send(d, OP.READY, { ready: readyIds(state) });
-        if (slots.every((p) => p.ready)) setPhase(d, tick, state, 'countdown');
+        if (slots.every((p) => p.ready)) {
+          // Opłata na starcie odliczania (ADR 0017). Energii może zabraknąć, gdy gracz wydał ją w innym meczu.
+          const broke = energyEnabled(ctx) ? chargeMatch(nk, logger, Object.keys(state.players), now) : [];
+          if (broke.length) {
+            const paying = Object.keys(state.players).filter((id) => broke.indexOf(id) < 0);
+            return dropIds(d, tick, state, paying);
+          }
+          setPhase(d, tick, state, 'countdown');
+        }
       }
     } else if (m.opCode === OP.TAP) {
       acceptMomentTap(state, s, parse(nk, m.data), now);
@@ -487,7 +496,10 @@ function readyIds(state: State): string[] {
 /** Mecz przepada bez wyniku i bez walkowera. [requeue]: kto wraca do kolejki, reszta do menu. */
 // Wybór po userId, nie po tożsamości obiektu: runtime JS Nakamy nie zachowuje tożsamości obiektów stanu.
 function drop(d: nkruntime.MatchDispatcher, tick: number, state: State, requeue: (s: PlayerSlot) => boolean) {
-  const ids = Object.keys(state.players).filter((id) => requeue(state.players[id]));
+  return dropIds(d, tick, state, Object.keys(state.players).filter((id) => requeue(state.players[id])));
+}
+
+function dropIds(d: nkruntime.MatchDispatcher, tick: number, state: State, ids: string[]) {
   setPhase(d, tick, state, 'dropped', { requeue: ids });
   return null; // kończy mecz
 }

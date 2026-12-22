@@ -17,7 +17,8 @@ const pres = (userId: string) => ({ userId, sessionId: `s-${userId}`, username: 
 const msg = (p: nkruntime.Presence, opCode: number, body: unknown = {}) =>
   ({ sender: p, opCode, data: new TextEncoder().encode(JSON.stringify(body)).buffer }) as unknown as nkruntime.MatchMessage;
 
-function setup(params: { [k: string]: string }, nkImpl: nkruntime.Nakama = nk, logImpl: nkruntime.Logger = log) {
+function setup(params: { [k: string]: string }, nkImpl: nkruntime.Nakama = nk, logImpl: nkruntime.Logger = log, ctxImpl: nkruntime.Context = ctx) {
+  const ctx = ctxImpl;
   const nk = nkImpl;
   const log = logImpl;
   const sent: Sent[] = [];
@@ -498,4 +499,76 @@ test('ranking: błąd zapisu nie wywala meczu, RESULT idzie bez punktów, błąd
   assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body, { winner: 'a', reason: 'forfeit' });
   assert.equal(errors.length, 1);
   assert.doesNotMatch(errors[0], /\ba\b|\bb\b/);
+});
+
+/** Storage energii: [energy] na start, zapis podmienia wartość. */
+function energyNk(energy: { [userId: string]: number }) {
+  const at = Date.now();
+  const fake = {
+    binaryToString: (b: ArrayBuffer) => Buffer.from(b).toString(),
+    storageRead: (keys: any[]) => keys.map((k) => ({ userId: k.userId, version: '1', value: { value: energy[k.userId], at } })),
+    storageWrite: (rows: any[]) => rows.forEach((r) => (energy[r.userId] = r.value.value)),
+  } as unknown as nkruntime.Nakama;
+  return { fake, energy };
+}
+const energyCtx = { env: { ENERGY: 'on' } } as unknown as nkruntime.Context;
+
+test('energia znika obu graczom dopiero na starcie odliczania', () => {
+  const { fake, energy } = energyNk({ a: 5, b: 1 });
+  const m = setup(ranked, fake, log, energyCtx);
+  m.join(A, B);
+  m.loop([msg(A, OP.READY)]);
+  assert.deepEqual(energy, { a: 5, b: 1 }, 'samo szukanie i gotowość jednego gracza nic nie kosztują');
+  m.loop([msg(B, OP.READY)]);
+  assert.deepEqual(m.phases(), ['ready', 'countdown']);
+  assert.deepEqual(energy, { a: 4, b: 0 });
+  m.run(1);
+  assert.deepEqual(energy, { a: 4, b: 0 }, 'opłata raz na mecz');
+});
+
+test('mecz, który przepadł przed startem, nie kosztuje energii', () => {
+  const { fake, energy } = energyNk({ a: 5, b: 5 });
+  const m = setup(ranked, fake, log, energyCtx);
+  m.join(A, B);
+  m.loop([msg(A, OP.READY)]);
+  m.run(READY_S);
+  assert.deepEqual(m.phases(), ['ready', 'dropped']);
+  assert.deepEqual(energy, { a: 5, b: 5 });
+});
+
+test('gracz wydał ostatnią energię w innym meczu: ten przepada, rywal wraca do kolejki i nie płaci', () => {
+  const { fake, energy } = energyNk({ a: 0, b: 5 });
+  const m = setup(ranked, fake, log, energyCtx);
+  m.join(A, B);
+  m.loop([msg(A, OP.READY), msg(B, OP.READY)]);
+  assert.equal(m.ended, true);
+  assert.deepEqual(m.phases(), ['ready', 'dropped']);
+  assert.deepEqual(m.lastPhase().requeue, ['b']);
+  assert.deepEqual(energy, { a: 0, b: 5 });
+});
+
+test('bot, wyzwanie, grupa i turniej nie kosztują energii', () => {
+  const free = [
+    [{ private: 'true', mode: 'moment', botSigmaMs: '70' }, [A]],
+    [{ private: 'true', mode: 'moment' }, [A, B]],
+    [{ private: 'true', mode: 'moment', group: 'g' }, [A, B]],
+    [{ private: 'true', mode: 'moment', group: 'g', tournament: 'true' }, [A, B]],
+  ] as [{ [k: string]: string }, nkruntime.Presence[]][];
+  for (const [params, players] of free) {
+    const { fake, energy } = energyNk({ a: 0, b: 0 });
+    const m = setup(params, fake, log, energyCtx);
+    m.join(...players);
+    m.run(1);
+    assert.deepEqual(m.phases(), ['countdown'], JSON.stringify(params));
+    assert.deepEqual(energy, { a: 0, b: 0 });
+  }
+});
+
+test('przy wyłączonym limicie mecz startuje bez energii', () => {
+  const { fake, energy } = energyNk({ a: 0, b: 0 });
+  const m = setup(ranked, fake);
+  m.join(A, B);
+  m.loop([msg(A, OP.READY), msg(B, OP.READY)]);
+  assert.deepEqual(m.phases(), ['ready', 'countdown']);
+  assert.deepEqual(energy, { a: 0, b: 0 });
 });
