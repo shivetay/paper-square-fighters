@@ -1,0 +1,37 @@
+#!/bin/bash
+# Wdrożenie na VPS z tego komputera (Git Bash). Opis: deploy/README.md
+# Użycie: PSF_VPS=root@adres deploy/deploy.sh test|prod|caddy
+set -euo pipefail
+: "${PSF_VPS:?ustaw PSF_VPS=root@adres}"
+cd "$(dirname "$0")"
+# Na Windows klucz trzyma agent systemowy, którego ssh z Git Bash nie widzi.
+win_ssh=/c/Windows/System32/OpenSSH/ssh.exe
+if [ -x "$win_ssh" ]; then ssh() { "$win_ssh" "$@"; }; fi
+
+case "${1:-}" in
+  prod) args=(paper-square-fighters 7351 2g 1.5 psf-prod) ;;
+  test) args=(paper-square-fighters-test 7361 768m 0.5 psf-test) ;;
+  caddy)
+    tar cf - caddy | ssh "$PSF_VPS" 'set -e
+      mkdir -p /opt/caddy
+      tar xf - -C /opt/caddy --strip-components=1 --no-same-owner
+      cd /opt/caddy
+      docker compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile </dev/null
+      docker compose up -d --force-recreate </dev/null'
+    exit ;;
+  *) echo "Użycie: deploy.sh test|prod|caddy" >&2; exit 2 ;;
+esac
+
+(cd ../server && npm run build)
+tar cf - compose.yml initdb init-env.sh -C ../server/build index.js | ssh "$PSF_VPS" "set -e
+  mkdir -p /opt/${args[0]}/modules
+  cd /opt/${args[0]}
+  chmod 700 .
+  tar xf - --no-same-owner
+  mv index.js modules/
+  chmod 755 initdb modules
+  chmod 644 initdb/* modules/*
+  bash init-env.sh ${args[*]}
+  docker network inspect ${args[0]}-edge >/dev/null 2>&1 || docker network create ${args[0]}-edge
+  docker compose up -d --wait --wait-timeout 120 postgres </dev/null
+  docker compose up -d --wait --wait-timeout 120 --force-recreate --no-deps nakama </dev/null"
