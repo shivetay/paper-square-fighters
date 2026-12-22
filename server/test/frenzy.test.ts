@@ -134,6 +134,26 @@ test('pod bazą tap rywala cofa tylko ostatnią kratkę: nokaut to zawsze 12 tap
   }
 });
 
+test('nierówne wypełnienie: szybszy zaczyna szpicę bliżej bazy rywala i potrzebuje mniej tapów', () => {
+  const b = createBoard();
+  const c = clash();
+  while (!c.on) frenzyTick(b, [2, 1], PLAYER_A, false, c);
+  assert.equal(b.cells.indexOf(EMPTY), -1);
+  assert.equal(middle(b), '222222111111111111');
+  frenzyTick(b, [8, 0], PLAYER_A, false, c);
+  assert.equal(isKnockedOut(b, PLAYER_B), false);
+  frenzyTick(b, [1, 0], PLAYER_A, false, c);
+  assert.equal(isKnockedOut(b, PLAYER_B), true, '5 rzędów i 4 kratki wokół bazy');
+});
+
+test('w dogrywce tap przesuwa szpicę o 2 kratki', () => {
+  const { b, c } = fullBoard();
+  frenzyTick(b, [1, 0], PLAYER_A, true, c);
+  assert.equal(middle(b), '222222211111111111');
+  frenzyTick(b, [0, 1], PLAYER_A, true, c);
+  assert.equal(middle(b), '222222222111111111');
+});
+
 test('szybszy o 3 tapy/s nokautuje, choć rywal cały czas się broni', () => {
   const { b, c } = fullBoard();
   let s = 0;

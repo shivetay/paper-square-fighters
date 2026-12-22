@@ -135,6 +135,28 @@ void main() {
     }
   });
 
+  test('nierówne wypełnienie: szybszy zaczyna szpicę bliżej bazy rywala i potrzebuje mniej tapów', () {
+    final b = Board();
+    final c = Clash();
+    while (!c.on) {
+      frenzyTick(b, 2, 1, playerA, overtime: false, clash: c);
+    }
+    expect(b.cells, isNot(contains(empty)));
+    expect(middle(b), '222222111111111111');
+    frenzyTick(b, 8, 0, playerA, overtime: false, clash: c);
+    expect(b.isKnockedOut(playerB), isFalse);
+    frenzyTick(b, 1, 0, playerA, overtime: false, clash: c);
+    expect(b.isKnockedOut(playerB), isTrue, reason: '5 rzędów i 4 kratki wokół bazy');
+  });
+
+  test('w dogrywce tap przesuwa szpicę o 2 kratki', () {
+    final (b, c) = fullBoard();
+    frenzyTick(b, 1, 0, playerA, overtime: true, clash: c);
+    expect(middle(b), '222222211111111111');
+    frenzyTick(b, 0, 1, playerA, overtime: true, clash: c);
+    expect(middle(b), '222222222111111111');
+  });
+
   test('szybszy o 3 tapy/s nokautuje, choć rywal cały czas się broni', () {
     final (b, c) = fullBoard();
     var s = 0;

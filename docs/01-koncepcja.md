@@ -9,7 +9,7 @@ Pojedynek 1v1 na kartce w kratkę: twoje kratki same rosną w stronę przeciwnik
 | Tryb | Opis | Kiedy |
 |---|---|---|
 | **Moment** (tryb główny) | Pojedyncze tapy w kluczowych momentach. Liczy się wyczucie czasu, nie szybkość palca | Wersja 1 |
-| **Szał** (tryb alternatywny) | Ciągłe tapowanie: gracze wypełniają kartkę, potem przepychają szpicę na środku. Wygrywa szybszy palec | Etap 1 (w toku), ranking punktowy od etapu 2 ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)) |
+| **Szał** (tryb alternatywny) | Ciągłe tapowanie: gracze wypełniają kartkę, potem przepychają szpicę na środku. Wygrywa szybszy palec | Etap 1 (w toku), ranking punktowy od etapu 2 ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md), [ADR 0020](adr/0020-szal-wypelnianie-i-szpica.md)) |
 
 Dalej opisany jest tryb Moment. Zasady Szału są w sekcji [Tryb Szał](#tryb-szał).
 
@@ -146,7 +146,7 @@ Alternatywny tryb z ciągłym tapowaniem, wygrywa szybszy palec. Zasady: [ADR 00
 
 - **Walka:** 30 s, bez wzrostu automatycznego i bez Momentów. Start z samą bazą.
 - **Wypełnianie:** każdy przyjęty tap zamalowuje jedną pustą kratkę, rzędami od własnej bazy, jak [wzrost automatyczny](#reguła-wyboru-kratki) ([ADR 0020](adr/0020-szal-wypelnianie-i-szpica.md)).
-- **Szpica:** gdy na kartce nie ma już pustych kratek, tap przebija się środkową kolumną o jeden rząd i zabiera rywalowi jedną kratkę. Obie szpice idą tą samą kolumną, więc tap rywala cofa Twoją. Pod bazą kolejne 4 tapy otaczają ją, najpierw z lewej, potem z prawej, a tap rywala odbiera ostatnią z tych kratek. Ze środka kartki nokaut to 12 tapów przewagi.
+- **Szpica:** gdy na kartce nie ma już pustych kratek (albo rywal odciął gracza od ostatnich), tap przebija się środkową kolumną o jeden rząd i zabiera rywalowi jedną kratkę. Obie szpice idą tą samą kolumną, więc tap rywala cofa Twoją. Pod bazą kolejne 4 tapy otaczają ją, najpierw z lewej, potem z prawej, a tap rywala odbiera ostatnią z tych kratek. Ze środka kartki nokaut to 12 tapów przewagi.
 - **Dogrywka:** tylko przy remisie w kratkach po 30 s. Trwa do 15 s, a tap daje 2 kratki. Kończy ją nokaut albo koniec czasu: więcej kratek wygrywa, po równo remis. Bez remisu mecz kończy się po 30 s.
 - **Nokaut** w każdej chwili kończy mecz, jak w trybie Moment.
 - **Limit:** serwer przyjmuje najwyżej 12 tapów/s na gracza (okno 1 s), nadmiar odrzuca po cichu. Zbyt równe odstępy między tapami dają flagę do przeglądu, bez automatycznego bana.
