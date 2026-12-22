@@ -1,6 +1,6 @@
 # ADR 0009: Tryb Szał (ciągłe tapowanie)
 
-- **Status:** przyjęty
+- **Status:** przyjęty, punkt 2 zastąpiony przez [ADR 0020](0020-szal-wypelnianie-i-szpica.md)
 - **Data:** 2026-12-21
 - **Issue:** brak
 

@@ -4,7 +4,7 @@ Mobilna gra 1v1 na iOS i Androida. Kartka w kratkę, dwóch graczy, jeden przyci
 
 Bez ulepszeń, bez power-upów, bez pay-to-win. Liczy się tylko wyczucie chwili.
 
-Obok jest alternatywny tryb **Szał**: ciągłe tapowanie, każdy tap to kratka, wygrywa szybszy palec ([ADR 0009](docs/adr/0009-tryb-szal-ciagle-tapowanie.md)).
+Obok jest alternatywny tryb **Szał**: ciągłe tapowanie, gracze wypełniają kartkę, a potem przepychają szpicę na środku ([ADR 0009](docs/adr/0009-tryb-szal-ciagle-tapowanie.md), [ADR 0020](docs/adr/0020-szal-wypelnianie-i-szpica.md)).
 
 ## Jak to wygląda
 

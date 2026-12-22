@@ -16,7 +16,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 |---|---|
 | `server/src/board.ts` | **Zasady planszy**: wzrost, atak, odcięte kratki, nokaut (źródło prawdy) |
 | `server/src/moment.ts` | **Moment**: ocena tapu, rozstrzyganie, harmonogram z ziarna |
-| `server/src/frenzy.ts` | **Szał**: kolejność tapów w ticku, tap = kratka, dogrywka, tempo bota (ADR 0009) |
+| `server/src/frenzy.ts` | **Szał**: kolejność tapów w ticku, wypełnianie kartki i szpica, dogrywka, tempo bota (ADR 0009, 0020) |
 | `server/src/tap.ts` | Walidacja wiadomości: tap Momentu, paczka `{n}` Szału, limity, flaga równego tapowania |
 | `server/src/match.ts` | **Mecz autorytatywny**: pętla 10 ticków/s, opcodes, synchronizacja zegara, bot na serwerze |
 | `server/src/ranking.ts` | **Ranking punktowy** (ADR 0011): punkty 3/1/0, rodzaj meczu, limit pary na dobę, zapis tablic w `finish` |
