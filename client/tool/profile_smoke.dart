@@ -1,11 +1,13 @@
 // Sprawdzenie profilu na prawdziwym serwerze: losowy nick, zmiana i odmowy, próby ominięcia RPC,
-// usunięcie konta. Wymaga działającego serwera. Użycie: dart run tool/profile_smoke.dart [host]
+// usunięcie konta, także w trakcie meczu rankingowego. Wymaga działającego serwera. Użycie: dart run tool/profile_smoke.dart [host]
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:paper_square_fighters/net/account.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart';
+import 'package:paper_square_fighters/net/ranking.dart';
 
 Future<void> main(List<String> args) async {
   final host = args.isNotEmpty ? args.first : '127.0.0.1';
@@ -43,6 +45,14 @@ Future<void> main(List<String> args) async {
     _check(await _status(host, 'POST', '/v2/account/authenticate/$path?create=true&username=oszust', key, body) >= 400,
         'logowanie $path odrzucone');
   }
+  for (final (path, body) in [
+    ('link/email', {'email': 'a@example.com', 'password': 'haslo12345'}),
+    ('link/custom', {'id': 'custom-1234567890'}),
+    ('link/device', {'id': NakamaService.newDeviceId()}),
+    ('unlink/device', {'id': idA}),
+  ]) {
+    _check(await _status(host, 'POST', '/v2/account/$path', token, body) >= 400, '$path odrzucone');
+  }
   final cheat = NakamaService.newDeviceId();
   await _status(host, 'POST', '/v2/account/authenticate/device?create=true&username=oszust', key, {'id': cheat});
   final cheater = NakamaProfile(NakamaApi(host, () async => cheat));
@@ -52,8 +62,39 @@ Future<void> main(List<String> args) async {
   final again = await NakamaProfile(NakamaApi(host, () async => idA)).load();
   _check(again.nick != nick && again.avatar == null, 'po usunięciu ten sam identyfikator daje nowe, puste konto');
   _check((await b.setNick(nick)).nick == nick, 'nick usuniętego konta jest znowu wolny');
+  await _deleteDuringMatch(host);
   stdout.writeln('OK');
   exit(0);
+}
+
+/// Gracz usuwa konto w trakcie meczu rankingowego. Nakama go rozłącza, mecz kończy się walkowerem
+/// i nie może zapisać nic o usuniętym koncie.
+Future<void> _deleteDuringMatch(String host) async {
+  final ids = [NakamaService.newDeviceId(), NakamaService.newDeviceId()];
+  final nets = [for (final id in ids) NakamaService(host, deviceId: () async => id)];
+  final fight = Completer<void>();
+  final result = Completer<Map<String, dynamic>>();
+  for (final n in nets) {
+    await n.connect();
+    n.messages.listen((m) {
+      if (m.op == Op.phase && m.body['phase'] == 'ready') n.ready();
+      if (m.op == Op.phase && m.body['phase'] == 'fight' && !fight.isCompleted) fight.complete();
+      if (m.op == Op.result && n == nets[1] && !result.isCompleted) result.complete(m.body);
+    });
+  }
+  final vsBot = await Future.wait(nets.map((n) => n.findMatch(mode: GameMode.frenzy)));
+  _check(!vsBot.contains(true), 'mecz rankingowy dwóch graczy');
+  final (deleted, rival) = (nets[0].userId, nets[1].userId);
+  await fight.future.timeout(const Duration(seconds: 20));
+  final taps = Timer.periodic(const Duration(milliseconds: 110), (_) => nets[0].frenzyTaps(1));
+  await NakamaProfile(NakamaApi(host, () async => ids[0])).deleteAccount();
+  final body = await result.future.timeout(const Duration(seconds: 60));
+  taps.cancel();
+  final who = body['winner'] == deleted ? 'usunięte konto' : 'rywal';
+  stdout.writeln('mecz po usunięciu konta: ${body['reason']}, wygrywa $who');
+  _check(matchPoints(body, deleted) == null && matchPoints(body, rival) != null, 'punkty w RESULT tylko dla rywala');
+  final page = await NakamaRanking(NakamaApi(host, () async => ids[1])).load(GameMode.frenzy);
+  _check(page.top.every((e) => e.userId != deleted), 'usunięte konto nie wróciło na tablicę');
 }
 
 Future<NickError?> _refusal(ProfileSource p, String nick) async {

@@ -111,6 +111,25 @@ function InitModule(
   initializer.registerBeforeAuthenticateGameCenter(rejectRequest);
   initializer.registerBeforeAuthenticateGoogle(rejectRequest);
   initializer.registerBeforeAuthenticateSteam(rejectRequest);
+  // Dopięcie e-maila zapisałoby dane osobowe, a odpięcie urządzenia osierociłoby konto.
+  initializer.registerBeforeLinkApple(rejectRequest);
+  initializer.registerBeforeLinkCustom(rejectRequest);
+  initializer.registerBeforeLinkDevice(rejectRequest);
+  initializer.registerBeforeLinkEmail(rejectRequest);
+  initializer.registerBeforeLinkFacebook(rejectRequest);
+  initializer.registerBeforeLinkFacebookInstantGame(rejectRequest);
+  initializer.registerBeforeLinkGameCenter(rejectRequest);
+  initializer.registerBeforeLinkGoogle(rejectRequest);
+  initializer.registerBeforeLinkSteam(rejectRequest);
+  initializer.registerBeforeUnlinkApple(rejectRequest);
+  initializer.registerBeforeUnlinkCustom(rejectRequest);
+  initializer.registerBeforeUnlinkDevice(rejectRequest);
+  initializer.registerBeforeUnlinkEmail(rejectRequest);
+  initializer.registerBeforeUnlinkFacebook(rejectRequest);
+  initializer.registerBeforeUnlinkFacebookInstantGame(rejectRequest);
+  initializer.registerBeforeUnlinkGameCenter(rejectRequest);
+  initializer.registerBeforeUnlinkGoogle(rejectRequest);
+  initializer.registerBeforeUnlinkSteam(rejectRequest);
 
   createLeaderboards(nk, logger);
 

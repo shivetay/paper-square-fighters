@@ -19,8 +19,10 @@ konta nadaną przez Nakamę, a awatar nie był zapisywany. Sklepy i RODO wymagaj
   liter; filtr wulgaryzmów po polsku i angielsku; zmiana raz na 7 dni, pierwsza od razu.
 - **Nick i awatar zapisuje tylko serwer**, przez RPC `update_profile`. Wbudowane `UpdateAccount` i
   `DeleteAccount` Nakamy oraz logowanie inne niż kontem urządzenia są odrzucane, bo omijają filtr albo czyszczenie danych.
+  Odrzucane jest też dopinanie i odpinanie sposobów logowania (`Link*`, `Unlink*`); Google odblokuje je u siebie.
 - **Usuwanie konta** jest w ustawieniach, po dwóch potwierdzeniach (RPC `delete_account`). Usuwa konto,
   storage gracza, rekordy tablic i historię par (`ranking_pairs`). Nie da się go cofnąć, a nick jest od razu wolny.
+  Mecz rankingowy, który kończy się po usunięciu konta, nie zapisuje jego danych; rywal dostaje swoje punkty.
 
 ## Rozważane opcje
 

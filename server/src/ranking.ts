@@ -38,7 +38,7 @@ export const PAIR_LIMIT = 3;
 export const PAIR_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** Historia par: storage tylko dla serwera (właściciel: użytkownik systemowy). */
 export const PAIR_COLLECTION = 'ranking_pairs';
-export const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
+const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
 
 /** Rodzaj meczu: punkty daje tylko mecz z matchmakera (dwóch ludzi). */
 export function matchKind(isPrivate: boolean, vsBot: boolean): MatchKind {
@@ -80,6 +80,7 @@ export type PointsResult = { [userId: string]: { gained: number; total: number; 
 /**
  * Zapisuje punkty meczu rankingowego i zwraca pole `points` do RESULT.
  * Nigdy nie rzuca wyjątku: przy błędzie loguje (bez danych gracza) i zwraca null.
+ * Konto usunięte w trakcie meczu nic nie zapisuje; rywal dostaje swoje punkty.
  */
 export function awardRankedPoints(
   nk: nkruntime.Nakama,
@@ -92,16 +93,17 @@ export function awardRankedPoints(
 ): PointsResult | null {
   const board = LEADERBOARDS[mode];
   try {
+    const existing = existingPlayers(nk, players);
     let blocked: PointsBlock | undefined;
     if (players.some((p) => p.flagged)) {
       blocked = 'flagged';
       logger.warn(`Ranking: mecz ${matchId} bez punktów, flaga autoklikera do przeglądu`);
-    } else if (!claimPairSlot(nk, `${mode}_${pairKey(players[0].userId, players[1].userId)}`, now)) {
+    } else if (existing.length === players.length && !claimPairSlot(nk, `${mode}_${pairKey(players[0].userId, players[1].userId)}`, now)) {
       blocked = 'pair_limit';
     }
     const scoring = blocked === undefined;
     const out: PointsResult = {};
-    for (const p of players) {
+    for (const p of existing) {
       const gained = scoring ? pointsFor(p.userId, winnerId) : 0;
       // Bez zapisu przy 0 punktów: zapis odświeżyłby czas rekordu, a przy równych punktach
       // i wygranych wyżej stoi ten, kto pierwszy doszedł do wyniku.
@@ -114,7 +116,35 @@ export function awardRankedPoints(
   } catch (e) {
     logger.error(`Ranking: zapis punktów meczu ${matchId} nieudany`);
     return null;
+  } finally {
+    forgetDeletedPlayers(nk, logger, matchId, players);
   }
+}
+
+function existingPlayers(nk: nkruntime.Nakama, players: RankedPlayer[]): RankedPlayer[] {
+  const users = nk.usersGetId(players.map((p) => p.userId));
+  return players.filter((p) => users.some((u) => u.userId === p.userId));
+}
+
+/**
+ * Konto mogło zniknąć już po sprawdzeniu, a przed zapisem punktów. Drugą stronę wyścigu (konto znika
+ * po tym sprawdzeniu) domyka rpcDeleteAccount, które czyści ranking jeszcze raz po usunięciu konta.
+ */
+function forgetDeletedPlayers(nk: nkruntime.Nakama, logger: nkruntime.Logger, matchId: string, players: RankedPlayer[]) {
+  try {
+    const existing = existingPlayers(nk, players);
+    for (const p of players) if (existing.indexOf(p) < 0) deleteRankingData(nk, p.userId);
+  } catch (e) {
+    logger.error(`Ranking: sprzątanie po usuniętym koncie w meczu ${matchId} nieudane`);
+  }
+}
+
+/** Kasuje rekordy tablic gracza i historię jego par (właściciel: system, klucz z userId obu graczy). */
+export function deleteRankingData(nk: nkruntime.Nakama, userId: string): void {
+  nk.sqlExec('DELETE FROM storage WHERE collection = $1 AND user_id = $2 AND key LIKE $3', [
+    PAIR_COLLECTION, SYSTEM_USER_ID, `%${userId}%`,
+  ]);
+  for (const board of [LEADERBOARDS.moment, LEADERBOARDS.frenzy]) nk.leaderboardRecordDelete(board, userId);
 }
 
 /** Rezerwuje punktowany mecz pary w oknie. false, gdy limit wyczerpany. */

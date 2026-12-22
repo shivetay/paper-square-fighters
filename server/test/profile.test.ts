@@ -51,6 +51,7 @@ function fake(users: FakeUser[] = []) {
   const storage: { [k: string]: { value: any; version: string; permissionRead?: number; permissionWrite?: number } } = {};
   const sql: { query: string; args: any[] }[] = [];
   const deleted: string[] = [];
+  const calls: string[] = [];
   let version = 0;
   const set = (u: FakeUser, a: { username?: string | null; displayName?: string | null; avatarUrl?: string | null }) => {
     if (a.username && users.some((o) => o !== u && o.username === a.username)) throw new Error('Username is already in use.');
@@ -76,15 +77,22 @@ function fake(users: FakeUser[] = []) {
     },
     storageRead: (keys: any[]) =>
       keys.map((k) => storage[`${k.collection}/${k.key}/${k.userId}`]).filter(Boolean),
-    sqlExec: (query: string, args: any[]) => sql.push({ query, args }),
-    accountDeleteId: (id: string) => deleted.push(id),
+    sqlExec: (query: string, args: any[]) => {
+      calls.push('pairs');
+      sql.push({ query, args });
+    },
+    leaderboardRecordDelete: (board: string, id: string) => calls.push(`${board}:${id}`),
+    accountDeleteId: (id: string) => {
+      calls.push('account');
+      deleted.push(id);
+    },
   } as unknown as nkruntime.Nakama;
   const lines: string[] = [];
   const add = (m: string) => lines.push(m);
   const log = { info: add, warn: add, error: add, debug: add } as unknown as nkruntime.Logger;
   const ctx = (userId?: string) => ({ userId }) as unknown as nkruntime.Context;
   const update = (id: string, body: unknown) => JSON.parse(rpcUpdateProfile(ctx(id), log, nk, JSON.stringify(body)));
-  return { nk, log, lines, ctx, users, storage, sql, deleted, update };
+  return { nk, log, lines, ctx, users, storage, sql, deleted, calls, update };
 }
 
 const user = (userId: string, nick: string): FakeUser => ({ userId, username: nick.toLowerCase(), displayName: nick, avatarUrl: '' });
@@ -158,10 +166,18 @@ test('usunięcie konta: tylko własne, razem z historią par, bez danych gracza 
   const f = fake([user('a', 'Anna'), user('b', 'Bartek')]);
   rpcDeleteAccount(f.ctx('a'), f.log, f.nk, JSON.stringify({ userId: 'b' }));
   assert.deepEqual(f.deleted, ['a']);
-  assert.equal(f.sql.length, 1);
-  assert.equal(f.sql[0].args[0], PAIR_COLLECTION);
-  assert.equal(f.sql[0].args[2], '%a%');
+  for (const { args } of f.sql) {
+    assert.equal(args[0], PAIR_COLLECTION);
+    assert.equal(args[2], '%a%');
+  }
   assert.ok(f.lines.every((l) => !/Anna|\ba\b/.test(l)));
+});
+
+test('usunięcie konta: ranking czyszczony także po usunięciu, bo kończący się mecz mógł go w tym czasie zapisać', () => {
+  const f = fake([user('a', 'Anna')]);
+  rpcDeleteAccount(f.ctx('a'), f.log, f.nk, '');
+  const after = f.calls.slice(f.calls.indexOf('account') + 1);
+  assert.deepEqual(after.sort(), ['frenzy_points:a', 'moment_points:a', 'pairs']);
 });
 
 test('logowanie: nazwa podana przez klienta jest ignorowana, nowe konto dostaje losowy nick', () => {

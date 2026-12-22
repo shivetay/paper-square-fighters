@@ -1,6 +1,6 @@
 // Profil gracza (ADR 0003, ADR 0012): nick, awatar i usuwanie konta. Zmienia je tylko serwer, przez RPC.
 // Nick małymi literami to nazwa konta Nakamy (unikalność pilnuje baza), pisownia gracza to displayName.
-import { PAIR_COLLECTION, SYSTEM_USER_ID } from './ranking';
+import { deleteRankingData } from './ranking';
 
 /** Liczba awatarów do wyboru; ta sama co avatarNames w client/lib/ui/avatars.dart. */
 export const AVATAR_COUNT = 8;
@@ -129,15 +129,15 @@ export function rpcUpdateProfile(ctx: nkruntime.Context, _l: nkruntime.Logger, n
 }
 
 /**
- * Usuwa konto wywołującego. Nakama kasuje razem z nim storage gracza i rekordy tablic,
- * a historia par (właściciel: system, klucz z userId obu graczy) wymaga osobnego usunięcia.
+ * Usuwa konto wywołującego; Nakama kasuje razem z nim storage gracza. Ranking czyścimy dwa razy:
+ * przed usunięciem, żeby błąd bazy zostawił konto do ponownej próby, i po nim, bo kończący się mecz
+ * mógł w międzyczasie zapisać punkty (patrz forgetDeletedPlayers).
  */
 export function rpcDeleteAccount(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, _p: string): string {
   const userId = requireUser(ctx);
-  nk.sqlExec('DELETE FROM storage WHERE collection = $1 AND user_id = $2 AND key LIKE $3', [
-    PAIR_COLLECTION, SYSTEM_USER_ID, `%${userId}%`,
-  ]);
+  deleteRankingData(nk, userId);
   nk.accountDeleteId(userId, false);
+  deleteRankingData(nk, userId);
   logger.info('Konto usunięte na prośbę gracza');
   return '{}';
 }
@@ -168,7 +168,7 @@ export function afterAuthenticateDevice(
   logger.error('Profil: nie udało się nadać losowego nicku');
 }
 
-/** Hook „before”, który odrzuca żądanie: zapis konta z pominięciem RPC i nieużywane sposoby logowania. */
+/** Hook „before”, który odrzuca żądanie: zapis konta z pominięciem RPC i nieużywane sposoby logowania (także ich dopinanie). */
 export function rejectRequest(): never {
   return null as never; // typy Nakamy nie przewidują null, choć to on odrzuca żądanie
 }

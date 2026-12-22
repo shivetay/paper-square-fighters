@@ -54,13 +54,26 @@ interface Rec {
   username: string;
 }
 
-function fakeNk(opts: { failWrite?: boolean } = {}) {
+/** [gone]: usunięte konta. [goneOnWrite]: konto znika w chwili pierwszego zapisu rekordu (wyścig z usuwaniem). */
+function fakeNk(opts: { failWrite?: boolean; gone?: string[]; goneOnWrite?: string } = {}) {
+  const gone = new Set(opts.gone);
   const boards: { [id: string]: { [owner: string]: Rec } } = {};
   const storage: { [k: string]: { value: any; version: string; permissionRead?: number; permissionWrite?: number } } = {};
   let v = 0;
   const writes: string[] = [];
   const nk = {
+    usersGetId: (ids: string[]) => ids.filter((id) => !gone.has(id)).map((userId) => ({ userId })),
+    leaderboardRecordDelete(id: string, owner: string) {
+      delete boards[id]?.[owner];
+    },
+    sqlExec(_query: string, [collection, owner, like]: string[]) {
+      const id = like.replace(/%/g, '');
+      for (const k of Object.keys(storage)) {
+        if (k.startsWith(`${collection}/`) && k.endsWith(`/${owner}`) && k.includes(id)) delete storage[k];
+      }
+    },
     leaderboardRecordWrite(id: string, owner: string, username: string, score: number, subscore: number) {
+      if (opts.goneOnWrite) gone.add(opts.goneOnWrite);
       if (opts.failWrite) throw new Error('db down');
       writes.push(`${id}:${owner}:${score}:${subscore}`);
       const b = (boards[id] ??= {});
@@ -195,6 +208,25 @@ test('błąd zapisu nie rzuca wyjątku: brak punktów w wyniku i log bez danych 
   assert.equal(awardRankedPoints(f.nk, log, 'm1', 'moment', players(), 'u-a', 1000), null);
   assert.equal(lines.length, 1);
   assert.doesNotMatch(lines[0], /u-a|u-b|anna|bartek/);
+});
+
+test('konto usunięte w trakcie meczu: bez rekordu i historii pary, rywal zachowuje swoje punkty', () => {
+  const f = fakeNk({ gone: ['u-a'] });
+  const lost = awardRankedPoints(f.nk, fakeLog().log, 'm1', 'moment', players(), 'u-b', 1000);
+  assert.deepEqual(lost, { 'u-b': { gained: 3, total: 3 } });
+  awardRankedPoints(f.nk, fakeLog().log, 'm2', 'moment', players(), 'u-a', 2000);
+  awardRankedPoints(f.nk, fakeLog().log, 'm3', 'moment', players(), null, 3000);
+  assert.deepEqual(Object.keys(f.boards.moment_points), ['u-b']);
+  assert.deepEqual(f.storage, {});
+});
+
+test('konto usunięte między sprawdzeniem a zapisem punktów: zapis jest sprzątany, także po błędzie', () => {
+  for (const failWrite of [false, true]) {
+    const f = fakeNk({ goneOnWrite: 'u-a', failWrite });
+    awardRankedPoints(f.nk, fakeLog().log, 'm1', 'moment', players(), 'u-a', 1000);
+    assert.deepEqual(f.boards.moment_points ?? {}, {});
+    assert.deepEqual(f.storage, {});
+  }
 });
 
 test('tablice: authoritative, malejąco, sumowanie, zerowanie raz w roku i miejsca włączone', () => {

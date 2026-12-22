@@ -304,6 +304,7 @@ function rankingNk() {
   const store: { [k: string]: any } = {};
   const fake = {
     binaryToString: (b: ArrayBuffer) => Buffer.from(b).toString(),
+    usersGetId: (ids: string[]) => ids.map((userId) => ({ userId })),
     leaderboardRecordWrite: (id: string, owner: string, _u: string, score: number) => {
       writes.push(`${id}:${owner}:${score}`);
       scores[`${id}:${owner}`] = (scores[`${id}:${owner}`] ?? 0) + score;
@@ -382,6 +383,7 @@ test('ranking: mecz przepadły na potwierdzeniu gotowości nie zapisuje punktów
 test('ranking: błąd zapisu nie wywala meczu, RESULT idzie bez punktów, błąd w logu bez danych gracza', () => {
   const broken = {
     binaryToString: (b: ArrayBuffer) => Buffer.from(b).toString(),
+    usersGetId: (ids: string[]) => ids.map((userId) => ({ userId })),
     storageRead: () => {
       throw new Error('db down');
     },
