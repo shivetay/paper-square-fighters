@@ -98,7 +98,7 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 
 ## Grupy, znajomi i wyzwania
 
-- **Grupy** ([ADR 0014](adr/0014-grupy-graczy.md)): gracz zakłada grupę albo wchodzi kodem; do 20 członków, do 5 grup na gracza. Grupa pokazuje tylko graczy i wyniki, bez czatu. RPC (tożsamość z sesji, grupa widoczna tylko dla członków):
+- **Grupy** ([ADR 0014](adr/0014-grupy-graczy.md)): gracz zakłada grupę albo wchodzi kodem; do 10 członków, do 5 grup na gracza. Grupa pokazuje tylko graczy i wyniki, bez czatu. RPC (tożsamość z sesji, grupa widoczna tylko dla członków):
   - `list_groups` → `{groups: [{id, name, members, owner}]}`.
   - `get_group` `{id}`, `create_group` `{name}`, `join_group` `{code}`, `update_group` `{id, name | newCode | kick}` (tylko właściciel) → `{id, name, code, owner, members: [{userId, nick}]}`.
   - `leave_group` `{id}`, `delete_group` `{id}` (tylko właściciel) → `{}`.

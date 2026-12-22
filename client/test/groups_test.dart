@@ -123,7 +123,7 @@ void main() {
     await tapLabel(tester, 'Create');
     expect(find.byType(GroupScreen), findsOneWidget);
     expect(find.text('Żółwie'), findsOneWidget);
-    expect(find.text('Players 1/20'), findsOneWidget);
+    expect(find.text('Players 1/10'), findsOneWidget);
   });
 
   testWidgets('wejście kodem: zły kod, nieznany kod i rezygnacja', (tester) async {

@@ -18,7 +18,7 @@ Grupa pokazuje tylko graczy i wyniki. Bez czatu.
 **Grupy (#79)**
 
 - **Wejście kodem**, od razu, bez zatwierdzania. Kod ma 8 znaków bez 0/O i 1/I, pokazywany jako `K7QX-2MPA`.
-- **Limity:** 20 członków w grupie, 5 grup na gracza.
+- **Limity:** 10 członków w grupie, 5 grup na gracza.
 - **Właściciel** zmienia nazwę i kod, usuwa członków i kasuje grupę. Gdy odejdzie albo usunie konto, grupę
   przejmuje członek z najdłuższym stażem. Pusta grupa znika.
 - **Usunięcie członka zmienia kod**, bo stary usunięty zna.
