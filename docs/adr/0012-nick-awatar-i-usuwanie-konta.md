@@ -19,7 +19,7 @@ konta nadaną przez Nakamę, a awatar nie był zapisywany. Sklepy i RODO wymagaj
   liter; filtr wulgaryzmów po polsku i angielsku; zmiana raz na 7 dni, pierwsza od razu.
 - **Nick i awatar zapisuje tylko serwer**, przez RPC `update_profile`. Wbudowane `UpdateAccount` i
   `DeleteAccount` Nakamy oraz logowanie inne niż kontem urządzenia są odrzucane, bo omijają filtr albo czyszczenie danych.
-  Odrzucane jest też dopinanie i odpinanie sposobów logowania (`Link*`, `Unlink*`); Google odblokuje je u siebie.
+  Odrzucane jest też dopinanie i odpinanie sposobów logowania (`Link*`, `Unlink*`); Google obsługują osobne RPC ([ADR 0013](0013-powiazanie-konta-z-google.md)).
 - **Usuwanie konta** jest w ustawieniach, po dwóch potwierdzeniach (RPC `delete_account`). Usuwa konto,
   storage gracza, rekordy tablic i historię par (`ranking_pairs`). Nie da się go cofnąć, a nick jest od razu wolny.
   Mecz rankingowy, który kończy się po usunięciu konta, nie zapisuje jego danych; rywal dostaje swoje punkty.
@@ -36,8 +36,8 @@ konta nadaną przez Nakamę, a awatar nie był zapisywany. Sklepy i RODO wymagaj
 - Rekord tablicy trzyma nazwę z chwili zapisu punktów, więc klient dobiera aktualne nicki po `userId`.
 - Widoczność: nick i awatar widzi każdy gracz; czas ostatniej zmiany nicku tylko serwer.
 - Android nie robi kopii zapasowej aplikacji (`allowBackup="false"`): klucz z Keystore nie przenosi się na nowy
-  telefon. Do czasu logowania Google ([ADR 0003](0003-logowanie-konto-urzadzenia-google-apple.md)) odinstalowanie
-  gry na Androidzie oznacza utratę konta.
+  telefon. Bez powiązania z Google ([ADR 0013](0013-powiazanie-konta-z-google.md)) odinstalowanie gry na Androidzie
+  oznacza utratę konta.
 - Każde nowe miejsce z danymi gracza musi trafić do `delete_account`.
 - Lista wulgaryzmów (`server/src/profile.ts`) jest krótka i wymaga uzupełniania po testach z graczami.
 

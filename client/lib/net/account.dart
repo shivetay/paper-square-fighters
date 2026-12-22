@@ -1,4 +1,4 @@
-// Konto urządzenia i profil gracza (ADR 0003, ADR 0012): sesja REST, nick, awatar, usuwanie konta.
+// Konto urządzenia i profil gracza (ADR 0003, 0012, 0013): sesja REST, nick, awatar, Google, usuwanie konta.
 // Bez Fluttera, bo używa go też tool/online_smoke.dart; zapis na urządzeniu jest w device_id.dart.
 
 import 'dart:convert';
@@ -33,6 +33,9 @@ class NakamaApi {
     return fresh;
   }
 
+  /// Następne żądanie zaloguje urządzenie od nowa, bo mogło przejść na inne konto.
+  void forgetSession() => _session = null;
+
   Future<Map<String, dynamic>> rpc(String id, [Map<String, dynamic> payload = const {}]) async {
     final res = await client.rpc(session: await session(), id: id, payload: jsonEncode(payload));
     return jsonDecode(res ?? '{}') as Map<String, dynamic>;
@@ -40,11 +43,12 @@ class NakamaApi {
 }
 
 class Profile {
-  const Profile({required this.nick, this.avatar, this.nextNickAt = 0});
+  const Profile({required this.nick, this.avatar, this.nextNickAt = 0, this.google = false});
 
   final String nick;
   final int? avatar; // null = gracz jeszcze nie wybrał
   final int nextNickAt; // ms od epoki; 0 = nick można zmienić od razu
+  final bool google; // konto powiązane z Google
 }
 
 /// Powód odmowy zmiany nicku; te same wartości co NickError w server/src/profile.ts.
@@ -56,6 +60,26 @@ class NickRefused implements Exception {
   final NickError error;
 }
 
+/// Powód odmowy powiązania z Google; te same wartości co GoogleError w server/src/google.ts.
+enum GoogleError {
+  unavailable('unavailable'),
+  token('token'),
+  inUse('in_use'),
+  alreadyLinked('already_linked'),
+  notFound('not_found');
+
+  const GoogleError(this.wire);
+
+  final String wire;
+}
+
+class GoogleRefused implements Exception {
+  const GoogleRefused(this.error, {this.nick});
+
+  final GoogleError error;
+  final String? nick; // przy inUse: profil, który ma już to konto Google
+}
+
 /// Źródło profilu: Nakama albo atrapa w testach.
 abstract interface class ProfileSource {
   Future<Profile> load();
@@ -64,6 +88,12 @@ abstract interface class ProfileSource {
   Future<Profile> setNick(String nick);
 
   Future<void> setAvatar(int avatar);
+
+  /// Powiązuje profil z kontem Google. Rzuca [GoogleRefused], gdy serwer odmówi.
+  Future<Profile> linkGoogle(String token);
+
+  /// Przechodzi na profil zapisany na koncie Google i usuwa dotychczasowy. Rzuca [GoogleRefused].
+  Future<Profile> switchToGoogle(String token);
 
   /// Usuwa konto na serwerze. Identyfikator na urządzeniu kasuje wywołujący.
   Future<void> deleteAccount();
@@ -78,6 +108,7 @@ class NakamaProfile implements ProfileSource {
         nick: b['nick'] as String,
         avatar: (b['avatar'] as num?)?.toInt(),
         nextNickAt: (b['nextNickAt'] as num).toInt(),
+        google: b['google'] == true,
       );
 
   @override
@@ -93,6 +124,29 @@ class NakamaProfile implements ProfileSource {
 
   @override
   Future<void> setAvatar(int avatar) => _api.rpc('update_profile', {'avatar': avatar});
+
+  Future<Profile> _google(String rpc, String token) async {
+    final res = await _api.rpc(rpc, {'token': token});
+    final error = res['error'];
+    if (error == null) return _parse(res);
+    throw GoogleRefused(
+      GoogleError.values.firstWhere((e) => e.wire == error, orElse: () => GoogleError.unavailable),
+      nick: res['nick'] as String?,
+    );
+  }
+
+  @override
+  Future<Profile> linkGoogle(String token) => _google('link_google', token);
+
+  @override
+  Future<Profile> switchToGoogle(String token) async {
+    try {
+      return await _google('switch_to_google', token);
+    } finally {
+      // Także po błędzie: serwer mógł przełączyć konto, a odpowiedź zginąć w sieci.
+      _api.forgetSession();
+    }
+  }
 
   @override
   Future<void> deleteAccount() => _api.rpc('delete_account');

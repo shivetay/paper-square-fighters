@@ -42,9 +42,13 @@ try {
   if ("$exists".Trim() -ne '1') { & (Join-Path $pg 'createdb.exe') -U postgres nakama }
   $db = 'postgres@127.0.0.1:5432/nakama'
   & $nakama migrate up --database.address $db
+  # Klienci OAuth Web i Android debug, te same co dla serwera testowego w deploy/deploy.sh.
+  $google = '57045877168-7jlenjb2qpf63pcn7212k95becpt3u3o', '57045877168-gj12mv8vmaai49pgb1rr4pldg4vp2iss' |
+    ForEach-Object { '--google_auth.client_ids', "$_.apps.googleusercontent.com" }
   # Klient na telefonie w tej samej sieci łączy się z IP tego komputera, port 7350.
   & $nakama --name nakama1 --database.address $db --data_dir (Join-Path $local 'nakama-data') `
-    --runtime.path (Join-Path $root 'server\build') --runtime.js_entrypoint index.js --logger.level INFO --matchmaker.interval_sec 2
+    --runtime.path (Join-Path $root 'server\build') --runtime.js_entrypoint index.js --logger.level INFO --matchmaker.interval_sec 2 `
+    @google --runtime.env GOOGLE_LOGIN=on
 } finally {
   & (Join-Path $pg 'pg_ctl.exe') -D $data -m fast stop
 }

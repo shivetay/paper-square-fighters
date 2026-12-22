@@ -1,12 +1,14 @@
 // Punkt wejścia modułu Nakamy.
 // Nakama (JS) wymaga, by każdy rejestrowany handler był nazwaną funkcją najwyższego poziomu.
 import { FRENZY_BOT_TAPS_PER_S } from './frenzy';
+import { rpcLinkGoogle, rpcSwitchToGoogle } from './google';
 import {
   afterAuthenticateDevice,
   beforeAuthenticateDevice,
   rejectDeleteAccount,
   rejectRequest,
   rpcDeleteAccount,
+  rpcGetNicks,
   rpcGetProfile,
   rpcUpdateProfile,
 } from './profile';
@@ -96,13 +98,22 @@ function InitModule(
   initializer.registerRpc('get_profile', rpcGetProfile);
   initializer.registerRpc('update_profile', rpcUpdateProfile);
   initializer.registerRpc('delete_account', rpcDeleteAccount);
+  initializer.registerRpc('get_nicks', rpcGetNicks);
+  initializer.registerRpc('link_google', rpcLinkGoogle);
+  initializer.registerRpc('switch_to_google', rpcSwitchToGoogle);
 
   initializer.registerBeforeAuthenticateDevice(beforeAuthenticateDevice);
   initializer.registerAfterAuthenticateDevice(afterAuthenticateDevice);
   // Profil i usuwanie konta tylko przez RPC powyżej: wbudowane API ominęłoby filtr nicków i czyszczenie danych.
   initializer.registerBeforeUpdateAccount(rejectRequest);
   initializer.registerBeforeDeleteAccount(rejectDeleteAccount);
-  // Loguje tylko konto urządzenia; pozostałe sposoby też pozwalają podać własną nazwę konta.
+  // Te listy oddają każdemu identyfikator konta Google gracza. Nicki daje RPC get_nicks.
+  initializer.registerBeforeGetUsers(rejectRequest);
+  initializer.registerBeforeListFriends(rejectRequest);
+  initializer.registerBeforeListFriendsOfFriends(rejectRequest);
+  initializer.registerBeforeListGroupUsers(rejectRequest);
+  // Loguje tylko konto urządzenia; pozostałe sposoby też pozwalają podać własną nazwę konta. Google dopina
+  // i przełącza RPC (google.ts).
   initializer.registerBeforeAuthenticateApple(rejectRequest);
   initializer.registerBeforeAuthenticateCustom(rejectRequest);
   initializer.registerBeforeAuthenticateEmail(rejectRequest);

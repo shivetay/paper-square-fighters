@@ -55,6 +55,25 @@ Future<void> main(List<String> args) async {
   ]) {
     _check(await _status(host, 'POST', '/v2/account/$path', token, body) >= 400, '$path odrzucone');
   }
+
+  // Google (ADR 0013): bez prawdziwego tokenu da się sprawdzić tylko odmowy.
+  for (final send in [a.linkGoogle, a.switchToGoogle]) {
+    final error = await _googleRefusal(send);
+    _check(error == GoogleError.token || error == GoogleError.unavailable, 'podrobiony token Google: ${error?.name}');
+  }
+  _check((await a.load()).nick == nick, 'profil bez zmian po odmowie Google');
+  for (final path in ['authenticate/google', 'link/google']) {
+    final auth = path.startsWith('auth') ? key : token;
+    _check(await _status(host, 'POST', '/v2/account/$path', auth, {'token': 'a.b.c'}) == 404, 'wbudowane $path odrzucone');
+  }
+  // Wbudowane listy graczy oddają identyfikator konta Google, więc są zamknięte; nicki daje get_nicks.
+  final me = (await apiA.session()).userId;
+  for (final path in ['user?ids=$me', 'friend', 'friend/friends', 'group/$me/user']) {
+    _check(await _status(host, 'GET', '/v2/$path', token) == 404, 'lista graczy $path zamknięta');
+  }
+  final nicks = await apiA.rpc('get_nicks', {'ids': [me]});
+  _check(nicks.length == 1 && nicks[me] == nick, 'get_nicks zwraca tylko nick');
+
   final cheat = NakamaService.newDeviceId();
   await _status(host, 'POST', '/v2/account/authenticate/device?create=true&username=oszust', key, {'id': cheat});
   final cheater = NakamaProfile(NakamaApi(host, () async => cheat));
@@ -67,6 +86,15 @@ Future<void> main(List<String> args) async {
   await _deleteDuringMatch(host);
   stdout.writeln('OK');
   exit(0);
+}
+
+Future<GoogleError?> _googleRefusal(Future<Profile> Function(String) send) async {
+  try {
+    await send('a.b.c');
+    return null;
+  } on GoogleRefused catch (e) {
+    return e.error;
+  }
 }
 
 /// Gracz usuwa konto w trakcie meczu rankingowego. Nakama go rozłącza, mecz kończy się walkowerem

@@ -12,10 +12,12 @@ import 'package:paper_square_fighters/ui/notebook.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeProfile implements ProfileSource {
-  FakeProfile({this.profile = const Profile(nick: 'InkFox4821'), this.refuse, this.fail = false});
+  FakeProfile({this.profile = const Profile(nick: 'InkFox4821'), this.refuse, this.fail = false, this.saved});
 
   Profile profile;
   NickError? refuse;
+  Profile? saved; // profil, który ma już to konto Google
+  GoogleError? refuseGoogle;
   bool fail;
   final calls = <String>[];
 
@@ -42,6 +44,22 @@ class FakeProfile implements ProfileSource {
   Future<void> setAvatar(int avatar) async {
     calls.add('avatar:$avatar');
     _check();
+  }
+
+  @override
+  Future<Profile> linkGoogle(String token) async {
+    calls.add('link:$token');
+    _check();
+    if (refuseGoogle != null) throw GoogleRefused(refuseGoogle!);
+    if (saved != null) throw GoogleRefused(GoogleError.inUse, nick: saved!.nick);
+    return profile = Profile(nick: profile.nick, avatar: profile.avatar, google: true);
+  }
+
+  @override
+  Future<Profile> switchToGoogle(String token) async {
+    calls.add('switch:$token');
+    _check();
+    return profile = saved!;
   }
 
   @override
@@ -152,6 +170,98 @@ void main() {
       await open(tester, FakeProfile());
       expect(tester.takeException(), isNull);
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    });
+  });
+
+  group('Google', () {
+    Future<void> open(WidgetTester tester, FakeProfile p, {Future<String?> Function()? token}) async {
+      await tester.pumpWidget(MaterialApp(home: ProfileScreen(source: p, googleToken: token ?? () async => 'tok')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> press(WidgetTester tester, String label) async {
+      final button = find.widgetWithText(InkButton, label);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('powiązanie: przycisk znika, profil zostaje', (tester) async {
+      final p = FakeProfile();
+      await open(tester, p);
+      await press(tester, 'Connect Google');
+      expect(p.calls, ['link:tok']);
+      expect(find.textContaining('Connected.'), findsOneWidget);
+      expect(find.widgetWithText(InkButton, 'Connect Google'), findsNothing);
+      expect(find.text('InkFox4821'), findsOneWidget);
+    });
+
+    testWidgets('rezygnacja z wyboru konta nic nie robi i nie pokazuje błędu', (tester) async {
+      final p = FakeProfile();
+      await open(tester, p, token: () async => null);
+      await press(tester, 'Connect Google');
+      expect(p.calls, isEmpty);
+      expect(find.widgetWithText(InkButton, 'Connect Google'), findsOneWidget);
+      expect(find.textContaining('Try again'), findsNothing);
+    });
+
+    testWidgets('konto Google z innym profilem: bez zgody nic się nie zmienia', (tester) async {
+      final p = FakeProfile(saved: const Profile(nick: 'Anna', avatar: 5, google: true));
+      await open(tester, p);
+      await press(tester, 'Connect Google');
+      expect(find.textContaining('InkFox4821 and its ranking points will be deleted'), findsOneWidget);
+      await press(tester, 'Keep this one');
+      expect(p.calls, ['link:tok']);
+      expect(find.text('InkFox4821'), findsOneWidget);
+    });
+
+    testWidgets('konto Google z innym profilem: po zgodzie wchodzi zapisany nick i awatar', (tester) async {
+      await gameSettings.setAvatar(3);
+      final p = FakeProfile(
+          profile: const Profile(nick: 'InkFox4821', avatar: 3),
+          saved: const Profile(nick: 'Anna', avatar: 5, google: true));
+      await open(tester, p);
+      await press(tester, 'Connect Google');
+      await press(tester, 'Switch');
+      expect(p.calls, ['link:tok', 'switch:tok']);
+      expect(gameSettings.avatar, 5);
+      expect(find.text('Anna'), findsOneWidget);
+      expect(find.textContaining('Connected.'), findsOneWidget);
+    });
+
+    testWidgets('odmowa i błąd Google pokazują powód, a przycisk zostaje', (tester) async {
+      await open(tester, FakeProfile()..refuseGoogle = GoogleError.unavailable);
+      await press(tester, 'Connect Google');
+      expect(find.text('Google sign-in is not available yet.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, FakeProfile(), token: () async => throw StateError('google'));
+      await press(tester, 'Connect Google');
+      expect(find.textContaining('Could not connect Google'), findsOneWidget);
+      expect(find.widgetWithText(InkButton, 'Connect Google'), findsOneWidget);
+    });
+
+    testWidgets('bez logowania Google na platformie i bez serwera sekcji nie ma', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: ProfileScreen(source: FakeProfile())));
+      await tester.pumpAndSettle();
+      expect(find.text('Google'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, FakeProfile(fail: true));
+      expect(find.text('Google'), findsNothing);
+    });
+
+    testWidgets('mieści się na małym telefonie przy dużym tekście, razem z pytaniem o przełączenie', (tester) async {
+      tester.view.physicalSize = const Size(320, 480);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, FakeProfile(saved: const Profile(nick: 'Anna', google: true)));
+      await tester.scrollUntilVisible(find.widgetWithText(InkButton, 'Connect Google'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await press(tester, 'Connect Google');
+      expect(tester.takeException(), isNull);
+      expect(find.text('Switch profile?'), findsOneWidget);
     });
   });
 

@@ -7,7 +7,7 @@ Jak powstaje wersja do testów i wersja do Google Play. iOS (TestFlight) dojdzie
 
 | Build | Identyfikator | Serwer | Podpis | Dokąd trafia |
 |---|---|---|---|---|
-| Debug APK | `com.papersquare.paper_square_fighters.debug`, nazwa „PSF debug” | `NAKAMA_HOST_TEST` | klucz debug | artefakt Actions i GitHub Release (z tagu) |
+| Debug APK | `com.papersquare.paper_square_fighters.debug`, nazwa „PSF debug” | `NAKAMA_HOST_TEST` | stały klucz debug (sekret) | artefakt Actions i GitHub Release (z tagu) |
 | AAB | `com.papersquare.paper_square_fighters` | `NAKAMA_HOST` | klucz wysyłania (upload key) | test wewnętrzny w Google Play |
 
 Pusta zmienna zostawia domyślny adres z `defaultHost()` w `client/lib/menu_screen.dart` (na Androidzie
@@ -101,6 +101,7 @@ Identyfikator `com.papersquare.paper_square_fighters` po pierwszym wgraniu jest 
 
 | Gdzie | Nazwa | Wartość |
 |---|---|---|
+| Secrets → Actions | `ANDROID_DEBUG_KEYSTORE_BASE64` | `%USERPROFILE%\.android\debug.keystore` w Base64; bez niego każdy debug APK ma inny klucz, nie aktualizuje poprzedniego i nie loguje przez Google |
 | Secrets → Actions | `ANDROID_UPLOAD_KEYSTORE_BASE64` | `[Convert]::ToBase64String([IO.File]::ReadAllBytes("psf-upload.jks"))` |
 | Secrets → Actions | `ANDROID_UPLOAD_KEY_ALIAS` | `upload` |
 | Secrets → Actions | `ANDROID_UPLOAD_KEY_PASSWORD` | hasło klucza |
@@ -115,6 +116,13 @@ Identyfikator `com.papersquare.paper_square_fighters` po pierwszym wgraniu jest 
 
 Bez sekretów klucza job AAB kończy się ostrzeżeniem i nic nie wgrywa. Bez `PLAY_SERVICE_ACCOUNT_JSON`
 AAB powstaje jako artefakt, a wgranie jest pomijane z ostrzeżeniem.
+
+### 5. Logowanie Google
+
+Projekt Google Cloud `paper-square-fighters`, klienci OAuth `PSF server` (Web) i `PSF debug` (Android, SHA-1 klucza
+debug). Po pierwszym wgraniu AAB utwórz klienta Android dla `com.papersquare.paper_square_fighters` z SHA-1 klucza
+Play App Signing (Play Console → Integralność aplikacji) i dopisz go razem z Web do `prod` w `deploy/deploy.sh`.
+Zły SHA-1 albo pakiet wygląda w aplikacji jak rezygnacja gracza: okno Google znika bez komunikatu.
 
 ## Czego jeszcze brakuje przed testami z ludźmi spoza domu
 

@@ -1,10 +1,11 @@
-// Profil gracza: nick i awatar. Nick sprawdza i zapisuje serwer; awatar działa też offline.
+// Profil gracza: nick, awatar i powiązanie z Google. Nick sprawdza i zapisuje serwer; awatar działa też offline.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'feedback/settings.dart';
 import 'net/account.dart';
+import 'net/google_token.dart';
 import 'ui/avatars.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
@@ -19,10 +20,19 @@ String _nickErrorText(NickError e) => switch (e) {
       NickError.cooldown => 'You changed your nick recently. Try again later.',
     };
 
+String _googleErrorText(GoogleError e) => switch (e) {
+      GoogleError.unavailable => 'Google sign-in is not available yet.',
+      GoogleError.alreadyLinked => 'This profile is already connected to another Google account.',
+      GoogleError.token || GoogleError.inUse || GoogleError.notFound => 'Google sign-in did not work. Try again.',
+    };
+
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.source});
+  const ProfileScreen({super.key, required this.source, this.googleToken});
 
   final ProfileSource source;
+
+  /// Pyta gracza o konto Google; null = bez logowania Google na tej platformie.
+  final GoogleTokenProvider? googleToken;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -34,6 +44,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _offline = false;
   bool _saving = false;
   String? _error;
+  bool _connecting = false;
+  String? _googleError;
 
   @override
   void initState() {
@@ -93,6 +105,74 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  Future<void> _connectGoogle() async {
+    if (_connecting) return;
+    setState(() {
+      _connecting = true;
+      _googleError = null;
+    });
+    String? error;
+    try {
+      final token = await widget.googleToken!();
+      if (token != null) await _link(token);
+    } on GoogleRefused catch (e) {
+      error = _googleErrorText(e.error);
+    } catch (e) {
+      if (kDebugMode) debugPrint('Google: $e');
+      error = 'Could not connect Google. Try again in a moment.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _connecting = false;
+      _googleError = error;
+    });
+  }
+
+  /// Powiązuje profil, a gdy konto Google ma już inny, pyta, czy na niego przejść. Profili nie łączymy.
+  Future<void> _link(String token) async {
+    try {
+      final p = await widget.source.linkGoogle(token);
+      if (mounted) _show(p);
+    } on GoogleRefused catch (e) {
+      if (e.error != GoogleError.inUse) rethrow;
+      if (!mounted || !await _confirmSwitch(e.nick ?? '')) return;
+      final p = await widget.source.switchToGoogle(token);
+      await gameSettings.setAvatar(p.avatar);
+      if (mounted) _show(p);
+    }
+  }
+
+  void _show(Profile p) => setState(() {
+        _profile = p;
+        _nick.text = p.nick;
+      });
+
+  Future<bool> _confirmSwitch(String saved) async =>
+      await showTornPage<bool>(
+        context,
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Switch profile?', style: hand(30, color: inkB)),
+            const SizedBox(height: 8),
+            Text(
+              'This Google account already has the profile $saved. If you switch to it, ${_profile!.nick} '
+              'and its ranking points will be deleted. This cannot be undone.',
+              style: hand(22, color: inkA),
+            ),
+          ],
+        ),
+        buttons: [
+          Builder(
+              builder: (context) =>
+                  InkButton(label: 'Switch', width: 150, seed: 41, onPressed: () => Navigator.pop(context, true))),
+          Builder(
+              builder: (context) => InkButton(
+                  label: 'Keep this one', width: 150, seed: 43, onPressed: () => Navigator.pop(context, false))),
+        ],
+      ) ??
+      false;
+
   Future<void> _pickAvatar(int i) async {
     final saved = gameSettings.setAvatar(i);
     setState(() {});
@@ -144,11 +224,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                   ],
                 ),
+                if (widget.googleToken != null && _profile != null) ..._googleSection(_profile!),
               ],
             ),
           ),
         ),
       );
+
+  List<Widget> _googleSection(Profile p) => [
+        const SizedBox(height: 28),
+        Text('Google', style: hand(26, color: inkA)),
+        const SizedBox(height: 6),
+        Text(
+          p.google
+              ? 'Connected. Sign in with the same Google account on a new phone to get this profile back.'
+              : 'Connect Google to keep your nick and points if you change or lose your phone.',
+          style: hand(20, color: pencil),
+        ),
+        if (!p.google) ...[
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: InkButton(
+                label: _connecting ? 'Connecting…' : 'Connect Google', width: 200, seed: 47, onPressed: _connectGoogle),
+          ),
+        ],
+        if (_googleError != null) ...[
+          const SizedBox(height: 8),
+          Semantics(liveRegion: true, child: Text(_googleError!, style: hand(20, color: inkB))),
+        ],
+      ];
 
   List<Widget> _nickSection() {
     final p = _profile;

@@ -8,9 +8,14 @@ cd "$(dirname "$0")"
 win_ssh=/c/Windows/System32/OpenSSH/ssh.exe
 if [ -x "$win_ssh" ]; then ssh() { "$win_ssh" "$@"; }; fi
 
+# Klienci OAuth z projektu Google Cloud paper-square-fighters (publiczne): Web i Android debug.
+# Produkcja dostanie Web i klienta z kluczem sklepu po pierwszym wgraniu AAB; do tego czasu nie ma tam Google.
+google_web=57045877168-7jlenjb2qpf63pcn7212k95becpt3u3o.apps.googleusercontent.com
+google_debug=57045877168-gj12mv8vmaai49pgb1rr4pldg4vp2iss.apps.googleusercontent.com
+
 case "${1:-}" in
   prod) args=(paper-square-fighters 7351 2g 1.5 psf-prod) ;;
-  test) args=(paper-square-fighters-test 7361 768m 0.5 psf-test) ;;
+  test) args=(paper-square-fighters-test 7361 768m 0.5 psf-test "$google_web,$google_debug") ;;
   caddy)
     tar cf - caddy | ssh "$PSF_VPS" 'set -e
       mkdir -p /opt/caddy
