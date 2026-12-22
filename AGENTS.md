@@ -45,7 +45,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `prototype/` | Prototyp w przeglądarce (`match.js`, `frenzy.js`, `template.html`, `build.mjs`) |
 | `docs/` | Koncepcja, architektura, monetyzacja, roadmapa, konkurencja |
 | `docs/WYDANIE.md`, `docs/opisy-play/` | Proces wydania Android i opisy wersji do Google Play |
-| `tools/` | `version.py` (wersja w `pubspec.yaml`, changelog), `play_upload.py` (test wewnętrzny), testy narzędzi |
+| `tools/` | `version.py` (wersja w `pubspec.yaml`, changelog), `play_upload.py` (test wewnętrzny), `drive_upload.py` (debug APK na Dysk Google), testy narzędzi |
 | `.github/workflows/` | `ci.yml` (testy), `prepare-release.yml`, `tag-release.yml`, `release.yml` (APK, AAB, Google Play) |
 | `docs/adr/` | Decyzje (ADR) |
 | `docs/PRACA-Z-AI.md` | Który skill kiedy |

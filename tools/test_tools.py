@@ -3,14 +3,19 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import sys
+import tempfile
+import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import changelog  # noqa: E402
+import drive_upload  # noqa: E402
 import play_upload  # noqa: E402
 import version  # noqa: E402
 
@@ -140,6 +145,68 @@ class PlayUploadTest(unittest.TestCase):
                 notes = play_upload.parse_player_notes(path.read_text(encoding="utf-8-sig"))
                 for text in notes.values():
                     self.assertLessEqual(len(play_upload.clean_notes(text)), play_upload.NOTES_LIMIT)
+
+
+class FakeDrive(BaseHTTPRequestHandler):
+    """Dysk w pamięci: jeden plik; `fail` to ścieżka zwracająca 403."""
+    calls: list[tuple[str, str]] = []
+    content = b""
+    fail = ""
+
+    def reply(self) -> None:
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        FakeDrive.calls.append((self.command, self.path.split("?")[0]))
+        allowed = self.headers["Authorization"] == "Bearer tok" and not (self.fail and self.fail in self.path)
+        self.send_response(200 if allowed else 403)
+        out: dict = {}
+        if self.command == "PATCH":
+            self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/session")
+        elif self.command == "PUT":
+            FakeDrive.content = body
+            out = {"size": str(len(body))}
+        self.end_headers()
+        self.wfile.write(json.dumps(out).encode())
+
+    do_PATCH = do_PUT = reply
+
+    def log_message(self, *args: object) -> None:
+        pass
+
+
+class DriveUploadTest(unittest.TestCase):
+    def setUp(self) -> None:
+        FakeDrive.calls, FakeDrive.content, FakeDrive.fail = [], b"", ""
+        server = HTTPServer(("127.0.0.1", 0), FakeDrive)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.api = f"http://127.0.0.1:{server.server_port}"
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.apk = Path(folder.name) / "psf.apk"
+        self.apk.write_bytes(b"apk" * 50_000)
+
+    def run_main(self, token: str = "tok") -> tuple[int, str]:
+        out = io.StringIO()
+        upload = drive_upload.upload
+        with mock.patch.dict(os.environ, {"DRIVE_ACCESS_TOKEN": token}), redirect_stdout(out), \
+                mock.patch.object(drive_upload, "upload", lambda *a: upload(*a, api=self.api)):
+            code = drive_upload.main(["--file-id", "plik", "--apk", str(self.apk), "--description", "0.1.0"])
+        return code, out.getvalue()
+
+    def test_replaces_content(self) -> None:
+        code, _ = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertEqual(FakeDrive.content, self.apk.read_bytes())
+        self.assertEqual([method for method, _ in FakeDrive.calls], ["PATCH", "PUT"])
+
+    def test_failed_upload_fails_job(self) -> None:
+        for token, fail in (("zly", ""), ("tok", "/session"), ("", "")):
+            with self.subTest(token=token, fail=fail):
+                FakeDrive.fail = fail
+                code, out = self.run_main(token)
+                self.assertEqual(code, 1)
+                self.assertIn("::error::", out)
 
 
 if __name__ == "__main__":
