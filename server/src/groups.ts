@@ -3,6 +3,7 @@
 // Właściciel to superadmin grupy, pozostali są zwykłymi członkami.
 import { deleteGroupRanking, forgetGroupPoints, groupStandings } from './group_ranking';
 import { hasProfanity, requireUser, UUID_PATTERN } from './profile';
+import { MODES } from './ranking';
 import {
   createTournament,
   deleteTournaments,
@@ -124,6 +125,7 @@ function details(nk: nkruntime.Nakama, userId: string, groupId: string): string 
     ranking: {
       moment: groupStandings(nk, groupId, 'moment', ids, now),
       frenzy: groupStandings(nk, groupId, 'frenzy', ids, now),
+      combo: groupStandings(nk, groupId, 'combo', ids, now),
     },
     tournaments: tournamentsView(readTournaments(nk, groupId, now), userId, now),
   });
@@ -197,7 +199,7 @@ export function rpcListGroups(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: 
 
 /**
  * Grupa, do której gracz należy. payload: {"id"}. Zwraca
- * {id, name, code, owner, members: [{userId, nick}], ranking: {moment, frenzy: [{userId, points, wins}]},
+ * {id, name, code, owner, members: [{userId, nick}], ranking: {moment, frenzy, combo: [{userId, points, wins}]},
  * tournaments: {current, last}}.
  */
 export function rpcGetGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
@@ -310,8 +312,9 @@ export function rpcGroupTournament(ctx: nkruntime.Context, _l: nkruntime.Logger,
   const now = Date.now();
   let error: TournamentError | null = null;
   if (body.action === 'create') {
-    if (body.mode !== 'moment' && body.mode !== 'frenzy') return refuse('invalid');
-    error = createTournament(nk, id, userId, body.mode, now);
+    const mode = MODES.find((m) => m === body.mode);
+    if (!mode) return refuse('invalid');
+    error = createTournament(nk, id, userId, mode, now);
   } else if (body.action === 'join') error = joinTournament(nk, id, userId, now);
   else if (body.action === 'leave') error = leaveTournament(nk, id, userId, now);
   else if (body.action === 'start') error = startTournament(nk, id, userId, now);

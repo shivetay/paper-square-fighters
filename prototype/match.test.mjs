@@ -1,24 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claimMany, PLAYER_A, PLAYER_B, score } from '../server/src/board.ts';
+import { claimMany, isKnockedOut, PLAYER_A, PLAYER_B, score } from '../server/src/board.ts';
 import { rng } from '../server/src/moment.ts';
 import { registerHooks } from 'node:module';
-import { BOTS, Match } from './match.js';
 
-// server/src/frenzy.ts importuje './board' i './moment' bez rozszerzenia, jak cały kod serwera:
-// Node dostaje podpowiedź, że chodzi o plik .ts. Szał ładujemy dopiero po rejestracji.
+// server/src/frenzy.ts i combo.ts importują './board' i './moment' bez rozszerzenia, jak cały kod serwera:
+// Node dostaje podpowiedź, że chodzi o plik .ts. Mecze ładujemy dopiero po rejestracji.
 registerHooks({
   resolve(spec, ctx, next) {
     if (/^\.\.?\/[^.]*$/.test(spec) && ctx.parentURL?.endsWith('.ts')) return next(`${spec}.ts`, ctx);
     return next(spec, ctx);
   },
 });
+const { BOTS, Match } = await import('./match.js');
 const { FrenzyMatch } = await import('./frenzy.js');
 const { FRENZY_BOT_TAPS_PER_S } = await import('../server/src/frenzy.ts');
 
 // error(m) = odchylenie tapu gracza w ms albo null (brak tapu)
-function play(seed, sigma, error) {
-  const match = new Match({ seed, sigma, random: rng(seed + 1) });
+function play(seed, sigma, error, combo = false) {
+  const match = new Match({ seed, sigma, combo, random: rng(seed + 1) });
   let t = -3000;
   for (; match.phase !== 'end' && t < 60000; t += 16) {
     const m = match.current(t);
@@ -77,6 +77,34 @@ test('kratki zwycięzcy i bonus za falstart idą osobno, jak na serwerze', () =>
   match.resolve(m, events);
   assert.deepEqual(match.board.cells, expected.cells);
   assert.equal(events[0].gainA, score(match.board, PLAYER_A) - before, 'wynik podaje zamalowane kratki, nie siłę oceny');
+});
+
+// ---------- Combo (ADR 0019) ----------
+
+test('Combo: seria PERFECTÓW podnosi mnożnik do 8 i kończy się nokautem na planszy 19×26', () => {
+  const match = new Match({ seed: 2, sigma: 150, combo: true });
+  match.gauss = () => 1; // bot tapuje 150 ms za późno: zawsze OK
+  assert.equal(match.board.cells.length, 494);
+  assert.deepEqual(match.multipliers, [1, 1]);
+  const seen = [];
+  for (const m of match.moments.slice(0, 4)) {
+    match.playerTap = m.perfectAt;
+    match.resolve(m, []);
+    seen.push(match.multipliers[0]);
+  }
+  assert.deepEqual(seen, [2, 4, 8, 8]);
+  assert.ok(isKnockedOut(match.board, PLAYER_B));
+});
+
+test('Combo: każdy mecz się kończy, precyzyjny gracz wygrywa, bierny przegrywa', () => {
+  const games = (error) => Array.from({ length: 50 }, (_, seed) => play(seed, BOTS.normal, error, true));
+  const human = games((m) => Math.round(m.gauss() * 70));
+  for (const { match, t } of human) {
+    assert.equal(match.phase, 'end');
+    assert.ok(t < 36000, `mecz trwał ${t} ms`);
+  }
+  assert.ok(wins(games(() => 0)) > 45);
+  assert.ok(wins(games(() => null)) < 3);
 });
 
 // ---------- Szał (ADR 0009) ----------

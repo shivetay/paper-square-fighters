@@ -17,6 +17,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/board.ts` | **Zasady planszy**: wzrost, atak, odcięte kratki, nokaut (źródło prawdy) |
 | `server/src/moment.ts` | **Moment**: ocena tapu, rozstrzyganie, harmonogram z ziarna |
 | `server/src/frenzy.ts` | **Szał**: kolejność tapów w ticku, wypełnianie kartki i szpica, dogrywka, tempo bota (ADR 0009, 0020) |
+| `server/src/combo.ts` | **Combo**: seria PERFECT, mnożnik, plansza A3 (ADR 0019) |
 | `server/src/tap.ts` | Walidacja wiadomości: tap Momentu, paczka `{n}` Szału, limity, flaga równego tapowania |
 | `server/src/match.ts` | **Mecz autorytatywny**: pętla 10 ticków/s, opcodes, synchronizacja zegara, bot na serwerze |
 | `server/src/ranking.ts` | **Ranking punktowy** (ADR 0011): punkty 3/1/0, rodzaj meczu, limit pary na dobę, zapis tablic w `finish` |
@@ -26,7 +27,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/tournament.ts` | **Turniej w grupie** (ADR 0015): poczekalnia, drabinka, remisy, nieobecni, awans, sprzątanie po graczu |
 | `server/src/energy.ts` | **Energia** (ADR 0017): odnawianie, opłata za szybki mecz, sprawdzenie przy wejściu do kolejki |
 | `server/src/google.ts` | Powiązanie konta z Google i przejście na zapisany profil (ADR 0013) |
-| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_profile`, `update_profile`, `delete_account`, RPC grup), leaderboardów `moment_points` i `frenzy_points` (zapis tylko serwer, reset co rok) |
+| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_profile`, `update_profile`, `delete_account`, RPC grup), leaderboardów `moment_points`, `frenzy_points` i `combo_points` (zapis tylko serwer, reset co rok) |
 | `server/test/` | Testy zasad (`node:test`) |
 | `server/run-local.ps1` | Lokalny serwer bez Dockera: przenośny PostgreSQL i Nakama w `.local/` |
 | `docker-compose.yml` | To samo w Dockerze |
@@ -69,6 +70,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 - **Wybór kratki, nokaut:** `server/src/board.ts` (i `client/lib/game/board.dart`)
 - **Ocena tapu, siła, Finał:** `server/src/moment.ts`, przebieg w `match.ts` (`loopMoment`)
 - **Szał:** `server/src/frenzy.ts` (i `client/lib/game/frenzy.dart`), przebieg w `match.ts` (`loopFrenzy`), limity w `tap.ts`
+- **Combo:** `server/src/combo.ts`, przebieg w `match.ts` (tryb `combo`), zasady w `docs/01-koncepcja.md` (sekcja Tryb Combo)
 - **Protokół klient–serwer:** opcodes w `match.ts` (`OP`) i `client/lib/net/nakama_service.dart` (`Op`), opis w `docs/02-architektura.md`
 - **Ranking:** `server/src/ranking.ts`, wywołanie w `finish` w `match.ts`, tablice w `main.ts`; klient: `client/lib/net/ranking.dart` i `ranking_screen.dart`
 - **Bot:** serwer w `match.ts` (`botSigmaMs`, `announce`; w Szale `botTapsPerS`), offline w `training_screen.dart` i `game/frenzy.dart`, prototyp w `prototype/match.js` i `prototype/frenzy.js`

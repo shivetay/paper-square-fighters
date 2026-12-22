@@ -6,7 +6,9 @@
 // a do kolejki wraca ten, kto potwierdził (ADR 0006).
 // Tryb Szał (ADR 0009): dwóch graczy w kolejce Szału, szybszy wysyła paczki {n} ponad limit (n = 50, 13 paczek
 // na sekundę) i musi wygrać, ale serwer przyjmuje od niego najwyżej 12 tapów/s. Potem mecz Szału z botem.
-// Gracz Momentu i gracz Szału w kolejce w tej samej chwili nie trafiają do jednego meczu.
+// Combo (ADR 0019): precyzyjny gracz zbiera mnożniki 2, 4, 8, plansza ma 19×26, a zwycięzca dostaje 3 punkty.
+// Potem mecz Combo z botem, bez punktów.
+// Gracze Momentu, Szału i Combo w kolejce w tej samej chwili nie trafiają do jednego meczu.
 // Ranking (ADR 0011): mecz z matchmakera daje zwycięzcy 3 punkty w RESULT, mecz z botem nie daje punktów.
 // Energia (ADR 0017): rozegrany mecz z człowiekiem kosztuje 1, mecz przepadnięty przed startem nic.
 // Nowe konto nie może samo zapisać sobie energii w storage.
@@ -15,6 +17,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show max;
 
 import 'package:nakama/nakama.dart' show StorageObjectWrite;
 import 'package:paper_square_fighters/net/account.dart';
@@ -74,6 +77,8 @@ Future<void> main(List<String> args) async {
   await _separateQueues(host);
   await _frenzyScenario(host);
   await _frenzyBotScenario(host);
+  await _comboScenario(host);
+  await _comboBotScenario(host);
   stdout.writeln('OK');
   exit(0);
 }
@@ -134,17 +139,16 @@ Future<void> _dropScenario(String host) async {
   }
 }
 
-/// Gracz Momentu i gracz Szału w kolejce jednocześnie: matchmaker ich nie paruje, obaj dostają bota.
+/// Po jednym graczu każdego trybu w kolejce jednocześnie: matchmaker ich nie paruje, każdy dostaje bota.
 Future<void> _separateQueues(String host) async {
-  final nets = [NakamaService(host), NakamaService(host)];
+  final nets = [for (final _ in GameMode.values) NakamaService(host)];
   for (final n in nets) {
     await n.connect();
   }
   const wait = Duration(seconds: 5);
-  final vsBot = await Future.wait(
-      [nets[0].findMatch(mode: GameMode.moment, wait: wait), nets[1].findMatch(mode: GameMode.frenzy, wait: wait)]);
-  if (vsBot.any((b) => !b)) _fail('matchmaker sparował gracza Momentu z graczem Szału');
-  stdout.writeln('osobne kolejki Momentu i Szału: OK');
+  final vsBot = await Future.wait([for (final mode in GameMode.values) nets[mode.index].findMatch(mode: mode, wait: wait)]);
+  if (vsBot.any((b) => !b)) _fail('matchmaker sparował graczy różnych trybów');
+  stdout.writeln('osobne kolejki Momentu, Szału i Combo: OK');
   for (final n in nets) {
     await n.close();
   }
@@ -186,6 +190,46 @@ Future<void> _frenzyBotScenario(String host) async {
   if (result['winner'] != 'bot') _fail('bot Szału powinien wygrać z biernym graczem: $result');
   if (result.containsKey('points')) _fail('mecz z botem dał punkty rankingu: $result');
   stdout.writeln('Szał z botem: bot tapuje sam i wygrywa (${result['reason']}): OK');
+  await p.net.close();
+}
+
+/// Combo: gracz tapuje idealnie, rywal za każdym razem 90 ms za późno (GOOD).
+Future<void> _comboScenario(String host) async {
+  final ace = _Player('seryjny', NakamaService(host), 0);
+  final good = _Player('dobry', NakamaService(host), 90);
+  final players = [ace, good];
+  for (final p in players) {
+    await p.net.connect();
+    p.listen();
+  }
+  final vsBot = await Future.wait(players.map((p) => p.net.findMatch(mode: GameMode.combo)));
+  if (vsBot.any((b) => b)) _fail('matchmaker nie sparował graczy Combo');
+  final result = await ace.result.future.timeout(const Duration(seconds: 60));
+  stdout.writeln('Combo: ${result['reason']}, ${ace.log.join(' | ')}, mnożniki: ${ace.combo}');
+  if (result['winner'] != ace.net.userId) _fail('w Combo seria PERFECTÓW powinna wygrać');
+  if (ace.log.any((l) => !l.startsWith('perfect'))) _fail('tapy idealne w Combo nie zostały ocenione jako PERFECT');
+  for (final (i, next) in ace.combo.indexed) {
+    if (next != (mine: [2, 4, 8][i > 2 ? 2 : i], theirs: 1)) _fail('złe mnożniki w MOMENT_RESULT: ${ace.combo}');
+  }
+  if (ace.combo.length < 3) _fail('za mało Momentów z mnożnikiem: ${ace.combo}');
+  if (ace.maxX != 18 || ace.maxY < 18 || ace.maxY > 25) _fail('plansza Combo to nie 19×26: x ${ace.maxX}, y ${ace.maxY}');
+  _expectPoints(result, ace.net.userId, good.net.userId, 'Combo');
+  for (final p in players) {
+    await p.net.close();
+  }
+}
+
+/// Combo z botem na serwerze: precyzyjny gracz wygrywa z łatwym botem, bez punktów rankingu.
+Future<void> _comboBotScenario(String host) async {
+  final p = _Player('seryjny', NakamaService(host), 0);
+  await p.net.connect();
+  p.listen();
+  await p.net.joinExisting(await p.net.createBotMatch('easy', mode: GameMode.combo));
+  final result = await p.result.future.timeout(const Duration(seconds: 60));
+  if (result['winner'] != p.net.userId) _fail('precyzyjny gracz powinien wygrać z łatwym botem Combo: $result');
+  if (p.combo.isEmpty) _fail('mecz z botem nie był w trybie Combo');
+  if (result.containsKey('points')) _fail('mecz Combo z botem dał punkty rankingu: $result');
+  stdout.writeln('Combo z botem: ${result['reason']}, bez punktów: OK');
   await p.net.close();
 }
 
@@ -245,6 +289,9 @@ class _Player {
   final dropped = Completer<Map<String, dynamic>>();
   int side = 0;
   final log = <String>[];
+  final combo = <({int mine, int theirs})>[]; // mnożniki następnego PERFECTA po kolejnych Momentach
+  int maxX = 0; // najdalsza zmieniona kratka: zdradza rozmiar planszy
+  int maxY = 0;
   final result = Completer<Map<String, dynamic>>();
 
   void listen() {
@@ -269,6 +316,14 @@ class _Player {
         case Op.momentResult:
           final key = side == 1 ? 'A' : 'B';
           log.add('${b['grades'][key]} ${b['offsets'][key]}ms');
+          if (b['combo'] case final Map<String, dynamic> next) {
+            combo.add((mine: (next[key] as num).toInt(), theirs: (next[side == 1 ? 'B' : 'A'] as num).toInt()));
+          }
+        case Op.stateDelta:
+          for (final c in (b['changes'] as List).cast<List<dynamic>>()) {
+            maxX = max(maxX, (c[0] as num).toInt());
+            maxY = max(maxY, (c[1] as num).toInt());
+          }
         case Op.result:
           if (!result.isCompleted) result.complete(b);
       }

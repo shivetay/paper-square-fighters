@@ -1,4 +1,4 @@
-// Trening offline z botem: cała logika liczona w telefonie, bez serwera.
+// Trening offline z botem w trybie Moment i Combo: cała logika liczona w telefonie, bez serwera.
 
 import 'dart:async';
 import 'dart:math';
@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'feedback/game_feedback.dart';
 import 'game/board.dart';
+import 'game/combo.dart';
 import 'game/moment.dart';
 import 'ui/avatars.dart';
 import 'ui/board_view.dart';
@@ -20,7 +21,10 @@ import 'ui/tap_button.dart';
 enum Phase { countdown, fight, finale, end }
 
 class TrainingScreen extends StatefulWidget {
-  const TrainingScreen({super.key, this.botSigmaMs = 70, this.botFace = BotFace.neutral, this.avatar = 0});
+  const TrainingScreen({super.key, this.combo = false, this.botSigmaMs = 70, this.botFace = BotFace.neutral, this.avatar = 0});
+
+  /// Tryb Combo zamiast Momentu: duża plansza i mnożnik za serię PERFECTÓW (ADR 0019).
+  final bool combo;
 
   /// Precyzja bota: odchylenie standardowe tapu w ms (mniej = lepszy bot).
   final double botSigmaMs;
@@ -38,7 +42,7 @@ class TrainingScreen extends StatefulWidget {
 class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProviderStateMixin {
   static const countdownMs = 3000;
   static const fightMs = 30000;
-  static const growthEveryMs = 600;
+  static const momentGrowthEveryMs = 600;
   static const announceAheadMs = 500;
 
   final _rng = Random();
@@ -49,6 +53,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   int _t = 0; // ms od startu walki (ujemne w trakcie odliczania)
   int _lastGrowth = 0;
   int _nextResolve = 0;
+  (int, int) _streaks = (0, 0); // Combo: serie PERFECTÓW gracza i bota
   final Map<int, int> _playerTap = {};
   final Map<int, int> _botTap = {};
   String? lastResult; // np. "Bot +4\nTy: PERFEKT! (22 ms). Bot: PERFEKT! (9 ms)"
@@ -68,8 +73,9 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   }
 
   void _start() {
-    board = Board();
-    moments = schedule(_rng);
+    board = widget.combo ? comboBoard() : Board();
+    moments = widget.combo ? comboSchedule(_rng) : schedule(_rng);
+    _streaks = (0, 0);
     phase = Phase.countdown;
     _lastGrowth = 0;
     _nextResolve = 0;
@@ -113,6 +119,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       if (active) {
         _lastGrowth = _t;
       } else {
+        final growthEveryMs = widget.combo ? comboGrowthEveryMs : momentGrowthEveryMs;
         while (_t - _lastGrowth >= growthEveryMs) {
           _lastGrowth += growthEveryMs;
           board.grow(playerA);
@@ -131,7 +138,9 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       final m = moments[_nextResolve++];
       final a = gradeTap(m, _playerTap[m.id]);
       final b = gradeTap(m, _botTap[m.id]);
-      final out = resolveMoment(m, a, b);
+      final combo = widget.combo ? resolveCombo(m, a, b, _streaks) : null;
+      if (combo != null) _streaks = combo.streaks;
+      final out = combo?.outcome ?? resolveMoment(m, a, b);
       // Ile kratek zwycięzca faktycznie zamalował (czubek i piramida), a nie siła oceny (ADR 0008).
       final gained = out.winner == null ? 0 : board.claimMany(out.winner == 0 ? playerA : playerB, out.cells);
       if (out.winner == 0 && gained > 0) gameFeedback.squaresWon();
@@ -251,6 +260,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
             rivalAvatar: BotAvatar(face: widget.botFace, size: 52),
             rivalName: 'Bot',
             rivalChat: _botChat,
+            rivalCombo: comboNext(_streaks.$2),
           ),
           board: (field) => BoardView(
             board: board,
@@ -275,6 +285,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
               active: phase != Phase.end && m != null && !_playerTap.containsKey(m.id),
               ring: phase == Phase.end ? null : ring,
               power: m?.multiplier ?? 1,
+              combo: comboNext(_streaks.$1),
             ),
           ),
         ),

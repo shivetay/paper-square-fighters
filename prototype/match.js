@@ -1,6 +1,7 @@
 // Przebieg meczu gracz (A) vs bot (B). Bez DOM, żeby dało się to testować.
-// Zasady planszy i Momentu pochodzą wprost z serwera, nie są tu powielone.
+// Zasady planszy, Momentu i Combo pochodzą wprost z serwera, nie są tu powielone.
 import { claimMany, createBoard, grow, isKnockedOut, PLAYER_A, PLAYER_B, score } from '../server/src/board.ts';
+import { COMBO_GROWTH_EVERY_MS, comboBoard, comboNext, comboSchedule, resolveCombo } from '../server/src/combo.ts';
 import { GRADE_WINDOWS, gradeTap, resolveMoment, schedule } from '../server/src/moment.ts';
 
 export const COUNTDOWN_MS = 3000;
@@ -12,9 +13,12 @@ export const BOTS = { easy: 140, normal: 70, hard: 35 };
 
 // Czas t to ms od startu walki (ujemny w trakcie odliczania).
 export class Match {
-  constructor({ seed, sigma, random = Math.random }) {
-    this.board = createBoard();
-    this.moments = schedule(seed);
+  constructor({ seed, sigma, combo = false, random = Math.random }) {
+    this.board = combo ? comboBoard() : createBoard();
+    this.moments = combo ? comboSchedule(seed) : schedule(seed);
+    this.growthEvery = combo ? COMBO_GROWTH_EVERY_MS : GROWTH_EVERY_MS;
+    this.combo = combo;
+    this.streaks = [0, 0]; // Combo: serie PERFECTÓW gracza i bota
     this.sigma = sigma;
     this.random = random;
     this.phase = 'countdown'; // countdown | fight | finale | end
@@ -23,6 +27,11 @@ export class Match {
     this.playerTap = null; // tap w bieżącym Momencie
     this.stats = { won: 0, lost: 0, perfect: 0 };
     this.result = null; // { winner: 0 | 1 | null, reason: 'ko' | 'points' | 'finale' }
+  }
+
+  /** Mnożniki, które dostanie następny PERFECT gracza i bota; poza Combo zawsze 1. */
+  get multipliers() {
+    return this.streaks.map(comboNext);
   }
 
   /** Moment, w którym tap się teraz liczy, albo null. */
@@ -52,8 +61,8 @@ export class Match {
     } else if (m && t >= m.startAt) {
       this.lastGrowth = t; // wzrost stoi, gdy okrąg się zaciska
     } else if (this.phase === 'fight') {
-      while (t - this.lastGrowth >= GROWTH_EVERY_MS) {
-        this.lastGrowth += GROWTH_EVERY_MS;
+      while (t - this.lastGrowth >= this.growthEvery) {
+        this.lastGrowth += this.growthEvery;
         events.push({ type: 'cells', changes: [...grow(this.board, PLAYER_A), ...grow(this.board, PLAYER_B)] });
       }
     }
@@ -64,7 +73,9 @@ export class Match {
   resolve(m, events) {
     const a = gradeTap(m, this.playerTap);
     const b = gradeTap(m, m.perfectAt + Math.round(this.gauss() * this.sigma));
-    const out = resolveMoment(m, a, b);
+    const combo = this.combo ? resolveCombo(m, a, b, this.streaks) : null;
+    if (combo) this.streaks = combo.streaks;
+    const out = combo ? combo.outcome : resolveMoment(m, a, b);
     this.next++;
     this.playerTap = null;
     if (out.winner === 0) this.stats.won++;

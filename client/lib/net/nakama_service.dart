@@ -22,8 +22,16 @@ class Op {
   static const ready = 11; // „Gotowy!” przed meczem z matchmakera; serwer odsyła {ready: userId[]}
 }
 
-/// Tryb gry: wartość `mode` w kolejce matchmakera i w RPC (ADR 0009).
-enum GameMode { moment, frenzy }
+/// Tryb gry: wartość `mode` w kolejce matchmakera i w RPC (ADR 0009, 0019).
+enum GameMode {
+  moment('Moment'),
+  frenzy('Frenzy'),
+  combo('Combo');
+
+  const GameMode(this.label);
+
+  final String label; // nazwa na ekranie
+}
 
 /// Wiadomość meczu z serwera: opcode + JSON.
 class MatchMessage {

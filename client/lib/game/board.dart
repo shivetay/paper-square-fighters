@@ -32,6 +32,16 @@ class Board {
       _dirs.map((d) => Point(c.x + d.x, c.y + d.y)).where(_inside);
   bool _isBase(Point<int> c) => bases.values.contains(c);
 
+  /// Czy kratka sąsiaduje z kratką gracza [p]. Bez tworzenia obiektów, bo wybór kratki pyta o każde pole planszy,
+  /// a w Combo jeden Moment zamalowuje kilkaset kratek w jednej klatce.
+  bool _touches(int x, int y, int p) {
+    final i = y * w + x;
+    return (y > 0 && cells[i - w] == p) ||
+        (y < h - 1 && cells[i + w] == p) ||
+        (x > 0 && cells[i - 1] == p) ||
+        (x < w - 1 && cells[i + 1] == p);
+  }
+
   /// Ustawia kratkę wprost: klient online odtwarza planszę z różnic przysłanych przez serwer.
   void setCell(int x, int y, int owner) => _set(Point(x, y), owner);
 
@@ -46,18 +56,17 @@ class Board {
     List<int>? bestKey;
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
-        final c = Point(x, y);
-        final owner = get(c);
-        if (owner == p || _isBase(c)) continue;
+        final owner = cells[y * w + x];
+        if (owner == p) continue;
         if (!attack && owner != empty) continue;
-        if (!_neighbours(c).any((n) => get(n) == p)) continue;
+        if (!_touches(x, y, p) || _isBase(Point(x, y))) continue;
         final pb = bases[p]!;
         final side = p == playerA ? x : w - 1 - x;
         final key = attack
             ? [owner == opp ? 0 : 1, (x - ob.x).abs() + (y - ob.y).abs(), (x - mid).abs(), side]
             : [(y - pb.y).abs(), (x - mid).abs(), side]; // wzrost rzędami od bazy, od środka na boki (ADR 0008)
         if (bestKey == null || _lexLess(key, bestKey)) {
-          best = c;
+          best = Point(x, y);
           bestKey = key;
         }
       }
@@ -116,10 +125,9 @@ class Board {
     List<int>? bestKey;
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
-        final c = Point(x, y);
-        final owner = get(c);
-        if (owner == p || _isBase(c)) continue;
-        if (!_neighbours(c).any((n) => get(n) == p)) continue;
+        final owner = cells[y * w + x];
+        if (owner == p) continue;
+        if (!_touches(x, y, p) || _isBase(Point(x, y))) continue;
         final side = p == playerA ? x : w - 1 - x;
         final key = [
           (y - py).abs() + (x - tip.x).abs(),
@@ -128,7 +136,7 @@ class Board {
           side,
         ];
         if (bestKey == null || _lexLess(key, bestKey)) {
-          best = c;
+          best = Point(x, y);
           bestKey = key;
         }
       }

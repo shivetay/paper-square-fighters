@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'ads/ad_banner.dart';
 import 'feedback/game_feedback.dart';
 import 'game/board.dart';
+import 'game/combo.dart' show comboBoard;
 import 'game/moment.dart' show Grade, TapResult, describeMoment;
 import 'net/account.dart';
 import 'net/device_id.dart';
@@ -32,7 +33,7 @@ class OnlineScreen extends StatefulWidget {
 
   final String host;
 
-  /// Moment albo Szał (ADR 0009): osobne kolejki matchmakera.
+  /// Tryb gry (ADR 0009, 0019): osobne kolejki matchmakera.
   final GameMode mode;
 
   /// Mecz z drabinki turnieju (ADR 0015); null = szybki mecz z kolejki.
@@ -62,7 +63,8 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   });
   StreamSubscription<MatchMessage>? _sub;
 
-  final board = Board();
+  // Serwer przysyła tylko różnice, więc rozmiar planszy musi od początku pasować do trybu.
+  late final board = widget.mode == GameMode.combo ? comboBoard() : Board();
   String status = 'Connecting to server';
   String phase = 'lobby';
   int phaseStartedAt = 0; // czas serwera początku bieżącej fazy
@@ -72,6 +74,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   _Moment? moment;
   bool tapped = false;
   List<int> scores = [1, 1];
+  // Combo: mnożnik, który dostanie następny PERFECT gracza i rywala, z MOMENT_RESULT.
+  int _myCombo = 1;
+  int _rivalCombo = 1;
   String? lastResult;
   Color lastResultColor = inkA;
   MatchOutcome? outcome;
@@ -274,6 +279,10 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     TapResult tap(String side) =>
         TapResult(Grade.values.byName(b['grades'][side] as String), (b['offsets'][side] as num?)?.round());
 
+    if (b['combo'] case final Map<String, dynamic> next) {
+      _myCombo = (next[mine] as num).toInt();
+      _rivalCombo = (next[theirs] as num).toInt();
+    }
     final winner = (b['winner'] as num).toInt();
     final cells = (b['cells'] as num).toInt();
     gameFeedback.momentResult(perfect: tap(mine).grade == Grade.perfect, squaresWon: winner == me && cells > 0);
@@ -354,6 +363,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               label: label,
               rivalAvatar: _rivalAvatar(52),
               rivalName: vsBot ? 'Bot' : 'Opponent',
+              rivalCombo: _rivalCombo,
             ),
             board: (field) => BoardView(
               board: board,
@@ -378,6 +388,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
                 active: _frenzy ? _fighting : m != null && !tapped,
                 ring: ring,
                 power: m?.power ?? 1,
+                combo: _myCombo,
                 faint: m != null && now < m.startAt,
               ),
             ),

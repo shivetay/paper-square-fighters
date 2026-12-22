@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paper_square_fighters/group_screen.dart';
 import 'package:paper_square_fighters/groups_screen.dart';
+import 'package:paper_square_fighters/net/account.dart' show NakamaApi;
 import 'package:paper_square_fighters/net/groups.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart' show GameMode;
 import 'package:paper_square_fighters/net/tournament.dart';
@@ -22,12 +23,14 @@ GroupDetails group(
     String code = 'K7QX2MPA',
     List<String> members = const ['me', 'ala', 'olek'],
     Map<String, int> moment = const {},
-    Map<String, int> frenzy = const {}}) =>
+    Map<String, int> frenzy = const {},
+    Map<String, int> combo = const {}}) =>
     GroupDetails(id: 'g1', name: name, code: code, ownerId: owner, members: [
       for (final id in members) GroupMember(userId: id, nick: 'Nick_$id'),
     ], ranking: {
       GameMode.moment: scores(members, moment),
       GameMode.frenzy: scores(members, frenzy),
+      GameMode.combo: scores(members, combo),
     });
 
 class FakeGroups implements GroupsSource {
@@ -71,6 +74,16 @@ class FakeGroups implements GroupsSource {
   Future<void> delete(String id) async => _do('delete', null);
 }
 
+/// Serwer, który odpowiada na każde RPC tym samym.
+class FakeApi extends NakamaApi {
+  FakeApi(this.response) : super('', () async => '');
+
+  final Map<String, dynamic> response;
+
+  @override
+  Future<Map<String, dynamic>> rpc(String id, [Map<String, dynamic> payload = const {}]) async => response;
+}
+
 GroupSummary summary(int i, {bool owner = false}) =>
     GroupSummary(id: 'g$i', name: 'Grupa $i', members: i, owner: owner);
 
@@ -109,6 +122,27 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
   }
+
+  test('starszy serwer nie podaje tabeli Combo: pusta lista zamiast błędu', () async {
+    final g = await NakamaGroups(FakeApi({
+      'id': 'g1',
+      'name': 'G',
+      'code': 'K7QX2MPA',
+      'owner': 'me',
+      'members': [
+        {'userId': 'me', 'nick': 'Nick_me'},
+      ],
+      'ranking': {
+        'moment': [
+          {'userId': 'me', 'points': 3, 'wins': 1},
+        ],
+        'frenzy': <Object>[],
+      },
+      'tournaments': {'current': null, 'last': null},
+    })).load('g1');
+    expect(g.ranking[GameMode.moment]!.single.points, 3);
+    expect(g.ranking[GameMode.combo], isEmpty);
+  });
 
   testWidgets('lista: grupy z liczbą graczy, tap otwiera grupę i odświeża listę po powrocie', (tester) async {
     final s = FakeGroups(groups: [summary(1, owner: true), summary(3)]);
@@ -197,7 +231,7 @@ void main() {
   });
 
   testWidgets('tabela: kolejność z serwera, miejsca tylko z punktami, zakładki trybów', (tester) async {
-    await openGroup(tester, FakeGroups(details: group(moment: {'olek': 12, 'me': 4}, frenzy: {'ala': 3})));
+    await openGroup(tester, FakeGroups(details: group(moment: {'olek': 12, 'me': 4}, frenzy: {'ala': 3}, combo: {'me': 6})));
     double y(String nick) => tester.getTopLeft(find.text(nick)).dy;
     expect(y('Nick_olek'), lessThan(y('Nick_me')));
     expect(y('Nick_me'), lessThan(y('Nick_ala')));
@@ -207,6 +241,8 @@ void main() {
     await tapLabel(tester, 'Frenzy');
     expect(find.bySemanticsLabel('Place 1, Nick_ala, 3 pts, 1 win'), findsOneWidget);
     expect(find.bySemanticsLabel('No place yet, Nick_olek, 0 pts, 0 wins'), findsOneWidget);
+    await tapLabel(tester, 'Combo');
+    expect(find.bySemanticsLabel('Place 1, Nick_me, you · owner, 6 pts, 2 wins'), findsOneWidget);
   });
 
   testWidgets('usunięcie gracza wymaga potwierdzenia; siebie nie można usunąć', (tester) async {

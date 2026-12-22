@@ -1,5 +1,6 @@
 // Autorytatywna pętla meczu 1v1 dla Nakamy. Szczegóły: docs/02-architektura.md
 // Tryb "moment" (domyślny, v1): wzrost automatyczny + pojedyncze tapy w Momentach.
+// Tryb "combo" (ADR 0019): Moment z mnożnikiem za serię PERFECTÓW na większej planszy.
 // Tryb "frenzy" (Szał, ADR 0009 i 0020): ciągłe tapowanie, jeden tap = jedna kratka.
 import { awardGroupPoints } from './group_ranking';
 import {
@@ -15,10 +16,11 @@ import {
   PLAYER_B,
   score,
 } from './board';
+import { COMBO_GROWTH_EVERY_MS, comboBoard, comboNext, comboSchedule, resolveCombo } from './combo';
 import { chargeMatch, energyEnabled } from './energy';
 import { Clash, FRENZY_OVERTIME_MS, frenzyBotTaps, frenzyFirst, frenzyTick, frenzyVerdict } from './frenzy';
 import { GRADE_WINDOWS, gradeTap, MomentSpec, resolveMoment, schedule } from './moment';
-import { awardRankedPoints, MatchKind, matchKind, Mode, PointsResult } from './ranking';
+import { awardRankedPoints, MatchKind, matchKind, Mode, parseMode, PointsResult } from './ranking';
 import {
   allowFrenzyTaps,
   allowMessage,
@@ -97,12 +99,13 @@ interface State {
   nextAnnounce: number; // indeks w moments
   nextResolve: number;
   final: MomentSpec | null;
+  streaks: [number, number]; // Combo: serie PERFECTÓW stron A i B
   players: { [userId: string]: PlayerSlot };
   private: boolean;
   kind: MatchKind; // 'ranked' (matchmaker) daje punkty globalne, 'group' punkty grupy, reszta żadnych
   tournament: boolean; // mecz pary z drabinki turnieju: wynik wraca do turnieju grupy [groupId]
   groupId: string; // grupa, w której toczy się mecz; pusta = żadna
-  botSigmaMs: number | null; // mecz z botem w Momencie: odchylenie tapu bota w ms
+  botSigmaMs: number | null; // mecz z botem w Momencie i Combo: odchylenie tapu bota w ms
   botTapsPerS: number | null; // mecz z botem w Szale: tempo bota
   openMomentId: number | null; // ogłoszony, jeszcze nierozstrzygnięty Moment: tylko dla niego tap się liczy
   allowed: string[]; // userId, które mogą dołączyć (matchmaker, twórca meczu z botem); pusta = każdy (wyzwanie)
@@ -136,30 +139,31 @@ const newSlot = (presence: Pres | null, side: Owner): PlayerSlot =>
 
 // Nakama (JS) wymaga, by handlery były nazwanymi funkcjami najwyższego poziomu.
 export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: string]: string }) {
-  const mode: Mode = params?.mode === 'frenzy' ? 'frenzy' : 'moment';
+  const mode = parseMode(params?.mode);
   const seed = Math.floor(Math.random() * 2 ** 31);
   const sigma = Number(params?.botSigmaMs);
   const rate = Number(params?.botTapsPerS);
   const state: State = {
     mode,
     seed,
-    board: createBoard(),
+    board: mode === 'combo' ? comboBoard() : createBoard(),
     clash: { on: false },
     phase: 'lobby',
     phaseStartTick: 0,
     fightStartTick: 0,
     fightStartMs: 0,
     lastGrowthMs: 0,
-    moments: mode === 'moment' ? schedule(seed) : [],
+    moments: mode === 'frenzy' ? [] : mode === 'combo' ? comboSchedule(seed) : schedule(seed),
     nextAnnounce: 0,
     nextResolve: 0,
     final: null,
+    streaks: [0, 0],
     players: {},
     private: params?.private === 'true',
     kind: 'ranked',
     tournament: params?.tournament === 'true',
     groupId: params?.group ?? '',
-    botSigmaMs: mode === 'moment' && sigma > 0 ? sigma : null,
+    botSigmaMs: mode !== 'frenzy' && sigma > 0 ? sigma : null,
     botTapsPerS: mode === 'frenzy' && rate > 0 ? rate : null,
     openMomentId: null,
     allowed: parseAllowed(params?.players),
@@ -310,11 +314,11 @@ export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, 
     state.lastGrowthMs = now;
   }
 
-  if (state.mode === 'moment') return loopMoment(env, d, tick, state, now);
-  return loopFrenzy(env, d, tick, state, elapsed() * 1000);
+  if (state.mode === 'frenzy') return loopFrenzy(env, d, tick, state, elapsed() * 1000);
+  return loopMoment(env, d, tick, state, now);
 }
 
-// ---------- Tryb Moment ----------
+// ---------- Tryb Moment i Combo ----------
 
 function abs(state: State, m: MomentSpec) {
   return { startAt: state.fightStartMs + m.startAt, perfectAt: state.fightStartMs + m.perfectAt };
@@ -351,8 +355,9 @@ function loopMoment(env: Env, d: nkruntime.MatchDispatcher, tick: number, state:
     // Wzrost automatyczny, wstrzymany w trakcie Momentu.
     const active = state.moments.some((m) => t >= m.startAt && t <= m.perfectAt + GRADE_WINDOWS.ok);
     if (active) state.lastGrowthMs = now;
-    while (now - state.lastGrowthMs >= GROWTH_EVERY_MS) {
-      state.lastGrowthMs += GROWTH_EVERY_MS;
+    const every = state.mode === 'combo' ? COMBO_GROWTH_EVERY_MS : GROWTH_EVERY_MS;
+    while (now - state.lastGrowthMs >= every) {
+      state.lastGrowthMs += every;
       changes.push(...grow(state.board, PLAYER_A), ...grow(state.board, PLAYER_B));
     }
   }
@@ -402,7 +407,9 @@ function resolveAndApply(d: nkruntime.MatchDispatcher, state: State, m: MomentSp
   const bySide = (side: Owner) => Object.values(state.players).find((s) => s.side === side)!;
   const a = gradeTap(spec, bySide(PLAYER_A)?.tapAt[m.id] ?? null);
   const b = gradeTap(spec, bySide(PLAYER_B)?.tapAt[m.id] ?? null);
-  const out = resolveMoment(spec, a, b);
+  const combo = state.mode === 'combo' ? resolveCombo(spec, a, b, state.streaks) : null;
+  if (combo) state.streaks = combo.streaks;
+  const out = combo ? combo.outcome : resolveMoment(spec, a, b);
   const winnerSide: Owner = out.winner === null ? 0 : out.winner === 0 ? PLAYER_A : PLAYER_B;
   // cells w wyniku: ile kratek zwycięzca faktycznie zamalował (czubek i piramida), nie siła oceny.
   const won = winnerSide ? claimMany(state.board, winnerSide, out.cells) : [];
@@ -415,6 +422,8 @@ function resolveAndApply(d: nkruntime.MatchDispatcher, state: State, m: MomentSp
     offsets: { A: a.offset, B: b.offset },
     winner: winnerSide,
     cells: won.filter(([, , o]) => o === winnerSide).length,
+    // Mnożnik, który dostanie następny PERFECT każdej strony.
+    ...(combo ? { combo: { A: comboNext(combo.streaks[0]), B: comboNext(combo.streaks[1]) } } : {}),
   });
   return winnerSide;
 }

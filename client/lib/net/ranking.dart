@@ -9,7 +9,7 @@ import 'account.dart';
 import 'nakama_service.dart';
 
 /// Leaderboard Nakamy dla trybu; te same nazwy co LEADERBOARDS w server/src/ranking.ts.
-String leaderboardFor(GameMode mode) => mode == GameMode.frenzy ? 'frenzy_points' : 'moment_points';
+String leaderboardFor(GameMode mode) => '${mode.name}_points';
 
 /// Ile rekordów listy głównej i ile sąsiadów wokół gracza pobieramy.
 const rankingTopLimit = 100;

@@ -9,12 +9,18 @@ import {
   PAIR_LIMIT,
   PAIR_WINDOW_MS,
   pairAllows,
+  parseMode,
   pointsFor,
   RankedPlayer,
   RESET_SCHEDULE,
 } from '../src/ranking';
 
 const HOUR = 60 * 60 * 1000;
+
+test('tryb: znane przechodzą, nieznany i zły typ to Moment', () => {
+  assert.deepEqual(['moment', 'frenzy', 'combo'].map(parseMode), ['moment', 'frenzy', 'combo']);
+  for (const bad of ['Combo', '', undefined, null, 1, ['combo'], 'toString']) assert.equal(parseMode(bad), 'moment');
+});
 
 test('punkty: wygrana 3, remis 1, przegrana 0 (ADR 0011)', () => {
   assert.equal(pointsFor('a', 'a'), 3);
@@ -151,6 +157,8 @@ test('tryby mają osobne tablice', () => {
   assert.equal(pts!['u-a'].total, 3);
   assert.equal(f.boards.moment_points['u-a'].score, 3);
   assert.equal(f.boards.frenzy_points['u-a'].score, 3);
+  assert.equal(awardRankedPoints(f.nk, log, 'm3', 'combo', players(), 'u-a', 3000)!['u-a'].total, 3);
+  assert.equal(f.boards.combo_points['u-a'].score, 3);
 });
 
 test('czwarty mecz pary w ciągu doby gra się bez punktów, po dobie punkty wracają', () => {
@@ -236,10 +244,11 @@ test('tablice: authoritative, malejąco, sumowanie, zerowanie raz w roku i miejs
   assert.deepEqual(calls, [
     [LEADERBOARDS.moment, true, 'descending', 'increment', RESET_SCHEDULE, null, true],
     [LEADERBOARDS.frenzy, true, 'descending', 'increment', RESET_SCHEDULE, null, true],
+    ['combo_points', true, 'descending', 'increment', RESET_SCHEDULE, null, true],
   ]);
 });
 
-test('błąd tworzenia jednej tablicy nie blokuje drugiej', () => {
+test('błąd tworzenia jednej tablicy nie blokuje pozostałych', () => {
   const made: string[] = [];
   const nk = {
     leaderboardCreate: (id: string) => {
@@ -249,6 +258,6 @@ test('błąd tworzenia jednej tablicy nie blokuje drugiej', () => {
   } as unknown as nkruntime.Nakama;
   const { log, lines } = fakeLog();
   createLeaderboards(nk, log);
-  assert.deepEqual(made, [LEADERBOARDS.frenzy]);
+  assert.deepEqual(made, [LEADERBOARDS.frenzy, 'combo_points']);
   assert.equal(lines.length, 1);
 });

@@ -26,13 +26,13 @@
 </head>
 <body>
 <div id="app">
-  <div id="top"><span class="a">You <span id="sa">1</span></span><span id="clock"></span><span class="b"><span id="sb">1</span> Bot</span></div>
+  <div id="top"><span class="a">You <span id="sa">1</span></span><span id="clock"></span><span class="b"><span id="sb">1</span> Bot <span id="botCombo"></span></span></div>
   <canvas id="board"></canvas>
   <div id="bottom"><div id="msg"></div><canvas id="tap"></canvas></div>
   <div id="menu">
     <h1 id="title">Paper Square Fighters</h1>
     <p id="info">Your territory grows on its own. When the circle closes in on the button, tap once, exactly as it touches. On a computer: space.</p>
-    <div id="mode"><label><input type="radio" name="mode" value="moment" checked>Moment</label><label><input type="radio" name="mode" value="frenzy">Frenzy</label></div>
+    <div id="mode"><label><input type="radio" name="mode" value="moment" checked>Moment</label><label><input type="radio" name="mode" value="frenzy">Frenzy</label><label><input type="radio" name="mode" value="combo">Combo</label></div>
     <button data-bot="easy">Easy bot</button>
     <button data-bot="normal">Normal bot</button>
     <button data-bot="hard">Hard bot</button>
@@ -56,6 +56,7 @@ let hiddenAt = null;
 
 const INFO = {
   moment: 'Your territory grows on its own. When the circle closes in on the button, tap once, exactly as it touches. On a computer: space.',
+  combo: 'Combo: like Moment, but PERFECTs in a row get stronger: ×1, ×2, ×4, ×8. Anything else resets it. Bigger board, faster growth. On a computer: space.',
   frenzy: 'Frenzy: tap as fast as you can, every tap is a square. Fill the page, then push your spike up the middle. 30 s; on a draw, overtime where a tap gives 2 squares. On a computer: space.',
 };
 const mode = () => document.querySelector('[name=mode]:checked').value;
@@ -63,7 +64,8 @@ let tapTimes = []; // tapy z ostatniej sekundy: licznik tapów/s w Szale
 
 function start(bot) {
   const seed = (Math.random() * 2 ** 32) >>> 0;
-  match = mode() === 'frenzy' ? new FrenzyMatch({ seed, rate: FRENZY_BOT_TAPS_PER_S[bot] }) : new Match({ seed, sigma: BOTS[bot] });
+  match = mode() === 'frenzy' ? new FrenzyMatch({ seed, rate: FRENZY_BOT_TAPS_PER_S[bot] }) : new Match({ seed, sigma: BOTS[bot], combo: mode() === 'combo' });
+  sheet = match.board;
   tapTimes = [];
   startedAt = performance.now() + COUNTDOWN_MS;
   shown = [...match.board.cells];
@@ -144,8 +146,8 @@ function frame() {
   while (queue.length && queue[0].at <= now) {
     const q = queue.shift();
     for (const [x, y, o] of q.changes) {
-      shown[y * idle.w + x] = o;
-      if (q.flash) flashes.set(y * idle.w + x, now);
+      shown[y * sheet.w + x] = o;
+      if (q.flash) flashes.set(y * sheet.w + x, now);
     }
   }
   draw(now, t);
@@ -166,14 +168,16 @@ function canvas(id) {
   return { g, w, h };
 }
 
-const idle = createBoard();
+let sheet = createBoard(); // wymiary i bazy planszy na ekranie; kratki są w shown
 
 const clock = (ms) => `0:${String(Math.max(0, Math.ceil(ms / 1000))).padStart(2, '0')}`;
 
 function draw(now, t) {
   const frenzy = match instanceof FrenzyMatch;
   const m = match && !frenzy && match.phase !== 'end' ? match.current(t) : null;
-  const cells = shown.length ? shown : idle.cells;
+  const cells = shown.length ? shown : sheet.cells;
+  const [myCombo, botCombo] = match && !frenzy ? match.multipliers : [1, 1];
+  $('botCombo').textContent = botCombo > 1 ? `×${botCombo}` : '';
   const count = (p) => cells.filter((o) => o === p).length;
   $('sa').textContent = count(PLAYER_A);
   $('sb').textContent = count(PLAYER_B);
@@ -187,14 +191,14 @@ function draw(now, t) {
 
   // Plansza
   const { g, w, h } = canvas('board');
-  const s = Math.min((w - 2) / idle.w, (h - 2) / idle.h);
-  g.translate((w - s * idle.w) / 2, (h - s * idle.h) / 2);
+  const s = Math.min((w - 2) / sheet.w, (h - 2) / sheet.h);
+  g.translate((w - s * sheet.w) / 2, (h - s * sheet.h) / 2);
   g.globalAlpha = m && t >= m.startAt ? 0.6 : 1;
   cells.forEach((o, i) => {
     if (o === EMPTY) return;
-    const x = i % idle.w;
-    const y = Math.floor(i / idle.w);
-    const base = Object.values(idle.bases).some(([bx, by]) => bx === x && by === y);
+    const x = i % sheet.w;
+    const y = Math.floor(i / sheet.w);
+    const base = Object.values(sheet.bases).some(([bx, by]) => bx === x && by === y);
     g.fillStyle = INK[o];
     g.fillRect(x * s + 2, y * s + 2, s - 4, s - 4);
     if (base) {
@@ -206,19 +210,19 @@ function draw(now, t) {
     const k = 1 - (now - at) / 400;
     if (k <= 0) { flashes.delete(i); continue; }
     g.fillStyle = `rgba(255,220,0,${k})`;
-    g.fillRect((i % idle.w) * s, Math.floor(i / idle.w) * s, s, s);
+    g.fillRect((i % sheet.w) * s, Math.floor(i / sheet.w) * s, s, s);
   }
   g.strokeStyle = '#9cc3e6';
   g.beginPath();
-  for (let x = 0; x <= idle.w; x++) { g.moveTo(x * s, 0); g.lineTo(x * s, idle.h * s); }
-  for (let y = 0; y <= idle.h; y++) { g.moveTo(0, y * s); g.lineTo(idle.w * s, y * s); }
+  for (let x = 0; x <= sheet.w; x++) { g.moveTo(x * s, 0); g.lineTo(x * s, sheet.h * s); }
+  for (let y = 0; y <= sheet.h; y++) { g.moveTo(0, y * s); g.lineTo(sheet.w * s, y * s); }
   g.stroke();
   if (match && t < 0) {
     g.fillStyle = '#222';
     g.font = `bold ${s * 4}px system-ui`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(Math.ceil(-t / 1000), (idle.w * s) / 2, (idle.h * s) / 2);
+    g.fillText(Math.ceil(-t / 1000), (sheet.w * s) / 2, (sheet.h * s) / 2);
   }
 
   // Przycisk i okrąg: idealna chwila, gdy okrąg dotyka obwódki
@@ -232,6 +236,10 @@ function draw(now, t) {
   r.strokeStyle = '#222'; r.lineWidth = 3; r.stroke();
   r.fillStyle = '#fff'; r.font = 'bold 24px system-ui'; r.textAlign = 'center'; r.textBaseline = 'middle';
   r.fillText(m?.multiplier > 1 ? 'TAP ×2' : 'TAP', c, c);
+  if (myCombo > 1) {
+    r.fillStyle = INK[1]; r.textAlign = 'right';
+    r.fillText(`×${myCombo}`, size - 4, 16); // mnożnik następnego PERFECTA
+  }
   if (m && !tapped) {
     const p = Math.max(0, (t - m.startAt) / (m.perfectAt - m.startAt));
     const max = c - 4;

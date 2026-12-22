@@ -1,13 +1,12 @@
 // Ranking grupy (ADR 0014): punkty za mecze rozegrane w grupie, osobno dla trybów, od zera co rok.
 // Punkty leżą w storage serwera, nie w leaderboardzie: leaderboard czyta każdy, a tabelę grupy tylko jej członkowie.
-import { claimPairSlot, forgetDeletedPlayers, Mode, PAIR_COLLECTION, pairKey, pointsFor, PointsBlock, PointsResult, RankedPlayer, SYSTEM_USER_ID } from './ranking';
+import { claimPairSlot, forgetDeletedPlayers, Mode, MODES, PAIR_COLLECTION, pairKey, pointsFor, PointsBlock, PointsResult, RankedPlayer, SYSTEM_USER_ID } from './ranking';
 
 /** Ta sama para dostaje punkty najwyżej za tyle meczów na dobę, osobno w każdej grupie i trybie. */
 export const GROUP_PAIR_LIMIT = 5;
 /** Premia za wygranie turnieju w grupie (ADR 0015). */
 export const TOURNAMENT_BONUS = 3;
 export const GROUP_POINTS_COLLECTION = 'group_points';
-const MODES: Mode[] = ['moment', 'frenzy'];
 /** Ponowienia zapisu, gdy inny mecz tej grupy kończy się w tej samej chwili. */
 const WRITE_RETRIES = 10;
 

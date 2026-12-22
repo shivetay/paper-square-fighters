@@ -132,7 +132,8 @@ class NakamaGroups implements GroupsSource {
       ranking: {
         for (final mode in GameMode.values)
           mode: [
-            for (final r in ((b['ranking'] as Map)[mode.name] as List).cast<Map<String, dynamic>>())
+            // Starszy serwer nie zna trybu Combo.
+            for (final r in ((b['ranking'] as Map)[mode.name] as List? ?? const []).cast<Map<String, dynamic>>())
               GroupScore(
                   userId: r['userId'] as String, points: (r['points'] as num).toInt(), wins: (r['wins'] as num).toInt()),
           ],

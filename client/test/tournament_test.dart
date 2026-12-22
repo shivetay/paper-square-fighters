@@ -18,10 +18,11 @@ Tournament cup({
   List<List<TournamentPair>> rounds = const [],
   String creator = 'me',
   String? champion,
+  GameMode mode = GameMode.frenzy,
 }) =>
     Tournament(
         id: 't1',
-        mode: GameMode.frenzy,
+        mode: mode,
         creator: creator,
         players: players,
         rounds: rounds,
@@ -92,7 +93,19 @@ void main() {
     await open(tester, s);
     await tapLabel(tester, 'Frenzy');
     await tapLabel(tester, 'New tournament');
-    expect(s.calls, ['create:frenzy']);
+    await tapLabel(tester, 'Combo');
+    await tapLabel(tester, 'New tournament');
+    expect(s.calls, ['create:frenzy', 'create:combo']);
+    await close(tester);
+  });
+
+  testWidgets('turniej Combo: nazwa trybu w poczekalni, a mecz otwiera się w trybie Combo', (tester) async {
+    final s = FakeTournaments(all(current: cup(mode: GameMode.combo)));
+    await open(tester, s);
+    expect(find.textContaining('Combo · 4/'), findsOneWidget);
+    s.state = all(current: cup(mode: GameMode.combo, rounds: [semi]));
+    await refresh(tester);
+    expect(opened, ['m-1:combo']);
     await close(tester);
   });
 

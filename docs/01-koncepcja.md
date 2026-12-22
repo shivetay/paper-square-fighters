@@ -10,8 +10,9 @@ Pojedynek 1v1 na kartce w kratkę: twoje kratki same rosną w stronę przeciwnik
 |---|---|---|
 | **Moment** (tryb główny) | Pojedyncze tapy w kluczowych momentach. Liczy się wyczucie czasu, nie szybkość palca | Wersja 1 |
 | **Szał** (tryb alternatywny) | Ciągłe tapowanie: gracze wypełniają kartkę, potem przepychają szpicę na środku. Wygrywa szybszy palec | Etap 1 (w toku), ranking punktowy od etapu 2 ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md), [ADR 0020](adr/0020-szal-wypelnianie-i-szpica.md)) |
+| **Combo** (tryb trzeci) | Moment z serią PERFECT: kolejne PERFECT-y mnożą siłę, plansza A3 | Etap 1, z rankingiem punktowym ([ADR 0019](adr/0019-tryb-combo.md)) |
 
-Dalej opisany jest tryb Moment. Zasady Szału są w sekcji [Tryb Szał](#tryb-szał).
+Dalej opisany jest tryb Moment. Zasady Szału są w sekcji [Tryb Szał](#tryb-szał), a Combo w sekcji [Tryb Combo](#tryb-combo).
 
 ## Filary
 
@@ -24,6 +25,7 @@ Dalej opisany jest tryb Moment. Zasady Szału są w sekcji [Tryb Szał](#tryb-sz
 ## Plansza
 
 - Siatka **13 × 18** kratek: blisko proporcji kartki A4, pionowo, pod telefon. Szerokość nieparzysta, żeby bazy stały na środku.
+- W trybie Combo plansza to **A3: 19 × 26** kratek ([ADR 0019](adr/0019-tryb-combo.md)). Moment i Szał zostają na 13 × 18.
 - Gracz A ma bazę na środku dolnego rzędu, gracz B na środku górnego.
 - Każdy widzi planszę ze swojej perspektywy: swoja baza zawsze na dole.
 - Przycisk TAP w prawym dolnym rogu (dla leworęcznych lustrzanie, opcja w ustawieniach).
@@ -43,7 +45,7 @@ W trybie Szał przebieg jest inny: bez Momentów i wzrostu, z dogrywką 15 s tyl
 
 ## Wzrost automatyczny
 
-- Teren obu graczy rośnie sam, **1 kratka co 0,6 s**, w tym samym rytmie dla obu.
+- Teren obu graczy rośnie sam, **1 kratka co 0,6 s**, w tym samym rytmie dla obu. W trybie Combo: **co 0,3 s** ([ADR 0019](adr/0019-tryb-combo.md)).
 - Kratka wybierana jest według [reguły wyboru kratki](#reguła-wyboru-kratki).
 - Teren rośnie rzędami od bazy, od środka na boki. Przy obecnym tempie w meczu wypełniają się około 3 rzędy z każdej strony, resztę kartki zdobywają Momenty.
 - Gdy fronty się spotkają, stają. Ruszyć je mogą tylko Momenty.
@@ -69,7 +71,7 @@ Moment to kluczowa chwila, w której gracz oddaje jeden tap.
 
 Każdy tap poza Momentem jest ignorowany, bez kary. Kara grozi tylko za falstart w trakcie zapowiedzi, żeby nie opłacało się tapać na ślepo.
 
-W 30-sekundowej walce wypada **6–7 Momentów**. Ostatni Moment przed końcem walki to **Moment Finałowy** z podwójną siłą: daje szansę na odwrócenie wyniku.
+W 30-sekundowej walce wypada **6–7 Momentów**. Ostatni Moment przed końcem walki to **Moment Finałowy** z podwójną siłą: daje szansę na odwrócenie wyniku. W trybie Combo Moment Finałowy nie ma podwójnej siły ([ADR 0019](adr/0019-tryb-combo.md)).
 
 ### Wariacje do sprawdzenia w prototypie
 
@@ -134,9 +136,9 @@ Kratka zabrana przeciwnikowi zmienia kolor od razu. Jeśli przez to fragment ter
 
 | Tryb | Opis | Ranking |
 |---|---|---|
-| Szybki mecz | Matchmaking z pierwszym wolnym rywalem. Przełącznik „Moment / Szał” w menu | Tak: roczna tablica punktów, osobna dla Momentu i Szału ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)) |
+| Szybki mecz | Matchmaking z pierwszym wolnym rywalem. Przełącznik „Moment / Szał / Combo” w menu | Tak: roczna tablica punktów, osobna dla Momentu, Szału i Combo ([ADR 0011](adr/0011-ranking-punktowy-roczny.md), [ADR 0019](adr/0019-tryb-combo.md)) |
 | Wyzwanie | Prywatny mecz przez link lub z listy znajomych | Nie (osobny bilans z każdym znajomym) |
-| Trening | Bot o regulowanej precyzji, offline. Przełącznik „Moment / Szał” w menu | Nie |
+| Trening | Bot o regulowanej precyzji, offline. Przełącznik „Moment / Szał / Combo” w menu | Nie |
 
 Gdy w kolejce nikogo nie ma przez 10 s, gracz dostaje bota o precyzji dopasowanej do jego poziomu (sposób doboru do ustalenia), wyraźnie oznaczonego jako bot. Mecze z botem nie wpływają na ranking.
 
@@ -157,6 +159,18 @@ Alternatywny tryb z ciągłym tapowaniem, wygrywa szybszy palec. Zasady: [ADR 00
 ### Wariacje do sprawdzenia w prototypie (Szał)
 
 - Zmienny koszt tapu (np. każdy kolejny tap w tym samym oknie kosztuje więcej). Odłożone, do sprawdzenia przed wdrożeniem.
+
+## Tryb Combo
+
+Trzeci tryb, oparty na Momencie: te same progi ocen, siły, harmonogram, 30 s walki, Finał przy remisie i falstart +1 jak w [trybie Moment](#moment). Zasady: [ADR 0019](adr/0019-tryb-combo.md).
+
+- **Seria PERFECT:** pierwszy PERFECT w serii mnoży siłę x1, drugi x2, trzeci x4, czwarty i kolejne x8 (limit). Każda inna ocena albo brak tapu zeruje serię.
+- **Własna seria:** serię liczy się z własnych PERFECT-ów. Własny PERFECT podtrzymuje serię, nawet gdy rywal trafił dokładniej. Kratki dostaje tylko zwycięzca Momentu.
+- **Mnożnik:** działa na siłę zwycięzcy, czyli na to, jak daleko idzie czubek; piramida pod nim jak w Momencie. Przy tej samej ocenie najpierw −1 siły, potem mnożnik. Bonus za falstart bez mnożnika.
+- **Moment Finałowy:** bez własnego x2.
+- **Plansza:** A3, 19 × 26 kratek. Wzrost co 0,3 s zamiast 0,6 s.
+- **Ekran:** przy przycisku TAP mnożnik następnego PERFECT gracza, przy awatarze rywala jego mnożnik.
+- **Ranking:** tablica `combo_points` (3/1/0 punktów, osobna od Momentu i Szału). Mecze z botem nie wpływają na ranking.
 
 ## Czego świadomie nie robimy
 
