@@ -10,12 +10,15 @@ import 'ads/ad_banner.dart';
 import 'feedback/game_feedback.dart';
 import 'game/board.dart';
 import 'game/moment.dart' show Grade, TapResult, describeMoment;
+import 'net/account.dart';
 import 'net/device_id.dart';
+import 'net/energy.dart';
 import 'net/nakama_service.dart';
 import 'net/ranking.dart';
 import 'ui/avatars.dart';
 import 'ui/board_view.dart';
 import 'ui/countdown.dart';
+import 'ui/energy.dart';
 import 'ui/frenzy_hud.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
@@ -106,6 +109,8 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
         setState(() => status = 'They have 15 s to join');
         await net.joinExisting(tournamentMatch);
       }
+    } on QueueRefused {
+      await _onNoEnergy();
     } catch (e) {
       // Graczowi bez adresu serwera i treści wyjątku; szczegóły tylko w konsoli buildu debug.
       if (kDebugMode) debugPrint('Nakama: $e');
@@ -122,6 +127,14 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     setState(() => status = text);
     await net.findMatch(mode: widget.mode);
     if (mounted && phase == 'lobby') setState(() => status = 'Opponent found, starting soon');
+  }
+
+  /// Bez energii (ADR 0017) nie ma szukania rywala: kartka ze stanem i powrót do menu.
+  Future<void> _onNoEnergy() async {
+    if (!mounted) return;
+    setState(() => status = '');
+    await showEnergyPage(context, NakamaEnergy(NakamaApi(widget.host, appDeviceId.get)));
+    if (mounted) Navigator.pop(context);
   }
 
   void _onReady() {
@@ -145,6 +158,8 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       phase = 'lobby';
       try {
         await _search('Opponent did not confirm, still searching');
+      } on QueueRefused {
+        await _onNoEnergy();
       } catch (e) {
         if (kDebugMode) debugPrint('Nakama: $e');
         if (mounted) Navigator.pop(context);

@@ -48,7 +48,7 @@ try {
   # Klient na telefonie w tej samej sieci łączy się z IP tego komputera, port 7350.
   & $nakama --name nakama1 --database.address $db --data_dir (Join-Path $local 'nakama-data') `
     --runtime.path (Join-Path $root 'server\build') --runtime.js_entrypoint index.js --logger.level INFO --matchmaker.interval_sec 2 `
-    @google --runtime.env GOOGLE_LOGIN=on
+    @google --runtime.env GOOGLE_LOGIN=on --runtime.env ENERGY=on
 } finally {
   & (Join-Path $pg 'pg_ctl.exe') -D $data -m fast stop
 }

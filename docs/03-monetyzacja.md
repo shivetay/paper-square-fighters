@@ -2,7 +2,9 @@
 
 ## Zasada nadrzędna
 
-**Za pieniądze kupujesz wygląd, nigdy przewagę.** Gra obiecuje uczciwy pojedynek wyczucia. Każdy zakup wpływający na wynik zabija ranking, a ranking to główny powód, żeby grać.
+**Za pieniądze kupujesz wygląd, nigdy przewagę w pojedynku.** Gra obiecuje uczciwy pojedynek wyczucia. Każdy zakup wpływający na wynik zabija ranking, a ranking to główny powód, żeby grać.
+
+Jeden wyjątek z górną granicą: energia ([ADR 0017](adr/0017-energia.md)). Dokupiona daje więcej meczów rankingowych, więc pośrednio pomaga w rankingu. Dlatego ma dzienny limit: 5 reklam i 1 pakiet.
 
 ## Rekomendowany model: hybryda kosmetyki + reklamy nagradzane
 
@@ -10,6 +12,7 @@
 |---|---|---|
 | Kosmetyki (IAP) | Główne źródło przychodu od zaangażowanych graczy | 1 |
 | Reklamy nagradzane (opt-in) | Przychód od większości, która nic nie kupi | 1 |
+| Energia (reklama nagradzana albo IAP) | Więcej szybkich meczów po zużyciu 25; [ADR 0017](adr/0017-energia.md) | 2 |
 | „Bez reklam” (IAP) | Prosty zakup dla osób, które nie lubią reklam | 2 |
 | Karnet sezonowy | Dopiero przy stabilnej bazie graczy. Zależy od sezonów, których ranking nie ma ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)); wymaga nowej decyzji | Później |
 | Banery | Tylko menu, profil, szukanie rywala i kartka wyniku ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)); w meczu **nie** | 3 |
@@ -48,6 +51,7 @@ Uwagi projektowe:
 
 | Produkt | PLN | USD |
 |---|---|---|
+| Energia: 25 sztuk, najwyżej 1 pakiet dziennie | 4,99 zł | do ustalenia |
 | Edytor kolorów (na zawsze) | 9,99 zł | 2,99 |
 | Pakiet narzędzi (5 narzędzi) | 14,99 zł | 3,99 |
 | Pakiet awatarów / stempli | 7,99 zł | 1,99 |
@@ -70,8 +74,9 @@ Miejsca:
 1. **Skrzynka dnia:** obejrzyj reklamę, odbierz losowy kosmetyk lub Kredki. Raz dziennie lub do 3 razy dziennie.
 2. **Przymierz przed zakupem:** obejrzyj reklamę, używaj płatnego narzędzia przez 3 mecze. Dobrze napędza sprzedaż.
 3. **Podwójne Kredki po meczu** (jeśli wprowadzimy walutę).
+4. **Energia:** 2 za reklamę, do 5 reklam dziennie ([ADR 0017](adr/0017-energia.md)).
 
-Nigdy: reklama za coś, co wpływa na wynik czy ranking (np. „ochrona przed spadkiem rankingu”).
+Nigdy: reklama za coś, co wpływa na wynik meczu albo wprost na punkty rankingu (np. „ochrona przed spadkiem rankingu”).
 
 Nagrodę przyznaje serwer: Google wywołuje endpoint Nakamy (SSV), a serwer sprawdza podpis przed przyznaniem nagrody. Plik `app-ads.txt` leży na domenie gry ([ADR 0004](adr/0004-platnosci-sklepy-i-reklamy-ssv.md)).
 

@@ -1,5 +1,6 @@
 // Punkt wejścia modułu Nakamy.
 // Nakama (JS) wymaga, by każdy rejestrowany handler był nazwaną funkcją najwyższego poziomu.
+import { beforeMatchmakerAdd, rpcGetEnergy } from './energy';
 import { FRENZY_BOT_TAPS_PER_S } from './frenzy';
 import { rpcLinkGoogle, rpcSwitchToGoogle } from './google';
 import {
@@ -103,6 +104,10 @@ function InitModule(
     matchTerminate,
   });
   initializer.registerMatchmakerMatched(onMatchmakerMatched);
+  initializer.registerRtBefore('MatchmakerAdd', beforeMatchmakerAdd);
+  // Kolejka drużynowa prowadzi do tych samych meczów, a omijałaby sprawdzenie energii (ADR 0017).
+  initializer.registerRtBefore('PartyMatchmakerAdd', rejectRequest);
+  initializer.registerRpc('get_energy', rpcGetEnergy);
   initializer.registerRpc('create_challenge', rpcCreateChallenge);
   initializer.registerRpc('create_bot_match', rpcCreateBotMatch);
   initializer.registerRpc('get_profile', rpcGetProfile);
@@ -125,6 +130,9 @@ function InitModule(
   // Profil i usuwanie konta tylko przez RPC powyżej: wbudowane API ominęłoby filtr nicków i czyszczenie danych.
   initializer.registerBeforeUpdateAccount(rejectRequest);
   initializer.registerBeforeDeleteAccount(rejectDeleteAccount);
+  // Storage zapisuje tylko serwer. Bez tego gracz sam utworzyłby swój rekord, np. z energią 999.
+  initializer.registerBeforeWriteStorageObjects(rejectRequest);
+  initializer.registerBeforeDeleteStorageObjects(rejectRequest);
   // Te listy oddają każdemu identyfikator konta Google gracza. Nicki daje RPC get_nicks.
   initializer.registerBeforeGetUsers(rejectRequest);
   initializer.registerBeforeListFriends(rejectRequest);

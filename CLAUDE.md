@@ -26,8 +26,9 @@ uruchomienia są w `README.md`, mapa kodu w `AGENTS.md`. Tu są zasady, których
 3. **Determinizm.** Harmonogram Momentów i plansza wynikają z ziarna meczu i tapów. Losowość
    w zasadach idzie przez `rng(seed)` z `moment.ts`, nie przez `Math.random()`. Wyjątek: precyzja
    bota i wybór ziarna w `matchInit`.
-4. **Uczciwość gry.** Bez ulepszeń, power-upów i przewagi za pieniądze. Monetyzacja to tylko
-   kosmetyki i reklamy nagradzane (`docs/03-monetyzacja.md`). Mecze z botem nie wpływają na ranking.
+4. **Uczciwość gry.** Bez ulepszeń, power-upów i przewagi w meczu za pieniądze. Monetyzacja to tylko
+   kosmetyki, reklamy (`docs/03-monetyzacja.md`) i energia z dziennym limitem dokupowania
+   ([ADR 0017](docs/adr/0017-energia.md)). Mecze z botem nie wpływają na ranking.
 5. **Pracuj etapami** z `docs/04-roadmapa.md`. Jeden etap albo jedna poprawka to jedna spójna zmiana.
    Po etapie zaktualizuj sekcję „Status” w `README.md`. Nie zaczynaj kolejnego etapu bez zgody.
 
