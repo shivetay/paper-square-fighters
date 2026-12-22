@@ -143,9 +143,49 @@ void main() {
     expect(find.bySemanticsLabel('Nick_me against Nick_ala, Nick_ala won, 40 : 61'), findsOneWidget);
     expect(find.bySemanticsLabel('Nick_olek against Former player, Nick_olek won, the opponent did not come'),
         findsOneWidget);
-    expect(find.text('Straight to the next round: Nick_iga'), findsOneWidget);
+expect(find.bySemanticsLabel('Nick_ala against Nick_olek, Nick_ala won, 50 : 50, decided by lot'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('straight to')), findsNothing, reason: 'wolny los od razu w drugiej rundzie');
     expect(find.text('Final'), findsOneWidget);
     expect(opened, isEmpty);
+    await close(tester);
+  });
+
+  testWidgets('drabinka: przyszłe mecze są pustymi polami, a gracze kolejnej rundy stoją między swoimi parami', (tester) async {
+    final ten = [
+      const TournamentPair(a: 'me', b: 'ala', winner: 'me', end: PairEnd.match, score: (9, 8)),
+      const TournamentPair(a: 'olek', b: 'iga'),
+      for (var i = 0; i < 6; i++) TournamentPair(a: 'p$i', winner: 'p$i', end: PairEnd.bye),
+    ];
+    final s = FakeTournaments(all(current: cup(creator: 'ala', rounds: [ten])));
+    await open(tester, s);
+    expect(find.bySemanticsLabel(RegExp('^Match to come')), findsNWidgets(4 + 2 + 1));
+    expect(find.bySemanticsLabel('Match to come: Nick_me'), findsOneWidget);
+    expect(find.bySemanticsLabel('Match to come: Former player and Former player'), findsNWidgets(3), reason: 'wolny los widać od razu');
+    for (final title in ['First round', 'Quarterfinals', 'Semifinals', 'Final']) {
+      expect(find.text(title), findsOneWidget);
+    }
+    // Druga runda: para bez zwycięzcy odpada, więc kolejni przesuwają się i nic na siebie nie nachodzi.
+    s.state = all(current: cup(creator: 'ala', rounds: [
+      [ten[0], const TournamentPair(a: 'olek', b: 'iga', end: PairEnd.noShow), ...ten.skip(2)],
+      const [
+        TournamentPair(a: 'me', b: 'p0'),
+        TournamentPair(a: 'p1', b: 'p2'),
+        TournamentPair(a: 'p3', b: 'p4'),
+        TournamentPair(a: 'p5', winner: 'p5', end: PairEnd.bye),
+      ],
+    ]));
+    await refresh(tester);
+    final boxes = [
+      find.bySemanticsLabel(RegExp('^Nick_me against Former')),
+      find.bySemanticsLabel(RegExp('^Former player against')).first,
+      find.bySemanticsLabel(RegExp('^Former player against')).last,
+      find.bySemanticsLabel(RegExp('straight to')),
+    ].map(tester.getRect).toList();
+    for (var i = 1; i < boxes.length; i++) {
+      expect(boxes[i].top, greaterThan(boxes[i - 1].bottom));
+      expect(boxes[i].left, boxes[0].left);
+    }
+    expect(tester.takeException(), isNull);
     await close(tester);
   });
 

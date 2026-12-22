@@ -41,7 +41,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/ranking_screen.dart` | Ekran rankingu: rok, zakładki Moment / Frenzy, top 100, własna pozycja |
 | `client/lib/net/groups.dart` | RPC grup |
 | `client/lib/groups_screen.dart`, `group_screen.dart` | Lista grup i ekran grupy; kartki z pytaniami w `ui/group_notes.dart` |
-| `client/lib/tournament_screen.dart`, `net/tournament.dart` | Turniej: poczekalnia, drabinka odświeżana co 2 s, samo wejście do swojego meczu |
+| `client/lib/tournament_screen.dart`, `net/tournament.dart` | Turniej: poczekalnia, drabinka odświeżana co 2 s, samo wejście do swojego meczu; rysunek drabinki w `ui/bracket.dart` |
 | `client/lib/online_screen.dart` | Ekran meczu online (stan tylko z serwera) |
 | `client/lib/training_screen.dart` | Trening offline z botem w telefonie |
 | `client/lib/frenzy_training_screen.dart` | Trening offline w trybie Szał |

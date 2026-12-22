@@ -10,6 +10,7 @@ import 'feedback/game_feedback.dart';
 import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
 import 'net/tournament.dart';
+import 'ui/bracket.dart';
 import 'ui/group_notes.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
@@ -250,7 +251,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
           child: InkButton(label: 'Enter match', primary: true, width: 200, seed: 101, onPressed: () => _play(matchId)),
         ),
       ],
-      ..._bracket(t),
+      _bracket(t),
     ];
   }
 
@@ -272,23 +273,14 @@ class _TournamentScreenState extends State<TournamentScreen> {
           ),
         ],
       ),
-      ..._bracket(t),
+      _bracket(t),
     ];
   }
 
-  /// Rundy od ostatniej: najnowsza jest od razu widoczna.
-  List<Widget> _bracket(Tournament t) => [
-        for (final round in t.rounds.reversed) ...[
-          const SizedBox(height: 16),
-          _Heading(switch (round.length) { 1 => 'Final', 2 => 'Semifinals', <= 4 => 'Quarterfinals', _ => 'First round' }),
-          for (final p in round)
-            if (p.b != null) _PairRow(pair: p, all: _all, me: widget.source.userId),
-          if (round.any((p) => p.b == null))
-            Text(
-                'Straight to the next round: ${[for (final p in round) if (p.b == null) _all.nick(p.a)].join(', ')}',
-                style: hand(18, color: pencil)),
-        ],
-      ];
+  Widget _bracket(Tournament t) => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: BracketView(key: ValueKey(t.id), tournament: t, nick: _all.nick, me: widget.source.userId),
+      );
 }
 
 String _modeName(GameMode mode) => mode == GameMode.moment ? 'Moment' : 'Frenzy';
@@ -310,66 +302,4 @@ class _PointsRule extends StatelessWidget {
   Widget build(BuildContext context) => Text(
       'Every match won gives 3 points in the group table. With $tournamentBonusPlayers or more players the winner gets 3 more.',
       style: hand(18, color: pencil));
-}
-
-/// Para: przegrany jest przekreślony, żeby wyniku nie pokazywał tylko kolor. Własna para jest zakreślona.
-class _PairRow extends StatelessWidget {
-  const _PairRow({required this.pair, required this.all, required this.me});
-
-  final TournamentPair pair;
-  final Tournaments all;
-  final String? me;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = pair;
-    final score = p.score;
-    final middle = p.end == null ? 'vs' : (score == null ? '–' : '${score.$1} : ${score.$2}');
-    final note = switch (p.end) {
-      PairEnd.noShow => p.winner == null ? 'nobody came' : 'the opponent did not come',
-      PairEnd.lots => 'two draws, decided by lot',
-      _ => null,
-    };
-    Widget name(String id, TextAlign align) {
-      final out = p.end != null && p.winner != id;
-      return Expanded(
-        child: Text(all.nick(id),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: align,
-            style: hand(22, color: out ? pencil : (id == me ? inkA : Colors.black87))
-                .copyWith(decoration: out ? TextDecoration.lineThrough : null)),
-      );
-    }
-
-    final winner = p.winner;
-    return Semantics(
-      label: '${all.nick(p.a)} against ${all.nick(p.b!)}, '
-          '${p.end == null ? 'playing' : winner == null ? 'no winner' : '${all.nick(winner)} won'}'
-          '${score == null ? '' : ', $middle'}${note == null ? '' : ', $note'}',
-      excludeSemantics: true,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        decoration: p.has(me)
-            ? BoxDecoration(color: marker.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(6))
-            : null,
-        child: Column(
-          children: [
-            Row(
-              children: [
-                name(p.a, TextAlign.left),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(middle, style: hand(20, color: pencil)),
-                ),
-                name(p.b!, TextAlign.right),
-              ],
-            ),
-            if (note != null) Text(note, style: hand(16, color: pencil)),
-          ],
-        ),
-      ),
-    );
-  }
 }
