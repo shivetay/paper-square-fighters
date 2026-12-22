@@ -20,7 +20,7 @@ telefonie. Gra jest od 13 lat, a w Polsce samodzielnie zgadza się na przetwarza
 - **Reklamy są tylko niespersonalizowane**, także za zgodą gracza.
 - **Zmiana zgody:** „Ad privacy” w ustawieniach, widoczne tam, gdzie wymaga tego prawo.
 - **„Privacy Policy” i „Terms of Service”** w ustawieniach otwierają w przeglądarce stronę gry
-  (repo `paper-fighters-lp`). Adres jest w `client/lib/legal_links.dart`, tymczasowy do czasu kupienia domeny.
+  (repo `paper-fighters-lp`). Adres jest w `client/lib/legal_links.dart`.
 
 ## Rozważane opcje
 

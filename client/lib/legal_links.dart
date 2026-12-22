@@ -1,6 +1,6 @@
-// Strony prawne gry (repo paper-fighters-lp). Adres tymczasowy do czasu kupienia domeny.
+// Strony prawne gry (repo paper-fighters-lp).
 
-const _site = 'https://paper-fighters-lp.vercel.app';
+const _site = 'https://paperfighters.com';
 
 final privacyPolicyUrl = Uri.parse('$_site/privacy');
 final termsUrl = Uri.parse('$_site/terms');
