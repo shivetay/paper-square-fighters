@@ -50,9 +50,11 @@ const semi = [
 
 void main() {
   final opened = <String>[];
+  final awake = <bool>[]; // przełączenia blokady wygaszania ekranu
 
   Future<void> open(WidgetTester tester, FakeTournaments source) async {
     opened.clear();
+    awake.clear();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(400, 1200);
     addTearDown(tester.view.reset);
@@ -61,6 +63,7 @@ void main() {
         source: source,
         groupId: 'g1',
         initial: source.state,
+        keepScreenOn: (on) async => awake.add(on),
         match: (id, mode) {
           if (!opened.contains('$id:${mode.name}')) opened.add('$id:${mode.name}');
           return Builder(
@@ -110,6 +113,27 @@ void main() {
     await tapLabel(tester, 'Start');
     expect(s.calls.last, 'start:moment');
     await close(tester);
+  });
+
+  testWidgets('ekran nie gaśnie tylko graczowi, który czeka albo jeszcze gra', (tester) async {
+    final s = FakeTournaments(all(current: cup(creator: 'ala', players: ['ala', 'olek', 'iga'])));
+    await open(tester, s);
+    expect(awake, isEmpty, reason: 'gracz jeszcze nie dołączył');
+    s.state = all(current: cup());
+    await refresh(tester);
+    expect(awake, [true]);
+    const lost = [
+      TournamentPair(a: 'me', b: 'ala', winner: 'ala', end: PairEnd.match, score: (1, 2)),
+      TournamentPair(a: 'olek', b: 'iga'),
+    ];
+    s.state = all(current: cup(rounds: [lost]));
+    await refresh(tester);
+    expect(awake, [true, false], reason: 'odpadł');
+    await close(tester);
+    expect(awake, [true, false]);
+    await open(tester, FakeTournaments(all(current: cup())));
+    await close(tester);
+    expect(awake, [true, false], reason: 'wyjście z ekranu zwalnia blokadę');
   });
 
   testWidgets('do swojego meczu wchodzi samo raz, po wyjściu zostaje przycisk', (tester) async {
@@ -186,6 +210,14 @@ expect(find.bySemanticsLabel('Nick_ala against Nick_olek, Nick_ala won, 50 : 50,
       expect(boxes[i].left, boxes[0].left);
     }
     expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('3 graczy: mecz i wolny los to półfinały', (tester) async {
+    const round = [TournamentPair(a: 'me', b: 'ala'), TournamentPair(a: 'olek', winner: 'olek', end: PairEnd.bye)];
+    await open(tester, FakeTournaments(all(current: cup(rounds: const [round]))));
+    expect(find.text('Semifinals'), findsOneWidget);
+    expect(find.text('Quarterfinals'), findsNothing);
     await close(tester);
   });
 

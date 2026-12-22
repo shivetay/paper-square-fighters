@@ -14,7 +14,8 @@ Właściciel chce turnieju z drabinką dla całej grupy (do 10 graczy). Wyzwania
 - **Na żywo:** wszyscy grają od razu, turniej trwa około 5 minut.
 - **Poczekalnia:** turniej zakłada dowolny członek i wybiera tryb. Zaczyna zakładający, od 3 graczy. W grupie jest
   jeden turniej naraz, poczekalnia wygasa po 10 minutach.
-- **Drabinkę losuje serwer.** Wolne losy są tylko w pierwszej rundzie, tyle, żeby dalej została potęga dwójki.
+- **Drabinkę losuje serwer.** Wolne losy są w pierwszej rundzie, tyle, żeby dalej została potęga dwójki. Później
+  wolny los zdarza się tylko wtedy, gdy w jakiejś parze odpadli obaj i liczba graczy jest nieparzysta.
   Przegrany odpada, bez meczu o 3. miejsce. Następna runda rusza, gdy skończą się wszystkie mecze bieżącej.
 - **Remis:** powtórka bez punktów, po drugim remisie awansuje osoba wylosowana przez serwer.
 - **Nieobecny:** kto nie wejdzie do meczu w 15 s, odpada, a rywal awansuje bez punktów. Gdy nie wejdzie nikt, odpadają
@@ -35,8 +36,10 @@ Właściciel chce turnieju z drabinką dla całej grupy (do 10 graczy). Wyzwania
 
 - Mecz pary to zwykły mecz z parametrami `group` i `tournament`; sam zgłasza wynik na koniec.
 - Restart serwera kasuje mecze, więc przerywa turniej. Zdobyte punkty zostają.
-- Kto zablokuje telefon albo wyjdzie z ekranu turnieju, może przegapić mecz. Niegaszenie ekranu wymaga nowej zależności.
+- Ekran nie gaśnie graczowi, który czeka na mecz albo gra (`wakelock_plus`, bez uprawnień aplikacji). Kto sam zablokuje
+  telefon albo wyjdzie z ekranu turnieju, może przegapić mecz.
 - Po wyjściu z grupy albo usunięciu konta identyfikator gracza znika z drabinek; zostaje „Former player”.
+  Gdy ktoś taki wygra trwający mecz, wynik zostaje, ale do następnej rundy nikt z tej pary nie przechodzi.
 
 ## Dotknięte dokumenty
 

@@ -56,6 +56,11 @@ class Tournament {
 
   bool get waiting => rounds.isEmpty;
 
+  /// Czy ten gracz czeka w poczekalni albo jeszcze nie odpadł.
+  bool stillIn(String? userId) => waiting
+      ? players.contains(userId)
+      : rounds.last.any((p) => p.has(userId) && (p.end == null || p.winner == userId));
+
   /// Mecz, w którym ten gracz ma teraz zagrać.
   String? matchFor(String? userId) =>
       waiting ? null : rounds.last.where((p) => p.end == null && p.has(userId)).firstOrNull?.matchId;

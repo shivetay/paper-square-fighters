@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'feedback/game_feedback.dart';
 import 'net/groups.dart';
@@ -18,6 +19,15 @@ import 'ui/painters.dart';
 /// Ekran meczu turniejowego; menu podaje adres serwera i awatar.
 typedef MatchScreenBuilder = Widget Function(String matchId, GameMode mode);
 
+/// Ekran nie gaśnie, gdy [on]. Bez wsparcia platformy turniej działa dalej, tylko ekran może zgasnąć.
+Future<void> _keepScreenOn(bool on) async {
+  try {
+    await WakelockPlus.toggle(enable: on);
+  } catch (e) {
+    if (kDebugMode) debugPrint('Wakelock: $e');
+  }
+}
+
 class TournamentScreen extends StatefulWidget {
   const TournamentScreen(
       {super.key,
@@ -25,7 +35,8 @@ class TournamentScreen extends StatefulWidget {
       required this.groupId,
       required this.initial,
       required this.match,
-      this.mode = GameMode.moment});
+      this.mode = GameMode.moment,
+      this.keepScreenOn = _keepScreenOn});
 
   final GroupsSource source;
   final String groupId;
@@ -34,6 +45,9 @@ class TournamentScreen extends StatefulWidget {
 
   /// Tryb nowego turnieju na starcie.
   final GameMode mode;
+
+  /// Blokada wygaszania ekranu; podmieniana w testach.
+  final Future<void> Function(bool on) keepScreenOn;
 
   static const refreshEvery = Duration(seconds: 2);
 
@@ -49,18 +63,21 @@ class _TournamentScreenState extends State<TournamentScreen> {
   bool _away = false; // gracz jest w meczu albo czyta kartkę
   bool _offline = false;
   bool _interrupted = false; // turniej zniknął bez wyniku
+  bool _awake = false; // ekran nie gaśnie, dopóki gracz czeka na mecz albo gra
   String? _entered; // mecz, do którego ekran już raz wszedł sam
 
   @override
   void initState() {
     super.initState();
     _timer; // start odświeżania
+    _updateAwake();
     WidgetsBinding.instance.addPostFrameCallback((_) => _enterMyMatch());
   }
 
   @override
   void dispose() {
     _timer.cancel();
+    if (_awake) widget.keepScreenOn(false);
     super.dispose();
   }
 
@@ -92,6 +109,15 @@ class _TournamentScreenState extends State<TournamentScreen> {
       }
       _all = all;
     });
+    _updateAwake();
+  }
+
+  /// Zgaszony ekran zatrzymuje aplikację, a na wejście do meczu jest tylko 15 s.
+  void _updateAwake() {
+    final awake = _all.current?.stillIn(widget.source.userId) ?? false;
+    if (awake == _awake) return;
+    _awake = awake;
+    widget.keepScreenOn(awake);
   }
 
   Future<void> _refused(GroupError error) async {
@@ -231,11 +257,10 @@ class _TournamentScreenState extends State<TournamentScreen> {
   List<Widget> _running(Tournament t) {
     final me = widget.source.userId;
     final matchId = t.matchFor(me);
-    final playing = t.rounds.last.any((p) => p.has(me) && (p.end == null || p.winner == me));
     final String text;
     if (matchId != null) {
       text = 'Your match is waiting!';
-    } else if (playing) {
+    } else if (t.stillIn(me)) {
       text = 'You are through. Keep this screen open, the next match starts by itself.';
     } else if (t.players.contains(me)) {
       text = 'You are out. The bracket updates by itself.';
@@ -267,7 +292,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
           Expanded(
             child: Text(
                 champion == null
-                    ? 'No winner: nobody came to the last match.'
+                    ? 'No winner this time.'
                     : '${_all.nick(champion)} won!${t.bonus ? ' +3 pts' : ''}',
                 style: hand(26, color: inkB)),
           ),
