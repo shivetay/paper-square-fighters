@@ -129,9 +129,10 @@ Bez sekretów klucza job AAB kończy się ostrzeżeniem i nic nie wgrywa.
 
 ### 5. Logowanie Google
 
-Projekt Google Cloud `paper-square-fighters`, klienci OAuth `PSF server` (Web) i `PSF debug` (Android, SHA-1 klucza
-debug). Po pierwszym wgraniu AAB utwórz klienta Android dla `com.papersquare.paper_square_fighters` z SHA-1 klucza
-Play App Signing (Play Console → Integralność aplikacji) i dopisz go razem z Web do `prod` w `deploy/deploy.sh`.
+Projekt Google Cloud `paper-square-fighters`, klienci OAuth: `PSF server` (Web), `PSF debug` (Android, SHA-1 klucza
+debug) oraz `PSF sklep`, `PSF sklep PQC` i `PSF sklep poprzedni` (Android, po jednym na klucz z Play Console →
+Podpisywanie aplikacji). Gdy klucz sklepu się zmieni, utwórz klienta z nowym SHA-1 i dopisz go do `prod`
+w `deploy/deploy.sh`.
 Zły SHA-1 albo pakiet wygląda w aplikacji jak rezygnacja gracza: okno Google znika bez komunikatu.
 
 ### 6. Debug APK na Dysku Google
