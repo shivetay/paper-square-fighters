@@ -4,7 +4,7 @@
 import { deleteGroupRanking, forgetGroupPoints, groupStandings } from './group_ranking';
 import { hasProfanity, requireUser, UUID_PATTERN } from './profile';
 
-export const GROUP_MEMBERS_MAX = 20;
+export const GROUP_MEMBERS_MAX = 10;
 export const GROUPS_PER_PLAYER = 5;
 
 const NAME_MIN = 3;

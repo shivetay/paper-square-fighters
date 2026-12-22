@@ -5,7 +5,7 @@ import 'nakama_service.dart' show GameMode;
 
 /// Limity do podpowiedzi na ekranie; pilnuje ich serwer (GROUPS_PER_PLAYER i GROUP_MEMBERS_MAX w server/src/groups.ts).
 const groupsPerPlayer = 5;
-const groupMembersMax = 20;
+const groupMembersMax = 10;
 
 /// Wiersz listy własnych grup.
 class GroupSummary {
