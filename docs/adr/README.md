@@ -24,3 +24,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0013 | [Powiązanie konta z Google](0013-powiazanie-konta-z-google.md) | przyjęty | 2026-12-22 |
 | 0014 | [Grupy graczy z własnym rankingiem](0014-grupy-graczy.md) | przyjęty | 2026-12-22 |
 | 0015 | [Turniej pucharowy w grupie](0015-turniej-w-grupie.md) | przyjęty | 2026-12-22 |
+| 0016 | [Reklamy w czterech stałych miejscach, bez nagród](0016-reklamy-w-czterech-miejscach.md) | przyjęty | 2026-12-22 |

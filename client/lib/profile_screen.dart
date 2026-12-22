@@ -3,6 +3,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'ads/ad_banner.dart';
 import 'feedback/settings.dart';
 import 'net/account.dart';
 import 'net/google_token.dart';
@@ -186,50 +187,62 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: PaperBackground(
-          child: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(marginX + 12, 4, 20, 24),
-              children: [
-                Row(
+  Widget build(BuildContext context) {
+    // Scaffold zabiera tę wartość swojej treści, więc czytamy ją nad nim.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Scaffold(
+      body: PaperBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(marginX + 12, 4, 20, 24),
                   children: [
-                    IconButton(
-                      tooltip: 'Back',
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back, color: inkA),
-                    ),
-                    Semantics(header: true, child: Text('Profile', style: hand(34, color: inkA))),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                ..._nickSection(),
-                const SizedBox(height: 28),
-                Text('Your avatar', style: hand(26, color: inkA)),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 14,
-                  runSpacing: 14,
-                  children: [
-                    for (var i = 0; i < avatarCount; i++)
-                      Semantics(
-                        button: true,
-                        selected: i == (gameSettings.avatar ?? 0),
-                        label: 'Avatar: ${avatarNames[i]}',
-                        excludeSemantics: true,
-                        child: GestureDetector(
-                          onTap: () => _pickAvatar(i),
-                          child: DoodleAvatar(index: i, size: 68, selected: i == (gameSettings.avatar ?? 0)),
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Back',
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.arrow_back, color: inkA),
                         ),
-                      ),
+                        Semantics(header: true, child: Text('Profile', style: hand(34, color: inkA))),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    ..._nickSection(),
+                    const SizedBox(height: 28),
+                    Text('Your avatar', style: hand(26, color: inkA)),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 14,
+                      children: [
+                        for (var i = 0; i < avatarCount; i++)
+                          Semantics(
+                            button: true,
+                            selected: i == (gameSettings.avatar ?? 0),
+                            label: 'Avatar: ${avatarNames[i]}',
+                            excludeSemantics: true,
+                            child: GestureDetector(
+                              onTap: () => _pickAvatar(i),
+                              child: DoodleAvatar(index: i, size: 68, selected: i == (gameSettings.avatar ?? 0)),
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (widget.googleToken != null && _profile != null) ..._googleSection(_profile!),
                   ],
                 ),
-                if (widget.googleToken != null && _profile != null) ..._googleSection(_profile!),
-              ],
-            ),
+              ),
+              // Przy pisaniu nicku miejsce należy do pola tekstowego.
+              Offstage(offstage: keyboardOpen, child: const AdBanner()),
+            ],
           ),
         ),
-      );
+      ),
+    );
+  }
 
   List<Widget> _googleSection(Profile p) => [
         const SizedBox(height: 28),

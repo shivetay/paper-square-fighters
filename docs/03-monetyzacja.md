@@ -11,15 +11,16 @@
 | Kosmetyki (IAP) | Główne źródło przychodu od zaangażowanych graczy | 1 |
 | Reklamy nagradzane (opt-in) | Przychód od większości, która nic nie kupi | 1 |
 | „Bez reklam” (IAP) | Prosty zakup dla osób, które nie lubią reklam | 2 |
-| Interstitial (pełnoekranowe) | Ostrożnie, z limitami | 3 |
 | Karnet sezonowy | Dopiero przy stabilnej bazie graczy. Zależy od sezonów, których ranking nie ma ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)); wymaga nowej decyzji | Później |
-| Banery | **Nie** | — |
+| Banery | Tylko menu, profil, szukanie rywala i kartka wyniku ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)); w meczu **nie** | 3 |
 
-### Dlaczego nie banery
+### Dlaczego nie banery w meczu
 
 1. Ekran walki to cała kartka plus przycisk w rogu. Baner zabiera miejsce.
 2. Przy tapowaniu w okolicy przycisku (a w trybie Szał przy szybkim tapowaniu) będą przypadkowe kliknięcia w reklamę. Google AdMob traktuje to jako nieprawidłowy ruch i może zablokować konto wydawcy.
 3. Banery w grach mają najniższe stawki (eCPM) ze wszystkich formatów.
+
+W menu, profilu, przy szukaniu rywala i na kartce wyniku nie tapuje się na czas, więc tam baner jest dozwolony, z odstępem od przycisków. Na kartce wyniku pojawia się z opóźnieniem 1,5 s, bo gracz Szału może jeszcze stukać w TAP ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
 
 ## Kosmetyki: co sprzedawać
 
@@ -50,7 +51,7 @@ Uwagi projektowe:
 | Edytor kolorów (na zawsze) | 9,99 zł | 2,99 |
 | Pakiet narzędzi (5 narzędzi) | 14,99 zł | 3,99 |
 | Pakiet awatarów / stempli | 7,99 zł | 1,99 |
-| Bez reklam (usuwa interstitiale; nagradzane zostają jako opcja) | 14,99 zł | 3,99 |
+| Bez reklam (usuwa banery; nagradzane zostają jako opcja) | 14,99 zł | 3,99 |
 | Pakiet startowy (edytor + 2 narzędzia + bez reklam), oferta raz | 19,99 zł | 4,99 |
 | Karnet sezonowy (etap późniejszy) | 19,99 zł | 4,99 |
 
@@ -74,12 +75,12 @@ Nigdy: reklama za coś, co wpływa na wynik czy ranking (np. „ochrona przed sp
 
 Nagrodę przyznaje serwer: Google wywołuje endpoint Nakamy (SSV), a serwer sprawdza podpis przed przyznaniem nagrody. Plik `app-ads.txt` leży na domenie gry ([ADR 0004](adr/0004-platnosci-sklepy-i-reklamy-ssv.md)).
 
-### Interstitial — tylko z limitami
+### Baner pod kartką wyniku
 
-- Najwcześniej po **3. meczu** w sesji, potem nie częściej niż co 3 mecze i co 3 minuty.
-- **Nigdy** między meczem a rewanżem ani przed meczem z wyzwania znajomego. Te momenty są najcenniejsze dla zaangażowania.
-- Nigdy w pierwszej sesji nowego gracza.
-- Wyłączane zakupem „Bez reklam”.
+- Reklama jest widoczna, ale niczego nie blokuje: stoi pod kartką, a „Menu” i „Next match” działają od razu ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
+- Reklam pełnoekranowych ani okien z reklamą gra nie pokazuje.
+- Baner jest po każdym meczu, bez limitów, bo na nic nie każe czekać i niczego nie trzeba zamykać.
+- Wyłączany zakupem „Bez reklam”, jak pozostałe banery.
 
 ### Sieci reklamowe
 
@@ -96,9 +97,11 @@ Nagrodę przyznaje serwer: Google wywołuje endpoint Nakamy (SSV), a serwer spra
 
 ## Kolejność wdrażania
 
+Cztery miejsca na reklamy bez nagród są już w buildzie debug z testowymi reklamami Google; w wersji ze sklepu ruszą po formularzu zgody, polityce prywatności i prawdziwych identyfikatorach ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
+
 1. Prototyp i beta: zero monetyzacji, mierzymy zabawę i retencję.
 2. Wydanie miękkie (1–2 kraje): edytor kolorów, kilka narzędzi, reklama nagradzana „skrzynka dnia”.
-3. Pełne wydanie: sklep z kosmetykami, „Bez reklam”, ostrożne interstitiale.
+3. Pełne wydanie: sklep z kosmetykami, „Bez reklam”.
 4. Po stabilizacji: karnet sezonowy (wymaga decyzji o sezonach, [ADR 0011](adr/0011-ranking-punktowy-roczny.md)), mediacja reklam.
 
 ## Źródła
