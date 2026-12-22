@@ -2,8 +2,8 @@ name: Wydanie
 
 # Po tagu vX.Y.Z (zwykle z tag-release.yml): testy, debug APK do testów (także na Dysk Google) i GitHub Release z opisem
 # z CHANGELOG.md, a do tego podpisany AAB do Google Play, wgrany od razu na test wewnętrzny.
-# Uruchomienie ręczne (workflow_dispatch) buduje APK (artefakt i Dysk) i AAB (artefakt), bez Release;
-# na test wewnętrzny wgrywa tylko z zaznaczonym play_internal. Proces opisuje docs/WYDANIE.md.
+# Uruchomienie ręczne (workflow_dispatch) buduje APK (artefakt i Dysk) i AAB (artefakt), bez Release
+# i bez Google Play. Proces opisuje docs/WYDANIE.md.
 #
 # Debug APK (com.papersquare.paper_square_fighters.debug) instaluje się obok wersji ze sklepu i łączy
 # z serwerem testowym (zmienna repozytorium NAKAMA_HOST_TEST). AAB łączy z NAKAMA_HOST. Klucze serwerów są w sekretach
@@ -14,11 +14,6 @@ on:
   push:
     tags: ["v*.*.*"]
   workflow_dispatch:
-    inputs:
-      play_internal:
-        description: "Wgraj AAB na test wewnętrzny w Google Play (z tagu wgrywa się zawsze)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -239,20 +234,23 @@ jobs:
           path: build/*.aab
           retention-days: 30
 
-  # Wgranie AAB na test wewnętrzny w Google Play: z tagu zawsze, ręcznie tylko z zaznaczonym play_internal.
-  # Wydanie od razu „completed” z opisem z docs/opisy-play/X.Y.Z.md (pl-PL, en-US, en-GB), a bez tego
-  # pliku z CHANGELOG.md (tylko pl-PL). Konto usługi nie ma uprawnień do produkcji, a skrypt nie przyjmuje
-  # tej ścieżki: produkcję promujesz ręcznie w Play Console. Klucz JSON jest sekretem środowiska
-  # `google-play`, które w ustawieniach repo dopuszcza tylko tagi v*, więc gałąź ani PR go nie odczyta.
+  # Wgranie AAB na test wewnętrzny w Google Play, tylko z tagu, z opisem z docs/opisy-play/X.Y.Z.md (pl-PL, en-US,
+  # en-GB), a bez tego pliku z CHANGELOG.md (tylko pl-PL). PLAY_RELEASE_STATUS=draft tworzy szkic wersji do
+  # opublikowania ręcznie: dopóki aplikacja jest w Play Console wersją roboczą, API nie przyjmuje „completed”.
+  # Bez klucza, jak job `drive`; konto usługi wpuszcza tylko przebiegi z tagu. Nie ma ono uprawnień do produkcji,
+  # a skrypt nie przyjmuje tej ścieżki: produkcję promujesz ręcznie w Play Console.
   play-internal:
     name: Test wewnętrzny w Google Play
     needs: aab
     if: >-
       needs.aab.outputs.built == 'true' &&
-      (github.ref_type == 'tag' || inputs.play_internal)
+      github.ref_type == 'tag' &&
+      vars.PLAY_SERVICE_ACCOUNT != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    environment: google-play
+    permissions:
+      contents: read
+      id-token: write # token GitHuba, który Google wymienia na dostęp
     env:
       VERSION: ${{ needs.aab.outputs.version }}
     steps:
@@ -276,9 +274,20 @@ jobs:
           name: psf-${{ env.VERSION }}-google-play-aab
           path: build
 
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        id: google
+        with:
+          workload_identity_provider: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 900s
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+
       - name: Wgranie na test wewnętrzny
         env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
         run: |
           python3 tools/play_upload.py --aab "build/psf-${VERSION}.aab" --notes build/notes.md \
-            --player-notes "docs/opisy-play/${VERSION}.md" --track internal --status completed --name "$VERSION"
+            --player-notes "docs/opisy-play/${VERSION}.md" --track internal --status "$STATUS" --name "$VERSION"
