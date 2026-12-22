@@ -163,5 +163,7 @@ Ostatnia linia to `GOOGLE_WORKLOAD_IDENTITY_PROVIDER`, a `DRIVE_SERVICE_ACCOUNT`
 ## Czego jeszcze brakuje przed testami z ludźmi spoza domu
 
 - Zmienne i sekrety serwerów w GitHubie (tabela wyżej). Serwery już działają: [deploy/README.md](../deploy/README.md).
-- Własna domena przed wydaniem w sklepie, bo adres serwera jest wbudowany w aplikację.
-- Ikona i nazwa w sklepie, polityka prywatności (Play wymaga jej przy kontach graczy).
+- Własna domena przed wydaniem w sklepie, bo adresy serwera i strony gry (`client/lib/legal_links.dart`)
+  są wbudowane w aplikację.
+- Ikona i nazwa w sklepie. W Play Console adresy `/privacy` i `/delete-account` strony gry
+  (repo `paper-fighters-lp`).
