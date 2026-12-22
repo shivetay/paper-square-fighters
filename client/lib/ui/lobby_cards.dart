@@ -43,7 +43,9 @@ class _CardOverlay extends StatelessWidget {
 
 /// Szukanie rywala: bazgrane kształty rysują się w kółko, dopóki serwer nie znajdzie meczu.
 class SearchCard extends StatelessWidget {
-  const SearchCard({super.key, required this.timeMs, required this.status, required this.onCancel});
+  const SearchCard({super.key, required this.timeMs, required this.status, required this.onCancel, this.title = 'Looking for an opponent…'});
+
+  final String title;
 
   /// Czas do animacji kształtów (ms, rośnie co klatkę).
   final int timeMs;
@@ -56,7 +58,7 @@ class SearchCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Looking for an opponent…', style: hand(30, color: inkA)),
+            Text(title, style: hand(30, color: inkA)),
             const SizedBox(height: 8),
             ExcludeSemantics(
               child: CustomPaint(size: const Size(220, 70), painter: SearchDoodlePainter(timeMs)),
