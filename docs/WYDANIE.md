@@ -34,8 +34,8 @@ Pilnuje tego `tools/version.py`, a CI sprawdza zgodność z `CHANGELOG.md`.
 3. **Merge PR-a do `main`** (tylko właściciel). Workflow **Tag wydania** tworzy tag `vX.Y.Z` i uruchamia
    **Wydanie**.
 4. **Wydanie**: testy (`ci.yml`), debug APK, GitHub Release z APK i opisem z changelogu, podpisany AAB
-   i wgranie go na test wewnętrzny jako wydanie „completed”. Testerzy dostają aktualizację ze sklepu
-   po kilku minutach.
+   i wgranie go na test wewnętrzny. Testerzy dostają aktualizację ze sklepu po kilku minutach
+   (przy `PLAY_RELEASE_STATUS` = `draft` dopiero po opublikowaniu szkicu w Play Console).
 5. Dalej ręcznie w Play Console: promocja na test zamknięty, a później na produkcję. Konto usługi
    z CI nie ma do tego uprawnień.
 
@@ -43,8 +43,8 @@ Lokalnie zamiast kroku 1: `python tools/version.py bump minor`, commit, PR. Tag 
 i push) też uruchamia Wydanie.
 
 **Build bez wydania:** Actions → Wydanie → Run workflow na dowolnej gałęzi buduje debug APK i AAB jako
-artefakty, a debug APK wysyła też na Dysk. Opcja `play_internal` wgrywa AAB na test wewnętrzny, ale tylko z tagu (środowisko
-`google-play` nie dopuszcza gałęzi), a Google Play przyjmie każdy versionCode tylko raz.
+artefakty, a debug APK wysyła też na Dysk. Do Google Play trafia tylko AAB z tagu,
+a Google Play przyjmie każdy versionCode tylko raz.
 
 **Lokalnie:**
 
@@ -94,9 +94,18 @@ Identyfikator `com.papersquare.paper_square_fighters` po pierwszym wgraniu jest 
 
 ### 3. Konto usługi dla CI
 
-1. Google Cloud: projekt, włączone **Google Play Android Developer API**, konto usługi i klucz JSON.
-2. Play Console → Użytkownicy i uprawnienia → zaproś e-mail konta usługi, tylko dla tej aplikacji, z
-   uprawnieniem „Publikuj w ścieżkach testowych” (bez produkcji).
+Logowanie bez klucza, przez tę samą pulę `github` co wysyłka na Dysk (sekcja 6), ale tylko z przebiegów z tagu.
+
+1. Google Cloud, projekt `paper-square-fighters`: włącz **Google Play Android Developer API** i utwórz konto usługi
+   `psf-play` bez ról i kluczy.
+2. Pula `github` → dostawca `paper-square-fighters`: dodaj mapowanie `attribute.tag_run` =
+   `assertion.repository_id + ":" + assertion.ref_type`.
+3. Pula `github` → Przyznaj dostęp → konto `psf-play`, atrybut `tag_run`, wartość `1503673289:tag`.
+4. Play Console → Użytkownicy i uprawnienia → zaproś `psf-play@paper-square-fighters.iam.gserviceaccount.com`, tylko
+   dla tej aplikacji, z uprawnieniem „Publikuj w ścieżkach testowych” (bez produkcji).
+
+Dopóki aplikacja jest w Play Console wersją roboczą, ustaw `PLAY_RELEASE_STATUS` = `draft`: pipeline tworzy szkic
+wersji, a publikujesz go w Play Console. Potem usuń zmienną, a wersje będą publikowane od razu.
 
 ### 4. GitHub (Settings repozytorium)
 
@@ -107,8 +116,8 @@ Identyfikator `com.papersquare.paper_square_fighters` po pierwszym wgraniu jest 
 | Secrets → Actions | `ANDROID_UPLOAD_KEY_ALIAS` | `upload` |
 | Secrets → Actions | `ANDROID_UPLOAD_KEY_PASSWORD` | hasło klucza |
 | Secrets → Actions | `ANDROID_UPLOAD_STORE_PASSWORD` | hasło magazynu (puste = to samo co klucza) |
-| Environments → `google-play` → Secrets | `PLAY_SERVICE_ACCOUNT_JSON` | cała zawartość klucza JSON konta usługi |
-| Environments → `google-play` | Deployment branches and tags | tylko tagi `v*` |
+| Variables → Actions | `PLAY_SERVICE_ACCOUNT` | `psf-play@paper-square-fighters.iam.gserviceaccount.com` (sekcja 3); bez niej wgranie do Google Play jest pomijane |
+| Variables → Actions | `PLAY_RELEASE_STATUS` | `draft` albo brak (= `completed`) |
 | Variables → Actions | `NAKAMA_HOST_TEST` | adres serwera testowego dla debug APK (opcjonalnie) |
 | Variables → Actions | `NAKAMA_HOST` | adres serwera dla wersji ze sklepu (opcjonalnie) |
 | Secrets → Actions | `NAKAMA_SERVER_KEY_TEST` | `SERVER_KEY` z `.env` serwera testowego (wymagany z `NAKAMA_HOST_TEST`) |
@@ -116,8 +125,7 @@ Identyfikator `com.papersquare.paper_square_fighters` po pierwszym wgraniu jest 
 | Variables → Actions | `DRIVE_APK_FILE_ID`, `DRIVE_SERVICE_ACCOUNT`, `GOOGLE_WORKLOAD_IDENTITY_PROVIDER` | wysyłka debug APK na Dysk (sekcja 6); bez `DRIVE_APK_FILE_ID` jest pomijana |
 | Actions → General | Allow GitHub Actions to create pull requests | włączone (PR „Wydanie X.Y.Z”) |
 
-Bez sekretów klucza job AAB kończy się ostrzeżeniem i nic nie wgrywa. Bez `PLAY_SERVICE_ACCOUNT_JSON`
-AAB powstaje jako artefakt, a wgranie jest pomijane z ostrzeżeniem.
+Bez sekretów klucza job AAB kończy się ostrzeżeniem i nic nie wgrywa.
 
 ### 5. Logowanie Google
 

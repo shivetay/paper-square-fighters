@@ -15,11 +15,11 @@ wewnętrzny. Ta gra ma klienta we Flutterze zamiast Godota. iOS na razie pomijam
 1. Wersja żyje w `client/pubspec.yaml` (`X.Y.Z+N`), versionCode `N = MAJOR*10000 + MINOR*100 + PATCH`
    (MINOR i PATCH < 100). Changelog generuje się ze scalonych PR-ów (`tools/changelog.py`, `tools/version.py`).
 2. Tag `vX.Y.Z` uruchamia `release.yml`: testy z `ci.yml`, debug APK do GitHub Release, AAB podpisany
-   kluczem wysyłania i wgrany na test wewnętrzny jako „completed”.
+   kluczem wysyłania i wgrany na test wewnętrzny.
 3. Debug APK ma identyfikator z sufiksem `.debug` i własną nazwę, więc stoi obok wersji ze sklepu.
 4. Play App Signing: Google trzyma klucz aplikacji, CI ma tylko klucz wysyłania (sekrety repozytorium).
-5. Konto usługi CI publikuje tylko na ścieżki testowe. Jego klucz jest sekretem środowiska `google-play`
-   dopuszczającego tylko tagi `v*`. Promocję na test zamknięty i produkcję robi właściciel w Play Console.
+5. Konto usługi CI publikuje tylko na ścieżki testowe. Nie ma klucza: GitHub loguje się krótkim tokenem,
+   a Google wpuszcza tylko przebiegi z tagu w tym repozytorium. Promocję na test zamknięty i produkcję robi właściciel w Play Console.
 6. Adres serwera wchodzi do buildu przez `--dart-define=NAKAMA_HOST` ze zmiennych repozytorium:
    `NAKAMA_HOST_TEST` dla debug APK, `NAKAMA_HOST` dla AAB.
 
