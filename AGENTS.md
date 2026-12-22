@@ -22,6 +22,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/ranking.ts` | **Ranking punktowy** (ADR 0011): punkty 3/1/0, rodzaj meczu, limit pary na dobę, zapis tablic w `finish` |
 | `server/src/profile.ts` | **Profil** (ADR 0012): zasady nicku, awatar, usuwanie konta, hooki logowania |
 | `server/src/groups.ts` | **Grupy** (ADR 0014): nazwa, kod, członkowie, następca właściciela, RPC |
+| `server/src/group_ranking.ts` | **Ranking grupy** (ADR 0014): punkty z meczów w grupie, limit pary, tabela, kasowanie po wyjściu |
 | `server/src/google.ts` | Powiązanie konta z Google i przejście na zapisany profil (ADR 0013) |
 | `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_profile`, `update_profile`, `delete_account`, RPC grup), leaderboardów `moment_points` i `frenzy_points` (zapis tylko serwer, reset co rok) |
 | `server/test/` | Testy zasad (`node:test`) |

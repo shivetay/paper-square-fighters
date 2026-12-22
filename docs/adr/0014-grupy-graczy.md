@@ -39,7 +39,9 @@ Grupa pokazuje tylko graczy i wyniki. Bez czatu.
 - Liczą się tylko wyzwania rzucone w tej grupie. Nie zmieniają rankingu globalnego.
 - Punkty 3/1/0, osobno Moment i Szał, zerowanie raz w roku, jak w ADR 0011.
 - Ta sama para dostaje punkty najwyżej za 5 meczów na dobę, osobno w każdej grupie i trybie.
-- Odejście z grupy kasuje punkty; po powrocie gracz zaczyna od 0.
+- Odejście z grupy, usunięcie z niej i usunięcie konta kasuje punkty; po powrocie gracz zaczyna od 0. Limit pary
+  przy tym się nie zeruje.
+- Tabelę widzą tylko członkowie. Mecz z flagą autoklikera nie daje punktów nikomu.
 
 ## Rozważane opcje
 
@@ -54,6 +56,7 @@ Grupa pokazuje tylko graczy i wyniki. Bez czatu.
 - Grupa to grupa Nakamy: jej `name` to kod (unikalność pilnuje baza), nazwa od gracza jest w `metadata.name`.
 - Nakama kasuje grupy usuwanego właściciela, więc `delete_account` najpierw wychodzi ze wszystkich grup.
 - Klucz członkostwa w Nakamie zawiera czas wejścia: dwa wejścia w tej samej chwili się wykluczają i serwer je ponawia.
+- Punkty grupy leżą w storage serwera, nie w leaderboardzie Nakamy: leaderboard może czytać każdy gracz.
 - Członkowie widzą swoje nicki i `userId`; identyfikator konta Google zostaje na serwerze.
 - Ustawiane mecze kolegów w grupie są możliwe; limit pary tylko je ogranicza. Nie wpływają na ranking globalny.
 

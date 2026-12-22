@@ -24,7 +24,7 @@
 
 ## Etap 3. Grupy i znajomi (1–2 tygodnie)
 
-- Grupy graczy ([ADR 0014](adr/0014-grupy-graczy.md)): zakładanie, wejście kodem i członkowie (#79, zrobione), wyzwania w grupie (#80), ranking grupy (#81).
+- Grupy graczy ([ADR 0014](adr/0014-grupy-graczy.md)): zakładanie, wejście kodem i członkowie (#79, zrobione), ranking grupy (#81, gotowy, czeka na wyzwania), wyzwania w grupie (#80).
 - Lista znajomych, kod znajomego.
 - Wyzwanie przez link (deep links), push.
 - Bilans z każdym znajomym.

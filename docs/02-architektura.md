@@ -104,7 +104,8 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
   - `leave_group` `{id}`, `delete_group` `{id}` (tylko właściciel) → `{}`.
   - Odmowa: `{error: invalid | profanity | limit | full | not_found | not_owner}`.
 - Wbudowane API grup i czatu Nakamy jest zamknięte.
-- Wyzwania w grupie (#80) i ranking grupy (#81): ustalone w ADR 0014, jeszcze niezrobione.
+- **Ranking grupy**: `get_group` zwraca `ranking: {moment, frenzy: [{userId, points, wins}]}` w kolejności miejsc. Punkty zapisuje tylko serwer na koniec meczu z parametrem `group` (kolekcja `group_points`, jeden obiekt na tryb i grupę, bez odczytu dla klienta). Taki mecz nie zmienia rankingu globalnego.
+- Mecz z parametrem `group` utworzą wyzwania w grupie (#80, jeszcze niezrobione); do tego czasu tabele są puste.
 - Znajomi Nakamy (`addFriends`), dodawanie po nicku lub kodzie znajomego. Lista przez własne RPC ([ADR 0013](adr/0013-powiazanie-konta-z-google.md)).
 - **Wyzwanie przez link:** klient tworzy prywatny mecz (RPC `create_challenge`) i dostaje kod. Link `https://<domena>/c/<kod>` otwiera aplikację (App Links / Universal Links) albo sklep, jeśli gry nie ma.
 - Powiadomienie push do znajomego (Nakama notifications + FCM/APNs).
@@ -119,7 +120,7 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Google ([ADR 0013](adr/0013-powiazanie-konta-z-google.md)): `link_google` `{token}` → profil albo `{error: unavailable | token | in_use | already_linked, nick?}`; `switch_to_google` `{token}` przenosi urządzenie na zapisany profil i usuwa dotychczasowy. Serwer zapisuje tylko identyfikator konta Google.
 - `get_nicks` `{ids}` → `{<userId>: nick}`, do 100 graczy. Wbudowane listy graczy i znajomych są zamknięte, bo oddają identyfikator konta Google.
 - Wbudowane `UpdateAccount`, `DeleteAccount` i logowanie inne niż kontem urządzenia serwer odrzuca.
-- `delete_account` kasuje konto, storage gracza, rekordy tablic i historię par oraz wychodzi z grup. Nowe dane gracza trzeba tam dopisać.
+- `delete_account` kasuje konto, storage gracza, rekordy tablic i historię par oraz wychodzi z grup (z punktami). Nowe dane gracza trzeba tam dopisać.
 
 ## Struktura repo
 
@@ -138,6 +139,7 @@ server/
   src/board.ts           zasady planszy (czysta logika, testowalna)
   src/frenzy.ts          zasady trybu Szał (czysta logika)
   src/groups.ts          grupy graczy: kod, członkowie, właściciel
+  src/group_ranking.ts   punkty i tabela grupy
   src/tap.ts             walidacja tapów i limity wiadomości
   package.json, tsconfig.json
 docker-compose.yml       Nakama + PostgreSQL lokalnie
