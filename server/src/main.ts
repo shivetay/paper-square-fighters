@@ -23,7 +23,7 @@ import {
   rpcGetProfile,
   rpcUpdateProfile,
 } from './profile';
-import { createLeaderboards } from './ranking';
+import { createLeaderboards, Mode, parseMode } from './ranking';
 import { DUEL_MATCH } from './tournament';
 import {
   matchInit,
@@ -38,21 +38,20 @@ import {
 /** Precyzja bota (odchylenie tapu w ms) dla poziomów z klienta. */
 const BOT_SIGMA_MS: { [level: string]: number } = { easy: 140, normal: 70, hard: 35 };
 
-function readMode(payload: string): string {
+function readMode(payload: string): Mode {
   try {
-    if (JSON.parse(payload || '{}').mode === 'frenzy') return 'frenzy';
+    return parseMode(JSON.parse(payload || '{}').mode);
   } catch (e) {
-    // domyślny tryb
+    return 'moment';
   }
-  return 'moment';
 }
 
 // Matchmaker sparował dwóch graczy: tworzymy autorytatywny mecz.
-// Tryb z właściwości zgłoszenia (string property "mode"): "moment" (domyślnie) albo "frenzy".
+// Tryb z właściwości zgłoszenia (string property "mode"): "moment" (domyślnie), "frenzy" albo "combo".
 function onMatchmakerMatched(
   _c: nkruntime.Context, _l: nkruntime.Logger, n: nkruntime.Nakama, entries: nkruntime.MatchmakerResult[],
 ): string {
-  const mode = entries[0]?.properties?.mode === 'frenzy' ? 'frenzy' : 'moment';
+  const mode = parseMode(entries[0]?.properties?.mode);
   // Do meczu wejdą tylko sparowani gracze.
   const players = JSON.stringify(entries.map((e) => e.presence.userId));
   return n.matchCreate(DUEL_MATCH, { private: 'false', mode, players });
@@ -64,8 +63,8 @@ function rpcCreateChallenge(_c: nkruntime.Context, _l: nkruntime.Logger, n: nkru
 }
 
 // Mecz z botem na serwerze (trening albo brak przeciwnika w kolejce). Nie wpływa na ranking.
-// payload: {"level": "easy" | "normal" | "hard", "mode": "moment" | "frenzy"}
-// Moment: poziom to precyzja tapu bota; Szał: tempo bota w tapach na sekundę.
+// payload: {"level": "easy" | "normal" | "hard", "mode": "moment" | "frenzy" | "combo"}
+// Moment i Combo: poziom to precyzja tapu bota; Szał: tempo bota w tapach na sekundę.
 function rpcCreateBotMatch(c: nkruntime.Context, _l: nkruntime.Logger, n: nkruntime.Nakama, payload: string): string {
   if (!c.userId) throw Error('wymagane zalogowanie');
   let level = 'normal';

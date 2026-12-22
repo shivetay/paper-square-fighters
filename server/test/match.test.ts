@@ -296,6 +296,93 @@ test('Moment: paczka Szału {n} nie zamalowuje kratek ani nie liczy się jako ta
   }
 });
 
+// ---------- Tryb Combo (ADR 0019) ----------
+
+/**
+ * Mecz Combo z fałszywym zegarem (pętla Momentu liczy czas z Date.now()). [offsets]: odchylenie tapu gracza
+ * w kolejnych Momentach, null = brak tapu; ostatnia wartość powtarza się do końca meczu.
+ */
+function playCombo(offsets: { [id: string]: (number | null)[] }, params: { [k: string]: string } = { private: 'true', mode: 'combo' }) {
+  const realNow = Date.now;
+  let fakeNow = realNow();
+  Date.now = () => fakeNow;
+  try {
+    const m = setup(params);
+    m.join(...Object.keys(offsets).map(pres));
+    const size = m.state.board.cells.length;
+    for (let i = 0; !m.ended && i < 120 * TICK_RATE; i++) {
+      fakeNow += 1000 / TICK_RATE;
+      const moments = m.sent.filter((s) => s.op === OP.MOMENT);
+      const open = moments.at(-1)?.body;
+      const taps = !open ? [] : Object.entries(offsets).flatMap(([id, list]) => {
+        const off = list[Math.min(moments.length, list.length) - 1];
+        const at = off === null ? null : open.perfectAt + off;
+        // Tap dochodzi w pierwszym ticku po swojej chwili.
+        return at !== null && fakeNow >= at && fakeNow - at < 1000 / TICK_RATE ? [msg(pres(id), OP.TAP, { momentId: open.id, at })] : [];
+      });
+      m.loop(taps);
+    }
+    assert.ok(m.ended);
+    return { m, size, results: m.sent.filter((s) => s.op === OP.MOMENT_RESULT).map((s) => s.body) };
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+test('Combo: plansza 19×26, Moment i Szał dalej 13×18; nieznany tryb to Moment', () => {
+  const size = (mode: string) => setup({ private: 'true', mode }).state.board.cells.length;
+  assert.deepEqual(['combo', 'moment', 'frenzy', 'turbo'].map(size), [494, 234, 234, 234]);
+  assert.equal(setup({ private: 'true', mode: 'turbo' }).state.mode, 'moment');
+});
+
+test('Combo: MOMENT_RESULT podaje mnożnik następnego PERFECTA obu stron, a pudło zeruje serię', () => {
+  const { m, results } = playCombo({ a: [0, 0, null, 0, 90, 0], b: [90, 20, 90, 0, 0, 90] });
+  assert.deepEqual(results.slice(0, 5).map((r) => r.combo), [
+    { A: 2, B: 1 }, { A: 4, B: 2 }, { A: 1, B: 1 }, { A: 2, B: 2 }, { A: 1, B: 4 },
+  ]);
+  assert.ok(m.sent.filter((s) => s.op === OP.MOMENT).every((s) => s.body.power === 1), 'bez podwójnej siły');
+});
+
+test('Combo: seria PERFECTÓW bez odpowiedzi kończy się nokautem, a delty dochodzą do pełnej planszy', () => {
+  const { m, results } = playCombo({ a: [0], b: [null] });
+  assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body, { winner: 'a', reason: 'ko' });
+  assert.ok(results.length <= 4, `Momentów: ${results.length}`);
+  // Klient składa planszę z samych różnic: musi wyjść ta sama plansza co na serwerze.
+  const cells = new Array(494).fill(0);
+  cells[25 * 19 + 9] = 1;
+  cells[9] = 2;
+  for (const s of m.sent.filter((x) => x.op === OP.STATE_DELTA)) {
+    for (const [x, y, o] of s.body.changes) cells[y * 19 + x] = o;
+  }
+  assert.deepEqual(cells, m.state.board.cells);
+});
+
+test('Combo: wzrost co 300 ms, w Momencie co 600 ms', () => {
+  const beforeMoment = (mode: string) => {
+    const { m } = playCombo({ a: [null], b: [null] }, { private: 'true', mode });
+    const until = m.sent.findIndex((s) => s.op === OP.MOMENT_RESULT);
+    return m.sent.slice(0, until).filter((s) => s.op === OP.STATE_DELTA).at(-1)!.body.scores;
+  };
+  // Pierwszy Moment startuje 2,5 s po starcie walki: 8 kratek wzrostu w Combo, 4 w Momencie, plus baza.
+  assert.deepEqual(beforeMoment('combo'), [9, 9]);
+  assert.deepEqual(beforeMoment('moment'), [5, 5]);
+});
+
+test('Combo: remis w kratkach rozstrzyga Finał, a bez zwycięzcy jest remis; Moment nie ma pola combo', () => {
+  const { m, results } = playCombo({ a: [null], b: [null] });
+  assert.ok(m.phases().includes('final'));
+  assert.equal(m.sent.find((s) => s.op === OP.RESULT)!.body.reason, 'draw');
+  assert.deepEqual(results.at(-1).combo, { A: 1, B: 1 });
+  const moment = playCombo({ a: [0], b: [null] }, { private: 'true', mode: 'moment' });
+  assert.equal('combo' in moment.results[0], false);
+});
+
+test('Combo z botem: bot tapuje w Momentach jak w trybie Moment', () => {
+  const { m, results } = playCombo({ a: [null] }, { private: 'true', mode: 'combo', botSigmaMs: '1', players: JSON.stringify(['a']) });
+  assert.equal(results[0].grades.B, 'perfect');
+  assert.equal(m.sent.find((s) => s.op === OP.RESULT)!.body.winner, 'bot');
+});
+
 // ---------- Ranking (ADR 0011) ----------
 
 /** Atrapa Nakamy z leaderboardem i storage w pamięci; liczy zapisy rekordów. */
@@ -348,6 +435,12 @@ test('ranking: Szał z matchmakera pisze do tablicy Szału', () => {
   const r = rankingNk();
   rankedForfeit({ ...ranked, mode: 'frenzy' }, r.fake);
   assert.deepEqual(r.writes, ['frenzy_points:a:3']);
+});
+
+test('ranking: Combo z matchmakera pisze do tablicy Combo', () => {
+  const r = rankingNk();
+  rankedForfeit({ ...ranked, mode: 'combo' }, r.fake);
+  assert.deepEqual(r.writes, ['combo_points:a:3']);
 });
 
 test('ranking: wyzwanie i mecz z botem nie mają punktów ani zapisu', () => {

@@ -300,15 +300,17 @@ test('złe dane i brak logowania', () => {
 
 const row = (userId: string, points: number, wins: number) => ({ userId, points, wins });
 
-test('ranking grupy: 3/1/0, osobno Moment i Szał, wszyscy członkowie na liście', () => {
+test('ranking grupy: 3/1/0, osobno w każdym trybie, wszyscy członkowie na liście', () => {
   const f = fake();
   const g = f.withMembers('b', 'c');
   assert.deepEqual(f.play(g.id, 'a', 'b', 'b'), { a: { gained: 0, total: 0 }, b: { gained: 3, total: 3 } });
   assert.deepEqual(f.play(g.id, 'a', 'b', null), { a: { gained: 1, total: 1 }, b: { gained: 1, total: 4 } });
   f.play(g.id, 'a', 'c', 'c', { mode: 'frenzy' });
+  f.play(g.id, 'a', 'b', 'a', { mode: 'combo' });
   const { ranking } = f.call(rpcGetGroup, 'a', { id: g.id });
   assert.deepEqual(ranking.moment, [row('b', 4, 1), row('a', 1, 0), row('c', 0, 0)]);
   assert.deepEqual(ranking.frenzy, [row('c', 3, 1), row('a', 0, 0), row('b', 0, 0)]);
+  assert.deepEqual(ranking.combo, [row('a', 3, 1), row('b', 0, 0), row('c', 0, 0)]);
 });
 
 test('ranking grupy: przy równych punktach więcej wygranych, potem kto był pierwszy', () => {

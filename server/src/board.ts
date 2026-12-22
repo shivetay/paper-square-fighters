@@ -48,6 +48,16 @@ function neighbours(b: Board, [x, y]: Cell): Cell[] {
   return DIRS.map(([dx, dy]) => [x + dx, y + dy] as Cell).filter((c) => inside(b, c));
 }
 
+/**
+ * Czy kratka sąsiaduje z kratką gracza p. Bez tworzenia tablic, bo wybór kratki pyta o każde pole planszy,
+ * a w Combo jeden Moment zamalowuje kilkaset kratek.
+ */
+function touches(b: Board, x: number, y: number, p: Owner): boolean {
+  const i = y * b.w + x;
+  return (y > 0 && b.cells[i - b.w] === p) || (y < b.h - 1 && b.cells[i + b.w] === p)
+    || (x > 0 && b.cells[i - 1] === p) || (x < b.w - 1 && b.cells[i + 1] === p);
+}
+
 export const opponent = (p: Owner): Owner => (p === PLAYER_A ? PLAYER_B : PLAYER_A);
 
 const isBase = (b: Board, [x, y]: Cell) =>
@@ -69,11 +79,10 @@ export function pickTarget(b: Board, p: Owner, attack = true): Cell | null {
   let bestKey: number[] | null = null;
   for (let y = 0; y < b.h; y++) {
     for (let x = 0; x < b.w; x++) {
-      const c: Cell = [x, y];
-      const owner = get(b, c);
-      if (owner === p || isBase(b, c)) continue;
+      const owner = b.cells[y * b.w + x];
+      if (owner === p) continue;
       if (!attack && owner !== EMPTY) continue;
-      if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
+      if (!touches(b, x, y, p) || isBase(b, [x, y])) continue;
       const py = b.bases[p][1];
       const key = attack
         ? [
@@ -88,7 +97,7 @@ export function pickTarget(b: Board, p: Owner, attack = true): Cell | null {
             leftFirst(x),
           ];
       if (!bestKey || lexLess(key, bestKey)) {
-        best = c;
+        best = [x, y];
         bestKey = key;
       }
     }
@@ -115,10 +124,9 @@ export function pickSlope(b: Board, p: Owner, tip: Cell): Cell | null {
   let bestKey: number[] | null = null;
   for (let y = 0; y < b.h; y++) {
     for (let x = 0; x < b.w; x++) {
-      const c: Cell = [x, y];
-      const owner = get(b, c);
-      if (owner === p || isBase(b, c)) continue;
-      if (!neighbours(b, c).some((n) => get(b, n) === p)) continue;
+      const owner = b.cells[y * b.w + x];
+      if (owner === p) continue;
+      if (!touches(b, x, y, p) || isBase(b, [x, y])) continue;
       const key = [
         Math.abs(y - py) + Math.abs(x - tip[0]),
         owner === opp ? 0 : 1,
@@ -126,7 +134,7 @@ export function pickSlope(b: Board, p: Owner, tip: Cell): Cell | null {
         leftFirst(x),
       ];
       if (!bestKey || lexLess(key, bestKey)) {
-        best = c;
+        best = [x, y];
         bestKey = key;
       }
     }

@@ -207,6 +207,12 @@ test('restart serwera przerywa turniej, ostatni wynik zostaje', () => {
   for (const id of Object.keys(f.matches)) delete f.matches[id];
   assert.equal(f.state().current, null);
   assert.equal(f.act('p1', 'create', 'frenzy').current.mode, 'frenzy');
+  f.act('p1', 'leave');
+  assert.equal(f.act('p1', 'create', 'combo').current.mode, 'combo');
+  f.act('p0', 'join');
+  f.act('p2', 'join');
+  f.act('p1', 'start');
+  assert.ok(Object.values(f.matches).some((m) => m.mode === 'combo'), 'mecz pary w trybie turnieju');
 });
 
 test('wyjście z grupy: znika z poczekalni, a z drabinki jego identyfikator; nie awansuje', () => {

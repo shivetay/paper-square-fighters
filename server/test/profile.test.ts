@@ -179,7 +179,7 @@ test('usunięcie konta: ranking czyszczony także po usunięciu, bo kończący s
   const f = fake([user('a', 'Anna')]);
   rpcDeleteAccount(f.ctx('a'), f.log, f.nk, '');
   const after = f.calls.slice(f.calls.indexOf('account') + 1);
-  assert.deepEqual(after.sort(), ['frenzy_points:a', 'moment_points:a', 'pairs']);
+  assert.deepEqual(after.sort(), ['combo_points:a', 'frenzy_points:a', 'moment_points:a', 'pairs']);
 });
 
 test('logowanie: nazwa podana przez klienta jest ignorowana, nowe konto dostaje losowy nick', () => {

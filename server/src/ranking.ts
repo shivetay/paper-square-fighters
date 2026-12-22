@@ -1,11 +1,16 @@
 // Ranking punktowy (ADR 0011): wygrana 3, remis 1, przegrana i walkower 0.
 // Tablice per tryb, zerowane raz w roku. Zapisuje tylko serwer, raz na mecz, w `finish`.
 
-export type Mode = 'moment' | 'frenzy';
+export type Mode = 'moment' | 'frenzy' | 'combo';
+export const MODES: Mode[] = ['moment', 'frenzy', 'combo'];
+/** Tryb z danych klienta albo parametrów meczu; nieznany to Moment. */
+export const parseMode = (raw: unknown): Mode => MODES.find((m) => m === raw) ?? 'moment';
 export type MatchKind = 'ranked' | 'group' | 'challenge' | 'bot';
 
 /** Leaderboardy Nakamy dla trybów. */
-export const LEADERBOARDS: { [m in Mode]: string } = { moment: 'moment_points', frenzy: 'frenzy_points' };
+export const LEADERBOARDS: { [m in Mode]: string } = {
+  moment: 'moment_points', frenzy: 'frenzy_points', combo: 'combo_points',
+};
 /** Zerowanie o północy z 31.12 na 01.01 czasu polskiego (31.12 zawsze CET, UTC+1). */
 export const RESET_SCHEDULE = '0 23 31 12 *';
 
@@ -16,7 +21,7 @@ export const RESET_SCHEDULE = '0 23 31 12 *';
  * leaderboardCreate nie zmienia istniejącej tablicy: tablicę utworzoną bez miejsc trzeba usunąć ręcznie.
  */
 export function createLeaderboards(nk: nkruntime.Nakama, logger: nkruntime.Logger): void {
-  for (const id of [LEADERBOARDS.moment, LEADERBOARDS.frenzy]) {
+  for (const id of MODES.map((m) => LEADERBOARDS[m])) {
     try {
       nk.leaderboardCreate(
         id,
@@ -145,7 +150,7 @@ export function deleteRankingData(nk: nkruntime.Nakama, userId: string): void {
   nk.sqlExec('DELETE FROM storage WHERE collection = $1 AND user_id = $2 AND key LIKE $3', [
     PAIR_COLLECTION, SYSTEM_USER_ID, `%${userId}%`,
   ]);
-  for (const board of [LEADERBOARDS.moment, LEADERBOARDS.frenzy]) nk.leaderboardRecordDelete(board, userId);
+  for (const mode of MODES) nk.leaderboardRecordDelete(LEADERBOARDS[mode], userId);
 }
 
 /** Rezerwuje punktowany mecz pary w oknie. false, gdy limit wyczerpany. */
