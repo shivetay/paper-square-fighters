@@ -17,6 +17,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/board.ts` | **Zasady planszy**: wzrost, atak, odcięte kratki, nokaut (źródło prawdy) |
 | `server/src/moment.ts` | **Moment**: ocena tapu, rozstrzyganie, harmonogram z ziarna |
 | `server/src/frenzy.ts` | **Szał**: kolejność tapów w ticku, tap = kratka, dogrywka, tempo bota (ADR 0009) |
+| `server/src/combo.ts` | **Combo**: seria PERFECT, mnożnik, plansza A3 (ADR 0019) |
 | `server/src/tap.ts` | Walidacja wiadomości: tap Momentu, paczka `{n}` Szału, limity, flaga równego tapowania |
 | `server/src/match.ts` | **Mecz autorytatywny**: pętla 10 ticków/s, opcodes, synchronizacja zegara, bot na serwerze |
 | `server/src/ranking.ts` | **Ranking punktowy** (ADR 0011): punkty 3/1/0, rodzaj meczu, limit pary na dobę, zapis tablic w `finish` |
@@ -69,6 +70,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 - **Wybór kratki, nokaut:** `server/src/board.ts` (i `client/lib/game/board.dart`)
 - **Ocena tapu, siła, Finał:** `server/src/moment.ts`, przebieg w `match.ts` (`loopMoment`)
 - **Szał:** `server/src/frenzy.ts` (i `client/lib/game/frenzy.dart`), przebieg w `match.ts` (`loopFrenzy`), limity w `tap.ts`
+- **Combo:** `server/src/combo.ts`, przebieg w `match.ts` (tryb `combo`), zasady w `docs/01-koncepcja.md` (sekcja Tryb Combo)
 - **Protokół klient–serwer:** opcodes w `match.ts` (`OP`) i `client/lib/net/nakama_service.dart` (`Op`), opis w `docs/02-architektura.md`
 - **Ranking:** `server/src/ranking.ts`, wywołanie w `finish` w `match.ts`, tablice w `main.ts`; klient: `client/lib/net/ranking.dart` i `ranking_screen.dart`
 - **Bot:** serwer w `match.ts` (`botSigmaMs`, `announce`; w Szale `botTapsPerS`), offline w `training_screen.dart` i `game/frenzy.dart`, prototyp w `prototype/match.js` i `prototype/frenzy.js`

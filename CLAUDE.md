@@ -5,7 +5,7 @@ uruchomienia są w `README.md`, mapa kodu w `AGENTS.md`. Tu są zasady, których
 
 ## Projekt w skrócie
 
-- Mobilna gra 1v1 (iOS i Android). Kartka w kratkę 13×18, teren rośnie sam, a w Momentach gracz
+- Mobilna gra 1v1 (iOS i Android). Kartka w kratkę 13×18 (w Combo 19×26), teren rośnie sam, a w Momentach gracz
   oddaje jeden precyzyjny tap. Mecz trwa 30–40 s. Zasady: `docs/01-koncepcja.md`.
 - **Klient: Flutter (Dart)** w `client/`, rysowanie przez `CustomPainter`, bez silnika gier.
 - **Serwer: Nakama 3.43** z modułem TypeScript w `server/`. Mecz jest autorytatywny: serwer liczy
@@ -19,7 +19,7 @@ uruchomienia są w `README.md`, mapa kodu w `AGENTS.md`. Tu są zasady, których
    (`{momentId, at}`), a w trybie Szał tylko liczbę tapów z ostatnich 100 ms (`{n}`). Nie wybiera
    kratki, nie zgłasza wyniku, nie ustawia rankingu.
    Szczegóły: `docs/02-architektura.md` i skill `pvp-anti-cheat`.
-2. **Zasady gry mają jedno źródło: `server/src/board.ts`, `moment.ts` i `frenzy.ts` (Szał).** Port w Dart
+2. **Zasady gry mają jedno źródło: `server/src/board.ts`, `moment.ts`, `frenzy.ts` (Szał) i `combo.ts` (Combo).** Port w Dart
    (`client/lib/game/`) służy tylko treningowi offline i musi dawać te same wyniki. Zmieniasz zasady
    w TS, a w tej samej zmianie poprawiasz port w Dart, testy po obu stronach i `docs/01-koncepcja.md`.
    Prototyp bierze zasady z TS sam, wystarczy przebudować go (`node prototype/build.mjs`).
@@ -65,7 +65,7 @@ bezpieczeństwa, nie zastępuje lokalnego sprawdzenia.
 | Diff dotyka | Co uruchomić |
 |---|---|
 | Tylko `*.md`, `docs/`, `.claude/`, `.cursor/` | Nic |
-| `server/src/board.ts`, `moment.ts`, `frenzy.ts` (zasady) | `cd server && npm test`, `flutter test` w `client/`, `node prototype/build.mjs` i `node --test prototype/match.test.mjs` |
+| `server/src/board.ts`, `moment.ts`, `frenzy.ts`, `combo.ts` (zasady) | `cd server && npm test`, `flutter test` w `client/`, `node prototype/build.mjs` i `node --test prototype/match.test.mjs` |
 | `server/src/match.ts`, `main.ts` (mecz, RPC) | `npm test` i `npm run build`, restart serwera (`server/run-local.ps1`), potem `dart run tool/online_smoke.dart` w `client/` |
 | `client/lib/net/` | `flutter analyze`, `flutter test`, `dart run tool/online_smoke.dart` przy działającym serwerze |
 | `client/lib/` (ekrany, rysowanie) | `flutter analyze`, `flutter test` i zrzut ekranu (`flutter build web` i podgląd albo emulator) |

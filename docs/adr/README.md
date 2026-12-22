@@ -27,3 +27,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0016 | [Reklamy w czterech stałych miejscach, bez nagród](0016-reklamy-w-czterech-miejscach.md) | przyjęty | 2026-12-22 |
 | 0017 | [Energia na szybkie mecze z człowiekiem](0017-energia.md) | przyjęty | 2026-12-22 |
 | 0018 | [Zgoda na reklamy przed startem SDK, tylko niespersonalizowane](0018-zgoda-na-reklamy.md) | przyjęty | 2026-12-22 |
+| 0019 | [Tryb Combo: serie PERFECT z mnożnikiem, plansza A3 tylko w tym trybie](0019-tryb-combo.md) | przyjęty | 2026-12-22 |

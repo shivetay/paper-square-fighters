@@ -51,7 +51,7 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 | 5 `REMATCH` | klient ↔ serwer | prośba o rewanż |
 | 6 `SYNC` | klient ↔ serwer | `{c}` → `{c, s}` (czas klienta, czas serwera) |
 | 7 `MOMENT` | serwer → klienci | `{id, startAt, perfectAt, durationMs, power}` |
-| 8 `MOMENT_RESULT` | serwer → klienci | `{id, grades:{A,B}, offsets:{A,B}, winner, cells}`; `cells` to liczba kratek zamalowanych przez zwycięzcę ([ADR 0008](adr/0008-wzrost-rzedami-od-bazy.md)) |
+| 8 `MOMENT_RESULT` | serwer → klienci | `{id, grades:{A,B}, offsets:{A,B}, winner, cells, combo?:{A,B}}`; `cells` to liczba kratek zamalowanych przez zwycięzcę ([ADR 0008](adr/0008-wzrost-rzedami-od-bazy.md)); `combo` tylko w trybie Combo: mnożnik (1, 2, 4, 8), który dostanie następny PERFECT danej strony ([ADR 0019](adr/0019-tryb-combo.md)) |
 | 9 `PING` | serwer → klient | `{s}`: pomiar RTT po stronie serwera |
 | 10 `PONG` | klient → serwer | `{s}` odesłane od razu |
 | 11 `READY` | klient ↔ serwer | klient bez treści: „Gotowy!” (raz, tylko w fazie `ready`); serwer `{ready: userId[]}` |
@@ -74,6 +74,7 @@ w 10 s, mecz przepada bez wyniku i walkowera (`PHASE dropped`). Do kolejki wraca
 - Moment: jeden tap na Moment (kolejne ignorowane), kontrola wiarygodności znacznika czasu względem RTT.
 - Statystyka podejrzanych wzorców: np. PERFEKT z odchyleniem < 5 ms w większości Momentów przez wiele meczów oznacza flagę do przeglądu, nie automatyczny ban.
 - Tryb Szał: limit 12 tapów/s na gracza (okno przesuwne 1 s), nadmiar odrzucany po cichu. Flaga do przeglądu (log: id meczu i strona, bez danych osobowych) przy zbyt równych odstępach między paczkami i tapami; bez automatycznego bana ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)).
+- Tryb Combo: kontrola tapów jak w Momencie. Seria mnoży siłę, więc same PERFEKT-y dają oszustowi więcej niż w Momencie ([ADR 0019](adr/0019-tryb-combo.md)).
 - Walidacja zakupów po stronie serwera.
 
 ## Ranking
@@ -89,7 +90,8 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Rankingi Nakamy (`leaderboards`), osobne dla trybów, operator `incr`, sortowanie malejąco:
   - `moment_points` — tryb Moment.
   - `frenzy_points` — tryb Szał.
-  - Oba zerowane raz w roku harmonogramem `0 23 31 12 *` (UTC), czyli o północy z 31.12 na 01.01 czasu polskiego zimą. Każdy zaczyna rok od 0.
+  - `combo_points` — tryb Combo ([ADR 0019](adr/0019-tryb-combo.md)).
+  - Wszystkie zerowane raz w roku harmonogramem `0 23 31 12 *` (UTC), czyli o północy z 31.12 na 01.01 czasu polskiego zimą. Każdy zaczyna rok od 0.
 - Remis punktowy: wyżej więcej wygranych (`subscore` = liczba wygranych); przy równej liczbie wygranych wyżej ten, kto pierwszy doszedł do wyniku.
 - Zapis tylko przez serwer w `finish`, raz na mecz (`server/src/ranking.ts`). Błąd zapisu nie przerywa meczu: `RESULT` idzie wtedy bez `points`.
 - Klient czyta tablice wprost przez API Nakamy (odczyt leaderboardu jest publiczny, zapis do tablic authoritative tylko z serwera), bez osobnego RPC.
@@ -112,7 +114,7 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
   - `leave_group` `{id}`, `delete_group` `{id}` (tylko właściciel) → `{}`.
   - Odmowa: `{error: invalid | profanity | limit | full | not_found | not_owner}`.
 - Wbudowane API grup i czatu Nakamy jest zamknięte.
-- **Ranking grupy**: `get_group` zwraca `ranking: {moment, frenzy: [{userId, points, wins}]}` w kolejności miejsc. Punkty zapisuje tylko serwer na koniec meczu z parametrem `group` (kolekcja `group_points`, jeden obiekt na tryb i grupę, bez odczytu dla klienta). Taki mecz nie zmienia rankingu globalnego.
+- **Ranking grupy**: `get_group` zwraca `ranking: {moment, frenzy, combo: [{userId, points, wins}]}` w kolejności miejsc. Punkty zapisuje tylko serwer na koniec meczu z parametrem `group` (kolekcja `group_points`, jeden obiekt na tryb i grupę, bez odczytu dla klienta). Taki mecz nie zmienia rankingu globalnego.
 - **Turniej w grupie** ([ADR 0015](adr/0015-turniej-w-grupie.md)): RPC `group_tournament` `{id, action?: create | join | leave | start, mode?}` → `{current, last, nicks}`; bez `action` tylko odczyt, klient woła go co 2 s. Odmowa: `{error: busy | no_tournament | started | not_creator | too_few | invalid | not_found}`. Stan leży w kolekcji `group_tournaments` (jeden obiekt na grupę, bez odczytu dla klienta). Mecze par tworzy serwer z parametrami `group` i `tournament`; `matchId` dostaje tylko para, która go gra. Mecz czeka na obu graczy 15 s (SYNC i PING działają już wtedy) i sam zgłasza wynik do drabinki.
 - Wyzwania 1 na 1 w grupie (#80): jeszcze niezrobione.
 - Znajomi Nakamy (`addFriends`), dodawanie po nicku lub kodzie znajomego. Lista przez własne RPC ([ADR 0013](adr/0013-powiazanie-konta-z-google.md)).
@@ -147,6 +149,7 @@ server/
   src/moment.ts          ocena tapu i rozstrzyganie Momentu (czysta logika)
   src/board.ts           zasady planszy (czysta logika, testowalna)
   src/frenzy.ts          zasady trybu Szał (czysta logika)
+  src/combo.ts           zasady trybu Combo: seria PERFECT, mnożnik, plansza A3 ([ADR 0019](adr/0019-tryb-combo.md))
   src/energy.ts          energia: odnawianie, opłata za mecz
   src/groups.ts          grupy graczy: kod, członkowie, właściciel
   src/group_ranking.ts   punkty i tabela grupy
