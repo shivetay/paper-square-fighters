@@ -12,6 +12,10 @@ client/pubspec.lock
 # Lokalny serwer bez Dockera (server/run-local.ps1)
 .local/
 
+# Sekrety serwera (deploy/): powstają tylko na VPS
+.env
+deploy/nakama.yml
+
 # Narzędzia wydania (tools/) i buildy z CI
 __pycache__/
 /build/

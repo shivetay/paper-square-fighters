@@ -1,0 +1,57 @@
+# Serwer gry na VPS. Ten sam plik dla produkcji i testów; różnice są w .env (tworzy go init-env.sh).
+name: ${STACK:?}
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      NAKAMA_DB_PASSWORD: ${NAKAMA_DB_PASSWORD:?}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    networks: [db] # bez "ports": baza nigdy nie jest wystawiona na hosta
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${MEM_LIMIT:?}
+    cpus: ${CPU_LIMIT:?}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nakama", "-d", "nakama"]
+      interval: 5s
+      retries: 20
+
+  nakama:
+    image: registry.heroiclabs.com/heroiclabs/nakama:3.43.1
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - /nakama/nakama migrate up --config /config/nakama.yml && exec /nakama/nakama --config /config/nakama.yml
+    volumes:
+      - ./nakama.yml:/config/nakama.yml:ro
+      - ./modules:/nakama/data/modules:ro
+    networks:
+      db:
+      edge:
+        aliases: ["${STACK}-nakama"]
+    ports:
+      - "127.0.0.1:${CONSOLE_PORT:?}:7351" # konsola tylko przez tunel SSH
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: ${MEM_LIMIT:?}
+    cpus: ${CPU_LIMIT:?}
+    healthcheck:
+      test: ["CMD", "/nakama/nakama", "healthcheck"]
+      interval: 10s
+      retries: 12
+
+volumes:
+  pgdata:
+networks:
+  db:
+    internal: true
+  edge:
+    name: ${STACK}-edge
+    external: true

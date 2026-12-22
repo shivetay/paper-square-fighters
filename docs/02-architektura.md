@@ -9,7 +9,7 @@
 | Backend | **Nakama** (open source, Heroic Labs) | Gotowy matchmaking, mecze realtime liczone na serwerze, rankingi, znajomi, konta |
 | Logika meczu | Moduł TypeScript uruchamiany w Nakamie | Serwer jest jedynym źródłem prawdy |
 | Baza | PostgreSQL (lub CockroachDB) na VPS, w prywatnej sieci Dockera | Wymagana przez Nakamę; zasady bezpieczeństwa: [ADR 0002](adr/0002-bezpieczenstwo-postgres-i-sekretow.md) |
-| Hosting | VPS Hostinger (KVM) z Docker Compose: Nakama, PostgreSQL, Caddy (HTTPS); później Heroic Cloud | Tanio na starcie, dane w UE, prosta migracja; [ADR 0001](adr/0001-hosting-hostinger-vps.md) |
+| Hosting | VPS Hostinger (KVM) z Docker Compose: Nakama, PostgreSQL, Caddy (HTTPS); później Heroic Cloud | Tanio na starcie, dane w UE, prosta migracja; [ADR 0001](adr/0001-hosting-hostinger-vps.md), [deploy](../deploy/README.md). Klient łączy się z adresem spoza sieci lokalnej tylko po TLS na porcie 443 (`client/lib/net/server_endpoint.dart`) |
 | Reklamy | Google AdMob, później mediacja AppLovin MAX | Patrz [monetyzacja](03-monetyzacja.md) |
 | Zakupy | `in_app_purchase` + walidacja paragonów w Nakamie; uprawnienia zapisuje tylko serwer | Nakama ma wbudowaną walidację Apple/Google; [ADR 0004](adr/0004-platnosci-sklepy-i-reklamy-ssv.md) |
 | Analityka | Firebase Analytics + Crashlytics | Darmowe, standard |
@@ -131,6 +131,7 @@ server/
   src/tap.ts             walidacja tapów i limity wiadomości
   package.json, tsconfig.json
 docker-compose.yml       Nakama + PostgreSQL lokalnie
+deploy/                  serwery na VPS: produkcja i testy, Caddy, skrypt wdrożenia
 ```
 
 Logika planszy i Momentu istnieje w dwóch językach (TS na serwerze, Dart w kliencie dla trybu treningowego offline). Obie implementacje testujemy tym samym zestawem przypadków w JSON (`/shared/board-cases.json`, etap 1).

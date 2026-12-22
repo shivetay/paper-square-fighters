@@ -25,8 +25,10 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/test/` | Testy zasad (`node:test`) |
 | `server/run-local.ps1` | Lokalny serwer bez Dockera: przenośny PostgreSQL i Nakama w `.local/` |
 | `docker-compose.yml` | To samo w Dockerze |
+| `deploy/` | Serwery na VPS: produkcja i testy, Caddy (HTTPS), skrypt wdrożenia; opis w `deploy/README.md` |
 | `client/lib/game/` | Port zasad w Dart (trening offline) |
 | `client/lib/net/nakama_service.dart` | Logowanie, kolejka z botem po 10 s, synchronizacja zegara, tapy |
+| `client/lib/net/server_endpoint.dart` | Porty, TLS i klucz serwera zależnie od adresu |
 | `client/lib/net/account.dart` | Sesja REST konta urządzenia i profil (nick, awatar, usuwanie konta) |
 | `client/lib/net/device_id.dart` | Trwały identyfikator konta w bezpiecznym magazynie |
 | `client/lib/profile_screen.dart` | Ekran profilu: nick i awatar |

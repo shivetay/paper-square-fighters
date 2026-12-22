@@ -26,6 +26,12 @@ Mecz to 2 graczy, 30–40 s, pętla 10 ticków/s (`TICK_RATE = 10` w `server/src
    włamania.
 4. Region: UE (Vilnius). Gracze spoza Europy wymagają później drugiego regionu z matchmakingiem regionalnym.
 
+### Aktualizacja 2026-12-22
+
+Gra ma własny VPS, bez Castle Defender. Stoją na nim dwa odizolowane serwery: produkcyjny i testowy (dla
+debug APK), każdy z własną bazą, sekretami i siecią Dockera. Testowy ma limit CPU i RAM. Wspólny jest tylko
+Caddy. Konfiguracja: [deploy/README.md](../../deploy/README.md).
+
 ### Szacunek pojemności (szacunek, nie pomiar)
 
 - KVM 2 obsłuży kilka setek równoczesnych meczów 1v1, czyli ok. 500–1000+ równoczesnych graczy,

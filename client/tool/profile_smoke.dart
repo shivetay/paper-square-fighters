@@ -1,5 +1,6 @@
 // Sprawdzenie profilu na prawdziwym serwerze: losowy nick, zmiana i odmowy, próby ominięcia RPC,
 // usunięcie konta, także w trakcie meczu rankingowego. Wymaga działającego serwera. Użycie: dart run tool/profile_smoke.dart [host]
+// Serwer z internetu wymaga klucza: dart run -DNAKAMA_SERVER_KEY=... tool/profile_smoke.dart <host>
 
 import 'dart:async';
 import 'dart:convert';
@@ -8,6 +9,7 @@ import 'dart:io';
 import 'package:paper_square_fighters/net/account.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart';
 import 'package:paper_square_fighters/net/ranking.dart';
+import 'package:paper_square_fighters/net/server_endpoint.dart';
 
 Future<void> main(List<String> args) async {
   final host = args.isNotEmpty ? args.first : '127.0.0.1';
@@ -33,7 +35,7 @@ Future<void> main(List<String> args) async {
 
   // Wbudowane API Nakamy omija filtr i czyszczenie danych, więc serwer musi je odrzucać.
   final token = 'Bearer ${(await apiA.session()).token}';
-  final key = 'Basic ${base64Encode(utf8.encode('${NakamaService.serverKey}:'))}';
+  final key = 'Basic ${base64Encode(utf8.encode('${ServerEndpoint(host).serverKey}:'))}';
   _check(await _status(host, 'PUT', '/v2/account', token, {'username': 'oszust', 'display_name': 'oszust'}) >= 400,
       'zapis konta z pominięciem RPC odrzucony');
   _check(await _status(host, 'DELETE', '/v2/account', token) >= 400, 'usunięcie konta z pominięciem RPC odrzucone');
@@ -107,8 +109,9 @@ Future<NickError?> _refusal(ProfileSource p, String nick) async {
 }
 
 Future<int> _status(String host, String method, String path, String auth, [Map<String, dynamic>? body]) async {
+  final server = ServerEndpoint(host);
   final client = HttpClient();
-  final req = await client.openUrl(method, Uri.parse('http://$host:7350$path'));
+  final req = await client.openUrl(method, Uri.parse('${server.ssl ? 'https' : 'http'}://$host:${server.httpPort}$path'));
   req.headers.set('Authorization', auth);
   if (body != null) {
     req.headers.contentType = ContentType.json;

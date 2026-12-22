@@ -7,6 +7,8 @@ import 'dart:math';
 
 import 'package:nakama/nakama.dart';
 
+import 'server_endpoint.dart';
+
 class Op {
   static const tap = 1;
   static const stateDelta = 2;
@@ -37,7 +39,6 @@ class NakamaService {
 
   final String host;
   final Future<String> Function() _deviceId;
-  static const serverKey = 'defaultkey'; // domyślny klucz serwera lokalnego
 
   /// Losowy identyfikator konta (128 bitów). Działa jak hasło, więc generator jest kryptograficzny.
   static String newDeviceId() {
@@ -62,13 +63,15 @@ class NakamaService {
   int get serverNow => DateTime.now().millisecondsSinceEpoch + clockOffsetMs;
 
   Future<void> connect() async {
-    _client = getNakamaClient(host: host, ssl: false, serverKey: serverKey);
+    final server = ServerEndpoint(host);
+    _client = server.client();
     session = await _client.authenticateDevice(deviceId: await _deviceId(), create: true);
     _socket = NakamaWebsocketClient.init(
       // Osobne gniazdo na każdy mecz: biblioteka trzyma gniazda pod kluczem i oddaje istniejące.
       key: 'match-${DateTime.now().microsecondsSinceEpoch}',
       host: host,
-      ssl: false,
+      port: server.httpPort,
+      ssl: server.ssl,
       token: session.token,
     );
     _subs.add(_socket.onMatchData.listen((d) {

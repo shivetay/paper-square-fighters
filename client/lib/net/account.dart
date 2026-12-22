@@ -5,7 +5,7 @@ import 'dart:convert';
 
 import 'package:nakama/nakama.dart';
 
-import 'nakama_service.dart';
+import 'server_endpoint.dart';
 
 /// Zwraca identyfikator konta urządzenia.
 typedef DeviceIdProvider = Future<String> Function();
@@ -16,7 +16,7 @@ class NakamaApi {
 
   final String host;
   final DeviceIdProvider _deviceId;
-  late final NakamaBaseClient client = getNakamaClient(host: host, ssl: false, serverKey: NakamaService.serverKey);
+  late final NakamaBaseClient client = ServerEndpoint(host).client();
   Session? _session;
   String? _sessionDevice;
 

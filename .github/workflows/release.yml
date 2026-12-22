@@ -6,7 +6,8 @@ name: Wydanie
 # na test wewnętrzny wgrywa tylko z zaznaczonym play_internal. Proces opisuje docs/WYDANIE.md.
 #
 # Debug APK (com.papersquare.paper_square_fighters.debug) instaluje się obok wersji ze sklepu i łączy
-# z serwerem testowym (zmienna repozytorium NAKAMA_HOST_TEST). AAB łączy z NAKAMA_HOST. Pusta zmienna
+# z serwerem testowym (zmienna repozytorium NAKAMA_HOST_TEST). AAB łączy z NAKAMA_HOST. Klucze serwerów są w sekretach
+# NAKAMA_SERVER_KEY_TEST i NAKAMA_SERVER_KEY. Pusta zmienna adresu
 # zostawia domyślny adres z defaultHost() w client/lib/menu_screen.dart (na Androidzie 10.0.2.2).
 # Zmienić go w ustawieniach da się tylko w debug APK; w AAB pola adresu nie ma.
 on:
@@ -58,11 +59,15 @@ jobs:
         working-directory: client
         env:
           NAKAMA_HOST: ${{ vars.NAKAMA_HOST_TEST }}
+          NAKAMA_SERVER_KEY: ${{ secrets.NAKAMA_SERVER_KEY_TEST }}
         run: |
+          if [ -n "$NAKAMA_HOST" ] && [ -z "$NAKAMA_SERVER_KEY" ]; then
+            echo "::error::Jest NAKAMA_HOST_TEST, ale brakuje sekretu NAKAMA_SERVER_KEY_TEST"; exit 1
+          fi
           VERSION=$(python3 ../tools/version.py current)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           flutter pub get
-          flutter build apk --debug --dart-define=NAKAMA_HOST="${NAKAMA_HOST}"
+          flutter build apk --debug --dart-define=NAKAMA_HOST="${NAKAMA_HOST}" --dart-define=NAKAMA_SERVER_KEY="${NAKAMA_SERVER_KEY}"
           mkdir -p ../build
           cp build/app/outputs/flutter-apk/app-debug.apk "../build/psf-${VERSION}-debug.apk"
           ls -la ../build/
@@ -144,16 +149,20 @@ jobs:
         working-directory: client
         env:
           NAKAMA_HOST: ${{ vars.NAKAMA_HOST }}
+          NAKAMA_SERVER_KEY: ${{ secrets.NAKAMA_SERVER_KEY }}
           ANDROID_UPLOAD_KEYSTORE_PATH: ${{ runner.temp }}/upload.keystore
           ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
           ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
           ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
         run: |
+          if [ -n "$NAKAMA_HOST" ] && [ -z "$NAKAMA_SERVER_KEY" ]; then
+            echo "::error::Jest NAKAMA_HOST, ale brakuje sekretu NAKAMA_SERVER_KEY"; exit 1
+          fi
           VERSION=$(python3 ../tools/version.py current)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           flutter pub get
-          flutter build appbundle --release --dart-define=NAKAMA_HOST="${NAKAMA_HOST}"
+          flutter build appbundle --release --dart-define=NAKAMA_HOST="${NAKAMA_HOST}" --dart-define=NAKAMA_SERVER_KEY="${NAKAMA_SERVER_KEY}"
           AAB=build/app/outputs/bundle/release/app-release.aab
           # AAB podpisany kluczem debug Google Play odrzuci: sprawdzamy, że podpisał go klucz wysyłania.
           jarsigner -verify -verbose -certs "$AAB" > "$RUNNER_TEMP/aab-certs.txt"

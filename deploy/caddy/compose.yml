@@ -1,0 +1,25 @@
+# Wspólne wejście HTTPS dla produkcji i testów. Osobne sieci: serwery nie widzą się nawzajem.
+name: caddy
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - data:/data
+      - config:/config
+    networks: [prod, test]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+volumes:
+  data:
+  config:
+networks:
+  prod:
+    name: paper-square-fighters-edge
+    external: true
+  test:
+    name: paper-square-fighters-test-edge
+    external: true

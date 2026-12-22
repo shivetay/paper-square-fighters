@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Mecz online i ranking. Bez tego wersja ze sklepu nie połączy się z serwerem. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Bez kopii zapasowej: klucz z Keystore nie przenosi się na nowy telefon, więc zapisany identyfikator
          konta byłby tam nie do odczytania. -->
     <application
