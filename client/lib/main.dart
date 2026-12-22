@@ -17,7 +17,7 @@ Future<void> main() async {
   registerFontLicenses();
   await gameSettings.load();
   unawaited(gameFeedback.init()); // dźwięki ładują się w tle, menu nie czeka
-  unawaited(gameAds.init()); // reklamy też startują w tle (ADR 0016)
+  unawaited(gameAds.init()); // zgoda i reklamy też w tle (ADR 0016, ADR 0018)
   runApp(const PaperSquareFightersApp());
 }
 
@@ -38,6 +38,7 @@ class PaperSquareFightersApp extends StatelessWidget {
         title: 'Paper Square Fighters',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(colorSchemeSeed: inkA, scaffoldBackgroundColor: paper),
+        navigatorObservers: [gameAds.menuGate],
         home: const MenuScreen(),
       );
 }

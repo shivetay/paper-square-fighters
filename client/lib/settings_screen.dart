@@ -1,16 +1,20 @@
-// Ustawienia: dźwięk, wibracje, licencje, usuwanie konta, a w buildzie debug także adres serwera.
+// Ustawienia: dźwięk, wibracje, polityka i regulamin, zgoda na reklamy, licencje, usuwanie konta,
+// a w buildzie debug także adres serwera.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import 'ads/game_ads.dart';
 import 'feedback/settings.dart';
+import 'legal_links.dart';
 import 'net/account.dart';
 import 'net/device_id.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.host, required this.profile, this.forgetDevice});
+  const SettingsScreen({super.key, required this.host, required this.profile, this.forgetDevice, this.openLink});
 
   /// Adres serwera Nakamy, współdzielony z menu.
   final TextEditingController host;
@@ -20,6 +24,23 @@ class SettingsScreen extends StatelessWidget {
 
   /// Kasuje identyfikator konta z urządzenia; w testach atrapa.
   final Future<void> Function()? forgetDevice;
+
+  /// Otwiera stronę w przeglądarce i mówi, czy się udało; w testach atrapa.
+  final Future<bool> Function(Uri)? openLink;
+
+  Future<void> _open(BuildContext context, Uri uri) async {
+    var opened = false;
+    try {
+      opened = await (openLink ?? _browser)(uri);
+    } catch (e) {
+      if (kDebugMode) debugPrint('Link: ${e.runtimeType}');
+    }
+    if (!opened && context.mounted) {
+      await showTornNote(context, title: 'Could not open the page', message: 'Visit $uri in your browser.');
+    }
+  }
+
+  static Future<bool> _browser(Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
 
   /// Dwa potwierdzenia, potem usunięcie konta na serwerze i danych na urządzeniu.
   Future<void> _deleteAccount(BuildContext context) async {
@@ -119,25 +140,41 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 24),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                    onPressed: () => showLicensePage(context: context, applicationName: 'Paper Square Fighters'),
-                    child: Text('Licenses', style: hand(22, color: inkA)),
-                  ),
+                _Link(label: 'Privacy Policy', onPressed: () => _open(context, privacyPolicyUrl)),
+                _Link(label: 'Terms of Service', onPressed: () => _open(context, termsUrl)),
+                ListenableBuilder(
+                  listenable: gameAds,
+                  builder: (context, _) => gameAds.privacyOptions
+                      ? _Link(label: 'Ad privacy', onPressed: gameAds.changeConsent)
+                      : const SizedBox.shrink(),
                 ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                    onPressed: () => _deleteAccount(context),
-                    child: Text('Delete account', style: hand(22, color: inkB)),
-                  ),
+                _Link(
+                  label: 'Licenses',
+                  onPressed: () => showLicensePage(context: context, applicationName: 'Paper Square Fighters'),
                 ),
+                _Link(label: 'Delete account', color: inkB, onPressed: () => _deleteAccount(context)),
               ],
             ),
           ),
+        ),
+      );
+}
+
+/// Wiersz tekstowy, który coś otwiera. Cel dotyku ma co najmniej 48 dp.
+class _Link extends StatelessWidget {
+  const _Link({required this.label, required this.onPressed, this.color = inkA});
+
+  final String label;
+  final VoidCallback onPressed;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: onPressed,
+          child: Text(label, style: hand(22, color: color)),
         ),
       );
 }

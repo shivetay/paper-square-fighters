@@ -1,21 +1,25 @@
 // Reklamy AdMob w czterech stałych miejscach, bez nagród (ADR 0016): menu, profil, szukanie rywala
 // i kartka wyniku. Poza buildem debug na telefonie nic tu nie wywołuje wtyczki,
-// a start SDK z procesem Androida wycina manifest release.
+// a start SDK z procesem Androida wycina manifest release. Przed startem SDK zbieramy zgodę (ADR 0018).
+
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-/// off = bez reklam; starting = SDK startuje, banery trzymają już miejsce; ready = można ładować.
+import 'menu_gate.dart';
+
+/// off = bez reklam; starting = zbieramy zgodę i startuje SDK, banery trzymają już miejsce; ready = można ładować.
 enum AdsStatus { off, starting, ready }
 
 class GameAds extends ChangeNotifier {
   // Testowe jednostki Google (developers.google.com/admob/android/test-ads i /ios/test-ads).
-  // Prawdziwe dopiero ze zgodą i polityką prywatności (ADR 0016).
+  // Prawdziwe dopiero przy włączaniu reklam w wersji ze sklepu (ADR 0016).
   static bool get _android => defaultTargetPlatform == TargetPlatform.android;
   static String get _bannerId =>
       _android ? 'ca-app-pub-3940256099942544/6300978111' : 'ca-app-pub-3940256099942544/2934735716';
 
-  // Bez formularza zgody tylko reklamy niespersonalizowane.
+  // Tylko niespersonalizowane, także za zgodą gracza (ADR 0018).
   static const _request = AdRequest(nonPersonalizedAds: true);
 
   static bool get _supported =>
@@ -25,17 +29,81 @@ class GameAds extends ChangeNotifier {
 
   AdsStatus get status => _status;
 
-  /// Uruchamia SDK w tle. Miejsce na baner jest zarezerwowane od pierwszej klatki, żeby menu nie skakało.
+  /// Czy formularz zgody może się pokazać; podpina go MaterialApp.
+  final menuGate = MenuGate();
+
+  bool _sdkStarted = false;
+
+  bool _privacyOptions = false;
+
+  /// Czy prawo gracza wymaga przycisku do zmiany zgody (np. w UE).
+  bool get privacyOptions => _privacyOptions;
+
+  /// Zbiera zgodę i uruchamia SDK w tle. Miejsce na baner jest zarezerwowane od pierwszej klatki, żeby menu nie skakało.
   Future<void> init() async {
     if (!_supported) return;
     _setStatus(AdsStatus.starting);
     try {
-      await MobileAds.instance.initialize();
-      _setStatus(AdsStatus.ready);
+      await _askForConsent();
+      await _applyConsent();
     } catch (e) {
       debugPrint('Ads: init failed (${e.runtimeType})');
       _setStatus(AdsStatus.off);
     }
+  }
+
+  /// Okno Google ze zmianą zgody, otwierane z ustawień.
+  Future<void> changeConsent() async {
+    try {
+      await ConsentForm.showPrivacyOptionsForm(_logFormError);
+      await _applyConsent();
+    } catch (e) {
+      debugPrint('Ads: consent change failed (${e.runtimeType})');
+    }
+  }
+
+  /// Pyta Google przy każdym starcie, czy zgoda jest potrzebna, i w razie potrzeby pokazuje formularz w menu.
+  /// Po błędzie (np. bez sieci) obowiązuje zgoda z poprzedniego uruchomienia.
+  Future<void> _askForConsent() async {
+    final consent = ConsentInformation.instance;
+    final updated = Completer<bool>();
+    consent.requestConsentInfoUpdate(ConsentRequestParameters(), () => updated.complete(true), (error) {
+      _logFormError(error);
+      updated.complete(false);
+    });
+    if (!await updated.future) return;
+    if (await consent.getConsentStatus() != ConsentStatus.required || !await consent.isConsentFormAvailable()) return;
+    final loaded = Completer<ConsentForm?>();
+    ConsentForm.loadConsentForm(loaded.complete, (error) {
+      _logFormError(error);
+      loaded.complete(null);
+    });
+    final form = await loaded.future;
+    if (form == null) return;
+    await menuGate.menuOnTop();
+    final closed = Completer<void>();
+    form.show((error) {
+      _logFormError(error);
+      closed.complete();
+    });
+    await closed.future;
+    await form.dispose();
+  }
+
+  /// Bez zgody, tam gdzie jest wymagana, SDK nie startuje, a działające przestaje dostawać zapytania.
+  Future<void> _applyConsent() async {
+    final consent = ConsentInformation.instance;
+    _privacyOptions = await consent.getPrivacyOptionsRequirementStatus() == PrivacyOptionsRequirementStatus.required;
+    if (!await consent.canRequestAds()) return _setStatus(AdsStatus.off);
+    if (!_sdkStarted) {
+      await MobileAds.instance.initialize();
+      _sdkStarted = true;
+    }
+    _setStatus(AdsStatus.ready);
+  }
+
+  void _logFormError(FormError? error) {
+    if (error != null) debugPrint('Ads: consent form (code ${error.errorCode})');
   }
 
   void _setStatus(AdsStatus status) {
