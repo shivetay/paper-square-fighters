@@ -43,9 +43,10 @@
 
 ## Etap 6. Wydanie globalne
 
-- Sklep kosmetyków, „Bez reklam”, interstitiale z limitami.
+- Sklep kosmetyków, „Bez reklam”.
 - Rankingi krajowe.
 - Mediacja reklam, karnet sezonowy.
+- Cztery miejsca na reklamy bez nagród powstały wcześniej, na razie tylko w buildzie debug ([ADR 0014](adr/0014-reklamy-w-czterech-miejscach.md)).
 
 ## Otwarte pytania
 
