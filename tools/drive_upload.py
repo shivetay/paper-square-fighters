@@ -2,8 +2,8 @@
 """Podmiana zawartości istniejącego pliku na Dysku Google (debug APK z release.yml, docs/WYDANIE.md).
 
 Plik należy do właściciela, a konto usługi jest tylko jego edytorem: samo nie ma miejsca na Dysku, więc
-nie może tworzyć plików. Link do pobrania się nie zmienia. Starsze wersje pliku są usuwane, bo zajmują
-miejsce właściciela.
+nie może tworzyć plików. Link do pobrania się nie zmienia. Starsze wersje pliku Dysk usuwa sam, zwykle
+po 30 dniach; edytor nie może ich usunąć (403).
 
   DRIVE_ACCESS_TOKEN=... python3 tools/drive_upload.py --file-id ID --apk build/psf.apk --description "0.1.0"
 
@@ -46,17 +46,6 @@ def upload(token: str, file_id: str, apk: Path, description: str, api: str = API
         raise ValueError(f"na Dysku jest {saved} B zamiast {size} B")
 
 
-def delete_old_revisions(token: str, file_id: str, api: str = API) -> int:
-    """Usuwa wszystkie wersje pliku poza bieżącą; zwraca ich liczbę."""
-    path = f"{api}/drive/v3/files/{quote(file_id, safe='')}"
-    current = json.loads(request(token, "GET", f"{path}?fields=headRevisionId")[1])["headRevisionId"]
-    revisions = json.loads(request(token, "GET", f"{path}/revisions?pageSize=1000&fields=revisions(id)")[1])["revisions"]
-    old = [r["id"] for r in revisions if r["id"] != current]
-    for revision in old:
-        request(token, "DELETE", f"{path}/revisions/{quote(revision, safe='')}")
-    return len(old)
-
-
 def describe_error(err: Exception) -> str:
     """Krótki opis błędu bez treści odpowiedzi (może zawierać dane konta)."""
     if isinstance(err, urllib.error.HTTPError):
@@ -81,10 +70,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"::error::Nie udało się wysłać APK na Dysk: {describe_error(err)}")
         return 1
     print("APK jest na Dysku.")
-    try:
-        print(f"Usunięte starsze wersje: {delete_old_revisions(token, args.file_id)}")
-    except Exception as err:  # noqa: BLE001 - nowy APK już jest, sprzątanie nie może tego cofnąć
-        print(f"::warning::Starsze wersje APK zostały na Dysku: {describe_error(err)}")
     return 0
 
 

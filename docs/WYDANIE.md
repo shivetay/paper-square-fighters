@@ -127,7 +127,8 @@ Zły SHA-1 albo pakiet wygląda w aplikacji jak rezygnacja gracza: okno Google z
 
 ### 6. Debug APK na Dysku Google
 
-Każde Wydanie podmienia plik `psf-debug.apk` w folderze `debug_apk`; wersja i commit są w opisie pliku. Konto usługi
+Każde Wydanie podmienia plik `psf-debug.apk` w folderze `debug_apk`; wersja i commit są w opisie pliku.
+Poprzednie wersje Dysk usuwa sam, zwykle po 30 dniach. Konto usługi
 nie ma miejsca na Dysku, więc plik musi należeć do właściciela, a konto być jego edytorem. Klucza nie ma: Google
 przyjmuje tylko tokeny GitHuba z tego repozytorium. W Cloud Shell, w projekcie `paper-square-fighters`:
 

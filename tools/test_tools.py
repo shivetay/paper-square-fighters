@@ -148,7 +148,7 @@ class PlayUploadTest(unittest.TestCase):
 
 
 class FakeDrive(BaseHTTPRequestHandler):
-    """Dysk w pamięci: jeden plik z trzema wersjami; `fail` to ścieżka zwracająca 403."""
+    """Dysk w pamięci: jeden plik; `fail` to ścieżka zwracająca 403."""
     calls: list[tuple[str, str]] = []
     content = b""
     fail = ""
@@ -158,18 +158,16 @@ class FakeDrive(BaseHTTPRequestHandler):
         FakeDrive.calls.append((self.command, self.path.split("?")[0]))
         allowed = self.headers["Authorization"] == "Bearer tok" and not (self.fail and self.fail in self.path)
         self.send_response(200 if allowed else 403)
-        out: dict = {"headRevisionId": "r3"}
+        out: dict = {}
         if self.command == "PATCH":
             self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/session")
         elif self.command == "PUT":
             FakeDrive.content = body
             out = {"size": str(len(body))}
-        elif self.path.split("?")[0].endswith("/revisions"):
-            out = {"revisions": [{"id": "r1"}, {"id": "r2"}, {"id": "r3"}]}
         self.end_headers()
         self.wfile.write(json.dumps(out).encode())
 
-    do_GET = do_PATCH = do_PUT = do_DELETE = reply
+    do_PATCH = do_PUT = reply
 
     def log_message(self, *args: object) -> None:
         pass
@@ -190,34 +188,25 @@ class DriveUploadTest(unittest.TestCase):
 
     def run_main(self, token: str = "tok") -> tuple[int, str]:
         out = io.StringIO()
-        upload, clean = drive_upload.upload, drive_upload.delete_old_revisions
+        upload = drive_upload.upload
         with mock.patch.dict(os.environ, {"DRIVE_ACCESS_TOKEN": token}), redirect_stdout(out), \
-                mock.patch.object(drive_upload, "upload", lambda *a: upload(*a, api=self.api)), \
-                mock.patch.object(drive_upload, "delete_old_revisions", lambda *a: clean(*a, api=self.api)):
+                mock.patch.object(drive_upload, "upload", lambda *a: upload(*a, api=self.api)):
             code = drive_upload.main(["--file-id", "plik", "--apk", str(self.apk), "--description", "0.1.0"])
         return code, out.getvalue()
 
-    def test_replaces_content_and_keeps_only_current_revision(self) -> None:
+    def test_replaces_content(self) -> None:
         code, _ = self.run_main()
         self.assertEqual(code, 0)
         self.assertEqual(FakeDrive.content, self.apk.read_bytes())
-        deleted = [path.rsplit("/", 1)[1] for method, path in FakeDrive.calls if method == "DELETE"]
-        self.assertEqual(deleted, ["r1", "r2"])
+        self.assertEqual([method for method, _ in FakeDrive.calls], ["PATCH", "PUT"])
 
-    def test_failed_upload_fails_job_and_deletes_nothing(self) -> None:
+    def test_failed_upload_fails_job(self) -> None:
         for token, fail in (("zly", ""), ("tok", "/session"), ("", "")):
             with self.subTest(token=token, fail=fail):
-                FakeDrive.calls, FakeDrive.fail = [], fail
+                FakeDrive.fail = fail
                 code, out = self.run_main(token)
                 self.assertEqual(code, 1)
                 self.assertIn("::error::", out)
-                self.assertNotIn("DELETE", [method for method, _ in FakeDrive.calls])
-
-    def test_failed_cleanup_is_only_a_warning(self) -> None:
-        FakeDrive.fail = "/revisions"
-        code, out = self.run_main()
-        self.assertEqual(code, 0)
-        self.assertIn("::warning::", out)
 
 
 if __name__ == "__main__":
