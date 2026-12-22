@@ -1,4 +1,4 @@
-# Wspólne wejście HTTPS dla produkcji i testów. Osobne sieci: serwery nie widzą się nawzajem.
+# Wspólne wejście HTTPS dla produkcji, testów i strony gry. Osobne sieci: serwery nie widzą się nawzajem.
 name: caddy
 services:
   caddy:
@@ -7,6 +7,7 @@ services:
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv/site:ro
       - data:/data
       - config:/config
     networks: [prod, test]

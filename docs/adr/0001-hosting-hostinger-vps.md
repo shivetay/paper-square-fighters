@@ -28,9 +28,12 @@ Mecz to 2 graczy, 30–40 s, pętla 10 ticków/s (`TICK_RATE = 10` w `server/src
 
 ### Aktualizacja 2026-12-22
 
-Gra ma własny VPS, bez Castle Defender. Stoją na nim dwa odizolowane serwery: produkcyjny i testowy (dla
+Gra ma własny VPS w Düsseldorfie (Niemcy), bez Castle Defender. Stoją na nim dwa odizolowane serwery: produkcyjny i testowy (dla
 debug APK), każdy z własną bazą, sekretami i siecią Dockera. Testowy ma limit CPU i RAM. Wspólny jest tylko
 Caddy. Konfiguracja: [deploy/README.md](../../deploy/README.md).
+
+Domena gry to `paperfighters.com`. To samo Caddy wystawia też statyczną stronę gry z polityką prywatności, więc
+nie ma osobnego dostawcy hostingu strony. Awaria VPS wyłącza wtedy i grę, i stronę.
 
 ### Szacunek pojemności (szacunek, nie pomiar)
 

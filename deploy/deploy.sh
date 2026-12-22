@@ -1,6 +1,6 @@
 #!/bin/bash
 # Wdrożenie na VPS z tego komputera (Git Bash). Opis: deploy/README.md
-# Użycie: PSF_VPS=root@adres deploy/deploy.sh test|prod|caddy
+# Użycie: PSF_VPS=root@adres deploy/deploy.sh test|prod|caddy|site
 set -euo pipefail
 : "${PSF_VPS:?ustaw PSF_VPS=root@adres}"
 cd "$(dirname "$0")"
@@ -27,7 +27,22 @@ case "${1:-}" in
       docker compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile </dev/null
       docker compose up -d --force-recreate </dev/null'
     exit ;;
-  *) echo "Użycie: deploy.sh test|prod|caddy" >&2; exit 2 ;;
+  site)
+    # Strona gry: repo paper-fighters-lp obok tego repo albo w PSF_SITE. Podmiana katalogu nie restartuje Caddy.
+    site=${PSF_SITE:-../../paper-fighters-lp}
+    (cd "$site" && npm run build)
+    tar cf - -C "$site/dist" . | ssh "$PSF_VPS" 'set -e
+      mkdir -p /opt/caddy/site
+      cd /opt/caddy/site
+      rm -rf new old
+      mkdir new
+      tar xf - -C new --no-same-owner
+      chmod -R u=rwX,go=rX new
+      if [ -e current ]; then mv current old; fi
+      mv new current
+      rm -rf old'
+    exit ;;
+  *) echo "Użycie: deploy.sh test|prod|caddy|site" >&2; exit 2 ;;
 esac
 
 (cd ../server && npm run build)

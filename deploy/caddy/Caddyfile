@@ -1,5 +1,3 @@
-# Adresy tymczasowe do czasu kupienia domeny.
-
 # Telefon loguje się przez gRPC (7349), przeglądarka przez REST, a mecz idzie po WebSocket (7350).
 (nakama) {
 	@grpc header Content-Type application/grpc*
@@ -7,10 +5,34 @@
 	reverse_proxy {args[0]}:7350
 }
 
-srv2295927.hstgr.cloud {
+# Stare adresy zostają, bo mają je wbudowane wcześniejsze wersje gry.
+api.paperfighters.com, srv2295927.hstgr.cloud {
 	import nakama paper-square-fighters-nakama
 }
 
-test.179-198-203-150.sslip.io {
+test.paperfighters.com, test.179-198-203-150.sslip.io {
 	import nakama paper-square-fighters-test-nakama
+}
+
+# Strona gry z repo paper-fighters-lp; pliki wgrywa `deploy.sh site`.
+paperfighters.com {
+	root * /srv/site/current
+	encode
+	header {
+		Content-Security-Policy "default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security max-age=31536000
+		X-Content-Type-Options nosniff
+	}
+	redir /pl/ /pl permanent
+	try_files {path} {path}.html
+	file_server
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+}
+
+www.paperfighters.com {
+	redir https://paperfighters.com{uri} permanent
 }
