@@ -25,16 +25,21 @@ const PAID_BOARDS = ['lined', 'millimeter', 'cardboard', 'cream', 'mint', 'sky',
 const FREE_PEN = 'hatch';
 const PAID_PENS = ['splat', 'highlighter', 'crayon', 'dots', 'crosses', 'spiral'];
 
+/** Motyw całej gry. Tak jak kartkę widzi go tylko właściciel, więc nie trafia do MatchLook. */
+const FREE_THEME = 'notebook';
+const PAID_THEMES = ['chalkboard'];
+
 /** Storage gracza (znika razem z kontem), bez odczytu i zapisu dla klienta. */
 const COLLECTION = 'cosmetics';
 const OWNED_KEY = 'owned';
 const LOADOUT_KEY = 'loadout';
 
 interface Cosmetics {
-  owned: string[]; // np. "avatar:4", "emote:wave", "board:lined", "pen:splat"; bez darmowych
+  owned: string[]; // np. "avatar:4", "emote:wave", "board:lined", "pen:splat", "theme:chalkboard"; bez darmowych
   emotes: string[]; // po jednej z każdej kategorii
   board: string;
   pen: string;
+  theme: string;
 }
 
 type Refusal = 'invalid' | 'not_owned';
@@ -62,6 +67,12 @@ function penProblem(pen: unknown, owned: string[]): Refusal | null {
   if (pen === FREE_PEN) return null;
   if (typeof pen !== 'string' || PAID_PENS.indexOf(pen) < 0) return 'invalid';
   return owned.indexOf(`pen:${pen}`) >= 0 ? null : 'not_owned';
+}
+
+function themeProblem(theme: unknown, owned: string[]): Refusal | null {
+  if (theme === FREE_THEME) return null;
+  if (typeof theme !== 'string' || PAID_THEMES.indexOf(theme) < 0) return 'invalid';
+  return owned.indexOf(`theme:${theme}`) >= 0 ? null : 'not_owned';
 }
 
 function readOwned(nk: nkruntime.Nakama, userId: string): { items: string[]; version: string } {
@@ -103,6 +114,7 @@ function readCosmetics(nk: nkruntime.Nakama, userId: string): Cosmetics {
     emotes: DEFAULT_EMOTES.map((free, i) => (emoteProblem(saved?.emotes?.[i], i, owned) ? free : saved!.emotes[i])),
     board: boardProblem(saved?.board, owned) ? FREE_BOARD : saved!.board,
     pen: penProblem(saved?.pen, owned) ? FREE_PEN : saved!.pen,
+    theme: themeProblem(saved?.theme, owned) ? FREE_THEME : saved!.theme,
   };
 }
 
@@ -128,15 +140,18 @@ export function readMatchLook(nk: nkruntime.Nakama, userId: string): MatchLook {
   };
 }
 
-/** Własne kosmetyki: {owned, emotes, board, pen}. */
+/** Własne kosmetyki: {owned, emotes, board, pen, theme}. */
 export function rpcGetCosmetics(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, _p: string): string {
   return JSON.stringify(readCosmetics(nk, requireUser(ctx)));
 }
 
-/** Zmiana wyboru. payload: {"emotes"?: string[6], "board"?: string, "pen"?: string}. Zwraca kosmetyki albo {error}. */
+/**
+ * Zmiana wyboru. payload: {"emotes"?: string[6], "board"?: string, "pen"?: string, "theme"?: string}.
+ * Zwraca kosmetyki albo {error}.
+ */
 export function rpcUpdateCosmetics(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   const userId = requireUser(ctx);
-  let body: { emotes?: unknown; board?: unknown; pen?: unknown } | null = null;
+  let body: { emotes?: unknown; board?: unknown; pen?: unknown; theme?: unknown } | null = null;
   try {
     body = JSON.parse(payload);
   } catch (e) {
@@ -144,7 +159,9 @@ export function rpcUpdateCosmetics(ctx: nkruntime.Context, _l: nkruntime.Logger,
   }
   const refuse = (error: Refusal) => JSON.stringify({ error });
   if (!body || typeof body !== 'object') return refuse('invalid');
-  if (body.emotes === undefined && body.board === undefined && body.pen === undefined) return refuse('invalid');
+  if (body.emotes === undefined && body.board === undefined && body.pen === undefined && body.theme === undefined) {
+    return refuse('invalid');
+  }
   const next = readCosmetics(nk, userId);
   if (body.emotes !== undefined) {
     const emotes = body.emotes;
@@ -165,11 +182,16 @@ export function rpcUpdateCosmetics(ctx: nkruntime.Context, _l: nkruntime.Logger,
     if (problem) return refuse(problem);
     next.pen = body.pen as string;
   }
+  if (body.theme !== undefined) {
+    const problem = themeProblem(body.theme, next.owned);
+    if (problem) return refuse(problem);
+    next.theme = body.theme as string;
+  }
   nk.storageWrite([{
     collection: COLLECTION,
     key: LOADOUT_KEY,
     userId,
-    value: { emotes: next.emotes, board: next.board, pen: next.pen },
+    value: { emotes: next.emotes, board: next.board, pen: next.pen, theme: next.theme },
     permissionRead: 0,
     permissionWrite: 0,
   }]);
