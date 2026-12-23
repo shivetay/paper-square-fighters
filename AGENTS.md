@@ -58,7 +58,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `docs/` | Koncepcja, architektura, monetyzacja, roadmapa, konkurencja |
 | `docs/WYDANIE.md`, `docs/opisy-play/` | Proces wydania Android i opisy wersji do Google Play |
 | `tools/` | `version.py` (wersja w `pubspec.yaml`, changelog), `play_upload.py` (test wewnętrzny), `drive_upload.py` (debug APK na Dysk Google), `upload_key.ps1` (klucz wysyłania i jego sekrety), testy narzędzi |
-| `.github/workflows/` | `ci.yml` (testy), `prepare-release.yml`, `tag-release.yml`, `release.yml` (APK, AAB, Google Play) |
+| `.github/workflows/` | `ci.yml` (testy), `prepare-release.yml`, `tag-release.yml`, `release.yml` (AAB, Google Play), `debug-apk.yml` (debug APK na żądanie) |
 | `docs/adr/` | Decyzje (ADR) |
 | `docs/PRACA-Z-AI.md` | Który skill kiedy |
 | `.claude/` | Reguły routingu agentów, agenci, skille |
