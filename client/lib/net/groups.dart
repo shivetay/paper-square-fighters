@@ -64,6 +64,8 @@ enum GroupError {
   full('full'),
   notFound('not_found'),
   notOwner('not_owner'),
+  notFriend('not_friend'),
+  friendLimit('friend_limit'),
   // Turniej (TournamentError w server/src/tournament.ts)
   busy('busy'),
   noTournament('no_tournament'),
@@ -97,6 +99,9 @@ abstract interface class GroupsSource {
   /// Usuwa członka z grupy; serwer zmienia przy tym kod.
   Future<GroupDetails> kick(String id, String userId);
   Future<void> leave(String id);
+
+  /// Dodaje do grupy znajomego [userId]; może to każdy członek (ADR 0026).
+  Future<GroupDetails> addFriend(String id, String userId);
 
   /// Stan turnieju, a z [action] najpierw prośba gracza. [mode] liczy się tylko przy zakładaniu.
   Future<Tournaments> tournament(String id, {TournamentAction? action, GameMode mode = GameMode.moment});
@@ -171,6 +176,9 @@ class NakamaGroups implements GroupsSource {
 
   @override
   Future<GroupDetails> kick(String id, String userId) => _group('update_group', {'id': id, 'kick': userId});
+
+  @override
+  Future<GroupDetails> addFriend(String id, String userId) => _group('add_group_friend', {'id': id, 'userId': userId});
 
   @override
   Future<void> leave(String id) => _call('leave_group', {'id': id});

@@ -10,8 +10,9 @@ import 'feedback/settings.dart';
 import 'legal_links.dart';
 import 'net/account.dart';
 import 'net/device_id.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.host, required this.profile, this.forgetDevice, this.openLink});
@@ -36,7 +37,7 @@ class SettingsScreen extends StatelessWidget {
       if (kDebugMode) debugPrint('Link: ${e.runtimeType}');
     }
     if (!opened && context.mounted) {
-      await showTornNote(context, title: 'Could not open the page', message: 'Visit $uri in your browser.');
+      await showNote(context, title: 'Could not open the page', message: 'Visit $uri in your browser.');
     }
   }
 
@@ -63,27 +64,27 @@ class SettingsScreen extends StatelessWidget {
     } catch (e) {
       if (kDebugMode) debugPrint('Nakama: $e');
       if (context.mounted) {
-        await showTornNote(context,
+        await showNote(context,
             title: 'Something went wrong', message: 'Could not delete the account. Try again in a moment.');
       }
       return;
     }
     if (context.mounted) {
-      await showTornNote(context,
+      await showNote(context,
           title: 'Account deleted', message: 'You will get a new account the next time you play online.');
     }
   }
 
   Future<bool> _confirm(BuildContext context,
           {required String title, required String message, required String action}) async =>
-      await showTornPage<bool>(
+      await showPanel<bool>(
         context,
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: hand(30, color: inkB)),
+            Text(title, style: bigHand(context.palette, 30, color: context.palette.inkB)),
             const SizedBox(height: 8),
-            Text(message, style: hand(22, color: inkA)),
+            Text(message, style: hand(22, color: context.palette.inkA)),
           ],
         ),
         buttons: [
@@ -109,9 +110,9 @@ class SettingsScreen extends StatelessWidget {
                     IconButton(
                       tooltip: 'Back',
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back, color: inkA),
+                      icon: InkIcon(Icons.arrow_back, color: context.palette.inkA),
                     ),
-                    Text('Settings', style: hand(34, color: inkA)),
+                    Text('Settings', style: bigHand(context.palette, 34, color: context.palette.inkA)),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -136,8 +137,8 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   TextField(
                     controller: host,
-                    style: hand(22),
-                    decoration: InputDecoration(labelText: 'Nakama server (debug)', labelStyle: hand(20, color: pencil)),
+                    style: hand(22, color: context.palette.text),
+                    decoration: InputDecoration(labelText: 'Nakama server (debug)', labelStyle: hand(20, color: context.palette.pencil)),
                   ),
                 ],
                 const SizedBox(height: 24),
@@ -153,7 +154,7 @@ class SettingsScreen extends StatelessWidget {
                   label: 'Licenses',
                   onPressed: () => showLicensePage(context: context, applicationName: 'Paper Square Fighters'),
                 ),
-                _Link(label: 'Delete account', color: inkB, onPressed: () => _deleteAccount(context)),
+                _Link(label: 'Delete account', color: context.palette.danger, onPressed: () => _deleteAccount(context)),
               ],
             ),
           ),
@@ -163,11 +164,11 @@ class SettingsScreen extends StatelessWidget {
 
 /// Wiersz tekstowy, który coś otwiera. Cel dotyku ma co najmniej 48 dp.
 class _Link extends StatelessWidget {
-  const _Link({required this.label, required this.onPressed, this.color = inkA});
+  const _Link({required this.label, required this.onPressed, this.color});
 
   final String label;
   final VoidCallback onPressed;
-  final Color color;
+  final Color? color; // null = niebieski długopis
 
   @override
   Widget build(BuildContext context) => Align(
@@ -175,7 +176,7 @@ class _Link extends StatelessWidget {
         child: TextButton(
           style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: onPressed,
-          child: Text(label, style: hand(22, color: color)),
+          child: Text(label, style: hand(22, color: color ?? context.palette.inkA)),
         ),
       );
 }
@@ -198,12 +199,12 @@ class _Toggle extends StatelessWidget {
               children: [
                 // Wcięcie jak tekst przycisku „Licenses”, żeby napis nie dotykał marginesu.
                 const SizedBox(width: 8),
-                Expanded(child: Text(label, style: hand(26, color: inkA))),
+                Expanded(child: Text(label, style: bigHand(context.palette, 26, color: context.palette.inkA))),
                 Switch(
                   value: value,
                   onChanged: onChanged,
-                  activeTrackColor: inkA,
-                  inactiveThumbColor: pencil,
+                  activeTrackColor: context.palette.inkA,
+                  inactiveThumbColor: context.palette.pencil,
                 ),
               ],
             ),

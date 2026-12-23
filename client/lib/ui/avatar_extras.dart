@@ -4,15 +4,15 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'materials.dart';
 import 'notebook.dart';
-import 'painters.dart';
 
 /// Nazwy w kolejności numerów, dla czytników ekranu.
 const extraAvatarNames = ['ghost', 'rocket', 'monster', 'dragon', 'pirate', 'alien', 'bear', 'owl', 'wizard', 'king'];
 
-/// Rysuje awatar [i] z [extraAvatarNames]. [ink] to długopis 3.2, [fill] ten sam kolor jako wypełnienie.
-void paintExtraAvatar(Canvas canvas, int i, Paint ink, Paint fill) {
-  final white = Paint()..color = paper;
+/// Rysuje awatar [i] z [extraAvatarNames]. Linia pióra [pen] ma grubość 3.2.
+void paintExtraAvatar(Canvas canvas, int i, Pen pen) {
+  final Pen(line: ink, :fill, erase: white) = pen;
   void line(double x1, double y1, double x2, double y2) => canvas.drawLine(Offset(x1, y1), Offset(x2, y2), ink);
   void dot(double x, double y, double r, [Paint? p]) => canvas.drawCircle(Offset(x, y), r, p ?? fill);
   void ring(double x, double y, double r) => canvas.drawCircle(Offset(x, y), r, ink);

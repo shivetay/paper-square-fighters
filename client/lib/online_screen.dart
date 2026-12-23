@@ -26,7 +26,7 @@ import 'ui/energy.dart';
 import 'ui/frenzy_hud.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 import 'ui/lobby_cards.dart';
 import 'ui/tap_button.dart';
 
@@ -83,7 +83,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   int _combo = 1; // mnożnik ostatniego PERFECTA gracza; 1 = combo nie trwa
   int? _comboAt; // czas serwera, kiedy wskoczyło ostatnie combo
   String? lastResult;
-  Color lastResultColor = inkA;
+  Color? lastResultColor; // null = kolor gracza
   MatchOutcome? outcome;
   Timer? _resultCard;
   int readyTotalMs = 5000;
@@ -130,7 +130,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       // Spóźniony do meczu turnieju: drabinka pokaże, co dalej, i zgłosi brak sieci.
       if (widget.tournamentMatch != null) return Navigator.pop(context);
       setState(() => status = '');
-      await showTornNote(context, title: 'No connection', message: 'Could not connect to the server. Try again in a moment.');
+      await showNote(context, title: 'No connection', message: 'Could not connect to the server. Try again in a moment.');
       if (mounted) Navigator.pop(context); // bez serwera nie ma meczu: wracamy do menu
     }
   }
@@ -178,7 +178,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       }
       return;
     }
-    await showTornNote(context, title: 'Match cancelled', message: 'Readiness was not confirmed in time.');
+    await showNote(context, title: 'Match cancelled', message: 'Readiness was not confirmed in time.');
     if (mounted) Navigator.pop(context);
   }
 
@@ -254,7 +254,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
 
   /// Awatar rywala z jego profilu; bot z serwera ma neutralną twarz (serwer nie podaje poziomu bota).
   Widget _rivalAvatar(double size) =>
-      vsBot ? BotAvatar(face: BotFace.neutral, size: size) : DoodleAvatar(index: _rivalAvatarIndex, size: size, ink: inkB);
+      vsBot ? BotAvatar(face: BotFace.neutral, size: size) : DoodleAvatar(index: _rivalAvatarIndex, size: size, ink: context.palette.inkB);
 
   Future<void> _showResult(MatchOutcome result, String reason, String? points) async {
     if (!mounted) return;
@@ -312,7 +312,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       cells: cells,
       who: vsBot ? 'Bot' : 'Opponent',
     );
-    lastResultColor = winner == 0 ? Colors.black87 : winner == me ? inkA : inkB;
+    lastResultColor = winner == 0 ? context.palette.text : winner == me ? context.palette.inkA : context.palette.inkB;
   }
 
   void _onTap() {
@@ -371,86 +371,88 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     final rate = _frenzy && _fighting ? tapRateText(_rate.perSecond(DateTime.now().millisecondsSinceEpoch)) : null;
     final mine = scores[me == playerA ? 0 : 1];
     final theirs = scores[me == playerA ? 1 : 0];
-    final end = outcome == null ? null : matchOutcomeTitle[outcome]!;
+    final end = outcome == null ? null : matchOutcomeTitle(outcome!, context.palette);
     return Scaffold(
-      backgroundColor: paperColor(gameSettings.cosmetics.board),
-      body: Stack(children: [
-        SafeArea(
-          child: MatchLayout(
-            top: MatchTopBar(
-              myScore: mine,
-              theirScore: theirs,
-              label: label,
-              rivalAvatar: _rivalAvatar(52),
-              rivalName: vsBot ? 'Bot' : 'Opponent',
-              rivalChat: _rivalChat,
-              rivalCombo: _rivalCombo,
-            ),
-            board: (field) => BoardView(
-              board: board,
-              me: me,
-              field: field,
-              paper: gameSettings.cosmetics.board,
-              myPen: gameSettings.cosmetics.pen,
-              rivalPen: _rivalPen,
-              dim: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
-            ),
-            overlay: Stack(fit: StackFit.expand, children: [
-              DoodleCountdown(
-                leftMs: phase == 'countdown' ? phaseEndsAt - now : null,
-                sinceStartMs: phase == 'fight' ? now - phaseStartedAt : null,
+      body: BoardBackground(
+        paper: gameSettings.cosmetics.board,
+        child: Stack(children: [
+          SafeArea(
+            child: MatchLayout(
+              top: MatchTopBar(
+                myScore: mine,
+                theirScore: theirs,
+                label: label,
+                rivalAvatar: _rivalAvatar(52),
+                rivalName: vsBot ? 'Bot' : 'Opponent',
+                rivalChat: _rivalChat,
+                rivalCombo: _rivalCombo,
               ),
-              ComboFlash(multiplier: _combo, sinceMs: _comboAt == null ? null : now - _comboAt!),
-            ]),
-            bottomHeight: 170 + 8 + resultSlotHeight,
-            bottom: MatchBottomBar(
-              result: MatchResultText(end?.$1 ?? (status.isNotEmpty ? status : rate ?? lastResult ?? ''),
-                  style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
-              avatar: widget.avatar,
-              chat: _myChat,
-              emotes: gameSettings.cosmetics.emotes,
-              onSend: net.emote,
-              combo: _combo,
-              nextCombo: _myCombo,
-              actionSize: 170,
-              action: DoodleTapButton(
-                size: 170,
-                onTap: _onTap,
-                active: _frenzy ? _fighting : m != null && !tapped,
-                ring: ring,
-                power: m?.power ?? 1,
-                combo: _myCombo,
-                faint: m != null && now < m.startAt,
+              board: (field) => BoardView(
+                board: board,
+                me: me,
+                field: field,
+                paper: gameSettings.cosmetics.board,
+                myPen: gameSettings.cosmetics.pen,
+                rivalPen: _rivalPen,
+                dim: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
+              ),
+              overlay: Stack(fit: StackFit.expand, children: [
+                DoodleCountdown(
+                  leftMs: phase == 'countdown' ? phaseEndsAt - now : null,
+                  sinceStartMs: phase == 'fight' ? now - phaseStartedAt : null,
+                ),
+                ComboFlash(multiplier: _combo, sinceMs: _comboAt == null ? null : now - _comboAt!),
+              ]),
+              bottomHeight: 170 + 8 + resultSlotHeight,
+              bottom: MatchBottomBar(
+                result: MatchResultText(end?.$1 ?? (status.isNotEmpty ? status : rate ?? lastResult ?? ''),
+                    style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor ?? context.palette.inkA)),
+                avatar: widget.avatar,
+                chat: _myChat,
+                emotes: gameSettings.cosmetics.emotes,
+                onSend: net.emote,
+                combo: _combo,
+                nextCombo: _myCombo,
+                actionSize: 170,
+                action: DoodleTapButton(
+                  size: 170,
+                  onTap: _onTap,
+                  active: _frenzy ? _fighting : m != null && !tapped,
+                  ring: ring,
+                  power: m?.power ?? 1,
+                  combo: _myCombo,
+                  faint: m != null && now < m.startAt,
+                ),
               ),
             ),
           ),
-        ),
-        // Szukanie rywala: kartka z bazgranymi kształtami, dopóki serwer nie zacznie meczu.
-        if (phase == 'lobby' && status.isNotEmpty)
-          Positioned.fill(
-            child: SearchCard(
-              timeMs: DateTime.now().millisecondsSinceEpoch,
-              title: widget.tournamentMatch == null ? 'Looking for an opponent…' : 'Waiting for your opponent…',
-              status: status,
-              onCancel: () => Navigator.pop(context),
-              footer: const AdBanner(), // nigdy na karcie gotowości ani w meczu (ADR 0016)
+          // Szukanie rywala: kartka z bazgranymi kształtami, dopóki serwer nie zacznie meczu.
+          if (phase == 'lobby' && status.isNotEmpty)
+            Positioned.fill(
+              child: SearchCard(
+                timeMs: DateTime.now().millisecondsSinceEpoch,
+                title: widget.tournamentMatch == null ? 'Looking for an opponent…' : 'Waiting for your opponent…',
+                status: status,
+                onCancel: () => Navigator.pop(context),
+                footer: const AdBanner(), // nigdy na karcie gotowości ani w meczu (ADR 0016)
+              ),
             ),
-          ),
-        // Potwierdzenie gotowości (mecz z matchmakera, ADR 0006).
-        if (phase == 'ready')
-          Positioned.fill(
-            child: ReadyCard(
-              leftMs: phaseEndsAt - now,
-              totalMs: readyTotalMs,
-              myAvatar: DoodleAvatar(index: widget.avatar, size: 56),
-              rivalAvatar: _rivalAvatar(56),
-              meReady: readyIds.contains(net.userId),
-              rivalReady: readyIds.any((id) => id != net.userId),
-              sent: _readySent,
-              onReady: _onReady,
+          // Potwierdzenie gotowości (mecz z matchmakera, ADR 0006).
+          if (phase == 'ready')
+            Positioned.fill(
+              child: ReadyCard(
+                leftMs: phaseEndsAt - now,
+                totalMs: readyTotalMs,
+                myAvatar: DoodleAvatar(index: widget.avatar, size: 56),
+                rivalAvatar: _rivalAvatar(56),
+                meReady: readyIds.contains(net.userId),
+                rivalReady: readyIds.any((id) => id != net.userId),
+                sent: _readySent,
+                onReady: _onReady,
+              ),
             ),
-          ),
-      ]),
+        ]),
+      ),
     );
   }
 }

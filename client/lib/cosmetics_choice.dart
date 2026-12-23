@@ -26,6 +26,8 @@ Future<void> chooseBoard(CosmeticsSource source, BoardPaper b) => _choose(source
 
 Future<void> choosePen(CosmeticsSource source, CellPen p) => _choose(source, gameSettings.cosmetics.withPen(p));
 
+Future<void> chooseTheme(CosmeticsSource source, GameTheme t) => _choose(source, gameSettings.cosmetics.withTheme(t));
+
 Future<void> _choose(CosmeticsSource source, Cosmetics next) async {
   await gameSettings.setCosmetics(next);
   await _push(() => source.save(next));

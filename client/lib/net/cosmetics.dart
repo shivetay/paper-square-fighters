@@ -1,4 +1,4 @@
-// Kosmetyki (ADR 0022, 0023): co jest w sklepie, co gracz ma i co wybrał. Posiadanie zapisuje tylko serwer.
+// Kosmetyki (ADR 0022, 0023, 0025): co jest w sklepie, co gracz ma i co wybrał. Posiadanie zapisuje tylko serwer.
 // Te same listy są w server/src/cosmetics.ts. Bez Fluttera, bo używa go też tool/profile_smoke.dart.
 
 import 'account.dart';
@@ -45,7 +45,7 @@ enum Emote {
   final bool free;
 }
 
-/// Kartka, na której rysuje się plansza. Widzi ją tylko jej właściciel.
+/// Kartka, na której rysuje się plansza w motywie [GameTheme.notebook]. Widzi ją tylko jej właściciel.
 enum BoardPaper {
   grid('Squared', free: true),
   lined('Lined'),
@@ -83,6 +83,19 @@ enum CellPen {
   final bool free;
 }
 
+/// Motyw całej gry: tło i kolory wszystkich ekranów. Widzi go tylko jego właściciel.
+enum GameTheme {
+  notebook('Notebook', free: true),
+  chalkboard('Chalkboard'),
+  wood('Wood'),
+  brick('Brick wall');
+
+  const GameTheme(this.label, {this.free = false});
+
+  final String label;
+  final bool free;
+}
+
 /// Po jednej emotce z każdej kategorii.
 const defaultEmotes = [Emote.hello, Emote.oops, Emote.bringItOn, Emote.haha, Emote.gg, Emote.niceMove];
 
@@ -92,14 +105,16 @@ class Cosmetics {
     this.emotes = defaultEmotes,
     this.board = BoardPaper.grid,
     this.pen = CellPen.hatch,
+    this.theme = GameTheme.notebook,
   });
 
-  /// Nieznane nazwy (np. z nowszej wersji gry) zastępuje darmowymi.
+  /// Nieznane nazwy (np. z nowszej wersji gry) i brakujące pola (starszy serwer) zastępuje darmowymi.
   factory Cosmetics.parse({
     required Iterable<String> owned,
     required List<String> emotes,
     required String? board,
     required String? pen,
+    required String? theme,
   }) =>
       Cosmetics(
         owned: owned.toSet(),
@@ -109,43 +124,53 @@ class Cosmetics {
         ],
         board: BoardPaper.values.asNameMap()[board] ?? BoardPaper.grid,
         pen: CellPen.parse(pen),
+        theme: GameTheme.values.asNameMap()[theme] ?? GameTheme.notebook,
       );
 
-  /// Posiadane rzeczy ze sklepu, np. „avatar:4”, „emote:wave”, „board:lined”, „pen:splat”. Bez darmowych.
+  /// Posiadane rzeczy ze sklepu, np. „avatar:4”, „emote:wave”, „board:lined”, „pen:splat”, „theme:chalkboard”. Bez darmowych.
   final Set<String> owned;
 
   /// Sześć aktywnych emotek w kolejności [EmoteCategory].
   final List<Emote> emotes;
   final BoardPaper board;
   final CellPen pen;
+  final GameTheme theme;
 
   bool hasAvatar(int index) => index < freeAvatars || owned.contains('avatar:$index');
   bool hasEmote(Emote e) => e.free || owned.contains('emote:${e.name}');
   bool hasBoard(BoardPaper b) => b.free || owned.contains('board:${b.name}');
   bool hasPen(CellPen p) => p.free || owned.contains('pen:${p.name}');
+  bool hasTheme(GameTheme t) => t.free || owned.contains('theme:${t.name}');
 
-  Cosmetics _copy({Set<String>? owned, List<Emote>? emotes, BoardPaper? board, CellPen? pen}) => Cosmetics(
-      owned: owned ?? this.owned, emotes: emotes ?? this.emotes, board: board ?? this.board, pen: pen ?? this.pen);
+  Cosmetics _copy({Set<String>? owned, List<Emote>? emotes, BoardPaper? board, CellPen? pen, GameTheme? theme}) =>
+      Cosmetics(
+          owned: owned ?? this.owned,
+          emotes: emotes ?? this.emotes,
+          board: board ?? this.board,
+          pen: pen ?? this.pen,
+          theme: theme ?? this.theme);
 
   Cosmetics withEmote(Emote e) => _copy(emotes: [...emotes]..[e.category.index] = e);
   Cosmetics withBoard(BoardPaper b) => _copy(board: b);
   Cosmetics withPen(CellPen p) => _copy(pen: p);
+  Cosmetics withTheme(GameTheme t) => _copy(theme: t);
   Cosmetics withOwned(Set<String> items) => _copy(owned: items);
   Cosmetics withOwnedAvatar(int index) => hasAvatar(index) ? this : _copy(owned: {...owned, 'avatar:$index'});
 
   /// Czy gracz ma wszystko, co wybrano w [choice].
-  bool allows(Cosmetics choice) => choice.emotes.every(hasEmote) && hasBoard(choice.board) && hasPen(choice.pen);
+  bool allows(Cosmetics choice) =>
+      choice.emotes.every(hasEmote) && hasBoard(choice.board) && hasPen(choice.pen) && hasTheme(choice.theme);
 
-  /// Czy wybór (emotki, kartka i styl rysowania) jest taki sam. Posiadane rzeczy się nie liczą.
+  /// Czy wybór (emotki, kartka, styl rysowania i motyw) jest taki sam. Posiadane rzeczy się nie liczą.
   bool sameChoice(Cosmetics o) =>
-      board == o.board && pen == o.pen && emotes.indexed.every((e) => o.emotes[e.$1] == e.$2);
+      board == o.board && pen == o.pen && theme == o.theme && emotes.indexed.every((e) => o.emotes[e.$1] == e.$2);
 }
 
 /// Źródło kosmetyków: Nakama albo atrapa w testach.
 abstract interface class CosmeticsSource {
   Future<Cosmetics> load();
 
-  /// Zapisuje wybór: emotki, kartkę i styl rysowania. Rzuca [CosmeticsRefused], gdy serwer odmówi.
+  /// Zapisuje wybór: emotki, kartkę, styl rysowania i motyw. Rzuca [CosmeticsRefused], gdy serwer odmówi.
   Future<void> save(Cosmetics choice);
 }
 
@@ -166,6 +191,7 @@ class NakamaCosmetics implements CosmeticsSource {
       emotes: (b['emotes'] as List).cast<String>(),
       board: b['board'] as String?,
       pen: b['pen'] as String?,
+      theme: b['theme'] as String?,
     );
   }
 
@@ -175,6 +201,7 @@ class NakamaCosmetics implements CosmeticsSource {
       'emotes': [for (final e in choice.emotes) e.name],
       'board': choice.board.name,
       'pen': choice.pen.name,
+      'theme': choice.theme.name,
     });
     if (res['error'] != null) throw const CosmeticsRefused();
   }

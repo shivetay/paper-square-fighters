@@ -24,10 +24,11 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/hall_of_fame.ts` | **Hall of Fame** (ADR 0024): zapis top 10 roku przy zerowaniu tablic, RPC `get_hall_of_fame` |
 | `server/src/profile.ts` | **Profil** (ADR 0012): zasady nicku, awatar, usuwanie konta, hooki logowania |
 | `server/src/groups.ts` | **Grupy** (ADR 0014): nazwa, kod, członkowie, następca właściciela, RPC |
+| `server/src/friends.ts` | **Znajomi** (ADR 0026): zaproszenia po nicku, przyjęcie, odmowa, blokada, limity, RPC |
 | `server/src/group_ranking.ts` | **Ranking grupy** (ADR 0014): punkty z meczów w grupie, limit pary, tabela, kasowanie po wyjściu |
 | `server/src/tournament.ts` | **Turniej w grupie** (ADR 0015): poczekalnia, drabinka, remisy, nieobecni, awans, sprzątanie po graczu |
 | `server/src/energy.ts` | **Energia** (ADR 0017): odnawianie, opłata za szybki mecz, sprawdzenie przy wejściu do kolejki |
-| `server/src/cosmetics.ts` | **Kosmetyki** (ADR 0022, 0023): lista awatarów, emotek, kartek i stylów rysowania, posiadanie, wybór gracza |
+| `server/src/cosmetics.ts` | **Kosmetyki** (ADR 0022, 0023, 0025): lista awatarów, emotek, kartek, stylów rysowania i motywów (`PAID_THEMES`), posiadanie, wybór gracza |
 | `server/src/google.ts` | Powiązanie konta z Google i przejście na zapisany profil (ADR 0013) |
 | `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_hall_of_fame`, `get_profile`, `update_profile`, `delete_account`, RPC grup), leaderboardów `moment_points`, `frenzy_points` i `combo_points` (zapis tylko serwer, reset co rok) |
 | `server/test/` | Testy zasad (`node:test`) |
@@ -49,17 +50,23 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/hall_of_fame_screen.dart` | Hall of Fame: mistrzowie lat na tęczowych kartach (`ui/holo_card.dart`) |
 | `client/lib/net/energy.dart`, `ui/energy.dart` | Energia: odczyt z serwera, znacznik w menu i kartka ze stanem |
 | `client/lib/net/cosmetics.dart`, `cosmetics_choice.dart` | Kosmetyki: ta sama lista co na serwerze, RPC, wybór na urządzeniu i zgranie go z serwerem |
-| `client/lib/shop_screen.dart` | Sklep: zakładki Avatars, Emotes, Boards, Pens |
+| `client/lib/shop_screen.dart` | Sklep: zakładki Avatars, Emotes, Boards, Pens, Themes ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
+| `client/lib/theme_preview_screen.dart` | Podgląd motywu ze sklepu: menu i plansza, bez zapisu ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
 | `client/lib/ui/pens.dart`, `ui/board_paper.dart` | Style rysowania kratek i kartki planszy |
-| `client/lib/net/groups.dart` | RPC grup |
-| `client/lib/groups_screen.dart`, `group_screen.dart` | Lista grup i ekran grupy; kartki z pytaniami w `ui/group_notes.dart` |
+| `client/lib/ui/palette.dart` | Paleta motywu (`context.palette`): kolory interfejsu, gracza i rywala ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
+| `client/lib/ui/materials.dart` | Materiał motywu (`palette.material`): okna, podkłady awatarów, wypełnienia, kreska, duży napis, ikony; deski, tabliczka i kreda ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
+| `client/lib/ui/surface.dart` | Tło ekranu zależne od motywu (zeszyt, tablica, deski, mur) ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
+| `client/lib/net/groups.dart`, `friends.dart` | RPC grup i znajomych |
+| `client/lib/groups_screen.dart`, `group_screen.dart` | Lista grup ze znajomymi i ekran grupy; kartki z pytaniami w `ui/group_notes.dart` i `ui/friend_notes.dart` |
 | `client/lib/tournament_screen.dart`, `net/tournament.dart` | Turniej: poczekalnia, drabinka odświeżana co 2 s, samo wejście do swojego meczu; rysunek drabinki w `ui/bracket.dart` |
 | `client/lib/online_screen.dart` | Ekran meczu online (stan tylko z serwera) |
 | `client/lib/training_screen.dart` | Trening offline z botem w telefonie |
 | `client/lib/frenzy_training_screen.dart` | Trening offline w trybie Szał |
-| `client/lib/ui/painters.dart` | Plansza (obrócona tak, by własna baza była na dole) i okrąg Momentu |
+| `client/lib/ui/board_view.dart` | Plansza (obrócona tak, by własna baza była na dole) |
+| `client/lib/ui/tap_button.dart` | Okrąg Momentu (przycisk TAP) |
 | `client/tool/online_smoke.dart` | Dwóch klientów bez ekranu gra przez serwer |
 | `client/tool/profile_smoke.dart` | Profil na żywym serwerze: nick, próby ominięcia RPC, usunięcie konta |
+| `client/tool/friends_smoke.dart` | Znajomi na żywym serwerze: zaproszenia, blokada, limity przy żądaniach naraz, dodanie do grupy, próby ominięcia RPC |
 | `client/tool/groups_smoke.dart` | Grupy na żywym serwerze: role, limity przy równoległych wejściach, próby ominięcia RPC |
 | `client/tool/tournament_smoke.dart` | Turnieje na żywym serwerze: 10 graczy oraz remisy i nieobecny (do 2,5 min) |
 | `prototype/` | Prototyp w przeglądarce (`match.js`, `frenzy.js`, `template.html`, `build.mjs`) |

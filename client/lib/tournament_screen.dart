@@ -14,8 +14,9 @@ import 'net/tournament.dart';
 import 'ui/bracket.dart';
 import 'ui/group_notes.dart';
 import 'ui/mode_choice.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 
 /// Ekran meczu turniejowego; menu podaje adres serwera i awatar.
 typedef MatchScreenBuilder = Widget Function(String matchId, GameMode mode);
@@ -125,7 +126,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
     if (!mounted) return;
     final gone = error == GroupError.notFound;
     _away = true;
-    await showTornNote(context,
+    await showNote(context,
         title: gone ? 'Not in this group' : 'Not done',
         message: gone ? 'The group was deleted or you were removed from it.' : groupErrorText(error));
     _away = false;
@@ -164,13 +165,13 @@ class _TournamentScreenState extends State<TournamentScreen> {
                   IconButton(
                     tooltip: 'Back',
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back, color: inkA),
+                    icon: InkIcon(Icons.arrow_back, color: context.palette.inkA),
                   ),
                   Expanded(
                     child: Semantics(
                       header: true,
                       child: Text('Tournament',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(34, color: inkA)),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: bigHand(context.palette, 34, color: context.palette.inkA)),
                     ),
                   ),
                 ],
@@ -178,10 +179,10 @@ class _TournamentScreenState extends State<TournamentScreen> {
               if (_offline)
                 Semantics(
                   liveRegion: true,
-                  child: Text('No connection. Trying again…', style: hand(20, color: inkB)),
+                  child: Text('No connection. Trying again…', style: hand(20, color: context.palette.inkB)),
                 ),
               if (_interrupted)
-                Text('The tournament was interrupted. Points from finished matches stay.', style: hand(20, color: inkB)),
+                Text('The tournament was interrupted. Points from finished matches stay.', style: hand(20, color: context.palette.inkB)),
               const SizedBox(height: 8),
               if (current == null) ..._newTournament() else if (current.waiting) ..._waiting(current) else ..._running(current),
               if (last != null && (current == null || current.waiting)) ..._finished(last),
@@ -194,7 +195,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
 
   List<Widget> _newTournament() => [
         Text('The loser is out, the winner plays on. $tournamentMinPlayers to $groupMembersMax players, about 5 minutes.',
-            style: hand(20, color: pencil)),
+            style: hand(20, color: context.palette.pencil)),
         Align(
           alignment: Alignment.centerLeft,
           child: ModeChoice(
@@ -221,7 +222,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
       _Heading('${t.mode.label} · ${t.players.length}/$groupMembersMax'),
       for (final id in t.players)
         Text('${_all.nick(id)}${id == me ? ' (you)' : ''}',
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(24, color: id == me ? inkA : Colors.black87)),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(24, color: id == me ? context.palette.inkA : context.palette.text)),
       const SizedBox(height: 8),
       Semantics(
         liveRegion: true,
@@ -231,10 +232,10 @@ class _TournamentScreenState extends State<TournamentScreen> {
                 : t.creator == me
                     ? 'Start when everyone is here.'
                     : '${_all.nick(t.creator)} starts the tournament.',
-            style: hand(20, color: pencil)),
+            style: hand(20, color: context.palette.pencil)),
       ),
-      if (joined) Text('Keep this screen open, or you may miss your match.', style: hand(20, color: pencil)),
-      Text('Closes in $minutes min.', style: hand(18, color: pencil)),
+      if (joined) Text('Keep this screen open, or you may miss your match.', style: hand(20, color: context.palette.pencil)),
+      Text('Closes in $minutes min.', style: hand(18, color: context.palette.pencil)),
       const SizedBox(height: 14),
       Wrap(
         spacing: 14,
@@ -268,7 +269,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
       text = 'The bracket updates by itself.';
     }
     return [
-      Semantics(liveRegion: true, child: Text(text, style: hand(22, color: matchId != null ? inkB : pencil))),
+      Semantics(liveRegion: true, child: Text(text, style: hand(22, color: matchId != null ? context.palette.inkB : context.palette.pencil))),
       if (matchId != null) ...[
         const SizedBox(height: 8),
         Align(
@@ -287,14 +288,14 @@ class _TournamentScreenState extends State<TournamentScreen> {
       _Heading('Last tournament · ${t.mode.label}'),
       Row(
         children: [
-          const Icon(Icons.emoji_events, color: inkB),
+          InkIcon(Icons.emoji_events, color: context.palette.inkB),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
                 champion == null
                     ? 'No winner this time.'
                     : '${_all.nick(champion)} won!${t.bonus ? ' +3 pts' : ''}',
-                style: hand(26, color: inkB)),
+                style: bigHand(context.palette, 26, color: context.palette.inkB)),
           ),
         ],
       ),
@@ -315,7 +316,7 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Semantics(header: true, child: Text(text, style: hand(26, color: inkA)));
+      Semantics(header: true, child: Text(text, style: bigHand(context.palette, 26, color: context.palette.inkA)));
 }
 
 class _PointsRule extends StatelessWidget {
@@ -324,5 +325,5 @@ class _PointsRule extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
       'Every match won gives 3 points in the group table. With $tournamentBonusPlayers or more players the winner gets 3 more.',
-      style: hand(18, color: pencil));
+      style: hand(18, color: context.palette.pencil));
 }

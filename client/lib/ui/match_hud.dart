@@ -11,8 +11,9 @@ import '../net/cosmetics.dart';
 import 'avatars.dart';
 import 'combo_badge.dart';
 import 'emotes.dart';
+import 'materials.dart';
 import 'notebook.dart';
-import 'painters.dart';
+import 'palette.dart';
 
 /// Dymek jednego gracza: pokazuje wiadomość przez [showFor] i pilnuje limitu: najwyżej [maxInWindow]
 /// wiadomości w czasie [window] (ADR 0022). Ten sam limit ma serwer (server/src/tap.ts).
@@ -174,7 +175,7 @@ class SpeechBubble extends StatelessWidget {
         label: message.text,
         excludeSemantics: true,
         child: CustomPaint(
-          painter: _BubblePainter(ink: ink, tailUp: tailUp, seed: message.index),
+          painter: _BubblePainter(ink: ink, palette: context.palette, tailUp: tailUp, seed: message.index),
           child: Padding(
             padding: EdgeInsets.fromLTRB(12, tailUp ? 16 : 8, 14, tailUp ? 8 : 16),
             child: Row(
@@ -191,9 +192,10 @@ class SpeechBubble extends StatelessWidget {
 }
 
 class _BubblePainter extends CustomPainter {
-  const _BubblePainter({required this.ink, required this.tailUp, required this.seed});
+  const _BubblePainter({required this.ink, required this.palette, required this.tailUp, required this.seed});
 
   final Color ink;
+  final GamePalette palette;
   final bool tailUp;
   final int seed;
 
@@ -213,18 +215,13 @@ class _BubblePainter extends CustomPainter {
           ..lineTo(tx - 2, size.height - 1)
           ..lineTo(tx + 7, body.bottom - 1));
     final outline = Path.combine(PathOperation.union, wobblyRect(body, 70 + seed, amp: 1.2), tailPath..close());
-    canvas.drawPath(outline, Paint()..color = paper);
-    canvas.drawPath(
-        outline,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeJoin = StrokeJoin.round
-          ..color = ink);
+    palette.material
+      ..fill(canvas, outline, palette.paper, seed: seed)
+      ..sketch(canvas, ink, (pen) => canvas.drawPath(outline, pen.line));
   }
 
   @override
-  bool shouldRepaint(_BubblePainter old) => old.ink != ink || old.tailUp != tailUp || old.seed != seed;
+  bool shouldRepaint(_BubblePainter old) => old.ink != ink || old.palette != palette || old.tailUp != tailUp || old.seed != seed;
 }
 
 /// Przycisk szybkich wiadomości: dymek z kropkami. Otwiera listę gotowych wiadomości nad sobą.
@@ -298,7 +295,7 @@ class _QuickChatButtonState extends State<QuickChatButton> {
                   onTap: ready ? _portal.toggle : null,
                   child: SizedBox.square(
                     dimension: 48,
-                    child: CustomPaint(painter: _ChatIconPainter(ready ? inkA : inkA.withValues(alpha: 0.35))),
+                    child: CustomPaint(painter: _ChatIconPainter(context.palette, ready: ready)),
                   ),
                 ),
               );
@@ -308,7 +305,7 @@ class _QuickChatButtonState extends State<QuickChatButton> {
       );
 }
 
-/// Lista wiadomości na wąskiej wydartej kartce po lewej, żeby nie zasłaniała przycisku TAP.
+/// Lista wiadomości w wąskim oknie po lewej, żeby nie zasłaniała przycisku TAP.
 /// Każda pozycja ma co najmniej 48 dp wysokości.
 class _QuickChatSheet extends StatelessWidget {
   const _QuickChatSheet({required this.emotes, required this.onPick});
@@ -330,16 +327,16 @@ class _QuickChatSheet extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Row(
                   children: [
-                    EmoteIcon(m, color: inkA, size: 24),
+                    EmoteIcon(m, color: context.palette.inkA, size: 24),
                     const SizedBox(width: 6),
-                    Expanded(child: Text(m.text, style: hand(19, color: inkA))),
+                    Expanded(child: Text(m.text, style: hand(19, color: context.palette.inkA))),
                   ],
                 ),
               ),
             ),
           ),
         );
-    // Ta sama wydarta kartka co komunikat „Brak połączenia”, lekko przekrzywiona.
+    // To samo okno co komunikat „Brak połączenia”, lekko przekrzywione.
     return Transform.rotate(
       angle: -0.02,
       child: Material(
@@ -347,7 +344,7 @@ class _QuickChatSheet extends StatelessWidget {
         child: SizedBox(
           width: double.infinity,
           child: CustomPaint(
-            painter: const TornPagePainter(seed: 9),
+            painter: PanelPainter(seed: 9, palette: context.palette),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(marginX + 6, 24, 8, 8),
               child: Column(
@@ -356,7 +353,7 @@ class _QuickChatSheet extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(left: 6, bottom: 2),
-                    child: Text('Messages', style: hand(24, color: inkB)),
+                    child: Text('Messages', style: hand(24, color: context.palette.inkB)),
                   ),
                   Flexible(
                     child: SingleChildScrollView(
@@ -375,36 +372,32 @@ class _QuickChatSheet extends StatelessWidget {
 
 /// Dymek z trzema kropkami: ikona przycisku wiadomości.
 class _ChatIconPainter extends CustomPainter {
-  const _ChatIconPainter(this.color);
+  const _ChatIconPainter(this.palette, {required this.ready});
 
-  final Color color;
+  final GamePalette palette;
+  final bool ready;
 
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width / 48;
     canvas.scale(s);
-    final ink = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round
-      ..color = color;
     final body = wobblyOval(const Rect.fromLTWH(7, 9, 34, 24), 5);
-    canvas.drawPath(body, ink);
-    canvas.drawPath(
-        Path()
-          ..moveTo(15, 30)
-          ..lineTo(11, 39)
-          ..lineTo(21, 32),
-        ink);
-    final dot = Paint()..color = color;
-    for (final x in [17.0, 24.0, 31.0]) {
-      canvas.drawCircle(Offset(x, 21), 2.2, dot);
-    }
+    final tail = Path()
+      ..moveTo(15, 30)
+      ..lineTo(11, 39)
+      ..lineTo(21, 32);
+    palette.material.sketch(canvas, palette.inkA.withValues(alpha: ready ? 1 : 0.35), (pen) {
+      canvas
+        ..drawPath(body, pen.line..strokeWidth = 2.4)
+        ..drawPath(tail, pen.line);
+      for (final x in [17.0, 24.0, 31.0]) {
+        canvas.drawCircle(Offset(x, 21), 2.2, pen.fill);
+      }
+    }, scale: s);
   }
 
   @override
-  bool shouldRepaint(_ChatIconPainter old) => old.color != color;
+  bool shouldRepaint(_ChatIconPainter old) => old.ready != ready || old.palette != palette;
 }
 
 /// Pasek u góry: wynik w kratkach i czas po lewej, rywal w prawym górnym rogu.
@@ -442,19 +435,15 @@ class MatchTopBar extends StatelessWidget {
             Semantics(
               label: 'Score: you $myScore, $rivalName $theirScore',
               excludeSemantics: true,
-              child: Text.rich(TextSpan(style: hand(30), children: [
-                TextSpan(text: '$myScore', style: const TextStyle(color: inkA)),
-                const TextSpan(text: ' : ', style: TextStyle(color: pencil)),
-                TextSpan(text: '$theirScore', style: const TextStyle(color: inkB)),
-              ])),
+              child: _ScoreText(myScore, theirScore, size: 30),
             ),
             const SizedBox(width: 16),
-            Expanded(child: Text(label, style: hand(26, color: pencil), overflow: TextOverflow.ellipsis)),
-            Text(rivalName, style: hand(20, color: inkB)),
+            Expanded(child: Text(label, style: bigHand(context.palette, 26, color: context.palette.pencil), overflow: TextOverflow.ellipsis)),
+            Text(rivalName, style: hand(20, color: context.palette.inkB)),
             const SizedBox(width: 8),
             PlayerBadge(
               avatar: rivalAvatar,
-              ink: inkB,
+              ink: context.palette.inkB,
               label: 'Opponent: $rivalName',
               chat: rivalChat,
               bubbleBelow: true,
@@ -547,7 +536,7 @@ class _MatchBottomBarState extends State<MatchBottomBar> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 4, 18),
                     child:
-                        PlayerBadge(avatar: DoodleAvatar(index: avatar, size: 52), ink: inkA, label: 'You', chat: chat),
+                        PlayerBadge(avatar: DoodleAvatar(index: avatar, size: 52), ink: context.palette.inkA, label: 'You', chat: chat),
                   ),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 20),
@@ -574,11 +563,11 @@ enum MatchOutcome { win, loss, draw }
 const matchHowText = {'ko': 'by knockout', 'cells': 'on squares', 'final': 'in the Final', 'forfeit': 'by forfeit'};
 
 /// Tytuł wyniku i kolor długopisu, którym jest napisany.
-const matchOutcomeTitle = {
-  MatchOutcome.win: ('Victory!', inkA),
-  MatchOutcome.loss: ('Defeat', inkB),
-  MatchOutcome.draw: ('Draw', Colors.black87),
-};
+(String, Color) matchOutcomeTitle(MatchOutcome outcome, GamePalette palette) => switch (outcome) {
+      MatchOutcome.win => ('Victory!', palette.inkA),
+      MatchOutcome.loss => ('Defeat', palette.inkB),
+      MatchOutcome.draw => ('Draw', palette.text),
+    };
 
 /// Co gracz wybrał na kartce po meczu.
 enum AfterMatch { menu, next }
@@ -598,8 +587,8 @@ Future<AfterMatch?> showMatchResult(
   String? points,
   bool tournament = false,
 }) {
-  final (title, color) = matchOutcomeTitle[outcome]!;
-  return showTornPage<AfterMatch>(
+  final (title, color) = matchOutcomeTitle(outcome, context.palette);
+  return showPanel<AfterMatch>(
     context,
     maxWidth: 360,
     allowBack: false,
@@ -608,7 +597,7 @@ Future<AfterMatch?> showMatchResult(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title, style: hand(36, color: color)),
-        if (how.isNotEmpty) Text(how, style: hand(22, color: pencil)),
+        if (how.isNotEmpty) Text(how, style: hand(22, color: context.palette.pencil)),
         const SizedBox(height: 10),
         Semantics(
           label: 'Squares: you $myScore, opponent $theirScore',
@@ -618,11 +607,7 @@ Future<AfterMatch?> showMatchResult(
             spacing: 8,
             children: [
               myAvatar,
-              Text.rich(TextSpan(style: hand(34), children: [
-                TextSpan(text: '$myScore', style: const TextStyle(color: inkA)),
-                const TextSpan(text: ' : ', style: TextStyle(color: pencil)),
-                TextSpan(text: '$theirScore', style: const TextStyle(color: inkB)),
-              ])),
+              _ScoreText(myScore, theirScore, size: 34),
               rivalAvatar,
             ],
           ),
@@ -632,7 +617,7 @@ Future<AfterMatch?> showMatchResult(
           Semantics(
             label: 'Ranking: $points',
             excludeSemantics: true,
-            child: Text(points, style: hand(26, color: inkA)),
+            child: Text(points, style: bigHand(context.palette, 26, color: context.palette.inkA)),
           ),
         ],
       ],
@@ -653,4 +638,23 @@ Future<AfterMatch?> showMatchResult(
       ),
     ],
   );
+}
+
+/// Wynik w kolorach graczy. Każdy fragment ma pełny styl, bo pędzel kredy z rodzica przykryłby kolor fragmentu.
+class _ScoreText extends StatelessWidget {
+  const _ScoreText(this.mine, this.theirs, {required this.size});
+
+  final int mine;
+  final int theirs;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Text.rich(TextSpan(children: [
+      TextSpan(text: '$mine', style: bigHand(p, size, color: p.inkA)),
+      TextSpan(text: ' : ', style: bigHand(p, size, color: p.pencil)),
+      TextSpan(text: '$theirs', style: bigHand(p, size, color: p.inkB)),
+    ]));
+  }
 }

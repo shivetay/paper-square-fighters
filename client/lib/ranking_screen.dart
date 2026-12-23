@@ -9,8 +9,9 @@ import 'net/nakama_service.dart' show GameMode;
 import 'net/ranking.dart';
 import 'ui/holo_card.dart';
 import 'ui/mode_choice.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 
 class RankingScreen extends StatefulWidget {
   const RankingScreen({super.key, required this.source, this.mode = GameMode.moment, this.year});
@@ -53,7 +54,7 @@ class _RankingScreenState extends State<RankingScreen> {
       // Graczowi bez adresu serwera i treści wyjątku; szczegóły tylko w konsoli buildu debug.
       if (kDebugMode) debugPrint('Nakama: $e');
       if (!mounted || request != _request) return;
-      await showTornNote(context, title: 'No connection', message: 'Could not load the ranking. Try again in a moment.');
+      await showNote(context, title: 'No connection', message: 'Could not load the ranking. Try again in a moment.');
       if (mounted) Navigator.pop(context);
     }
   }
@@ -83,14 +84,14 @@ class _RankingScreenState extends State<RankingScreen> {
                     IconButton(
                       tooltip: 'Back',
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back, color: inkA),
+                      icon: InkIcon(Icons.arrow_back, color: context.palette.inkA),
                     ),
-                    Semantics(header: true, child: Text('Ranking', style: hand(34, color: inkA))),
+                    Semantics(header: true, child: Text('Ranking', style: bigHand(context.palette, 34, color: context.palette.inkA))),
                     const Spacer(),
                     Semantics(
                       label: 'Year $year. The ranking starts from zero every January 1.',
                       excludeSemantics: true,
-                      child: Text('$year', style: hand(30, color: inkB)),
+                      child: Text('$year', style: bigHand(context.palette, 30, color: context.palette.inkB)),
                     ),
                   ],
                 ),
@@ -119,7 +120,7 @@ class _RankingScreenState extends State<RankingScreen> {
   Widget _body() {
     final page = _page;
     if (_loading || page == null) {
-      return Center(child: Text('Loading…', style: hand(22, color: pencil)));
+      return Center(child: Text('Loading…', style: hand(22, color: context.palette.pencil)));
     }
     final me = widget.source.userId;
     return ListView(
@@ -130,7 +131,7 @@ class _RankingScreenState extends State<RankingScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text('No points yet this year. Win or draw a quick match to get on the board.',
-                style: hand(20, color: pencil)),
+                style: hand(20, color: context.palette.pencil)),
           )
         else ...[
           const _ColumnLabels(),
@@ -141,7 +142,7 @@ class _RankingScreenState extends State<RankingScreen> {
         if (page.top.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text('Nobody has scored yet this year. Be the first!', style: hand(20, color: pencil)),
+            child: Text('Nobody has scored yet this year. Be the first!', style: hand(20, color: context.palette.pencil)),
           )
         else ...[
           const _ColumnLabels(),
@@ -167,17 +168,17 @@ class _HallButton extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: CustomPaint(
-            painter: const InkBoxPainter(seed: 73, fill: paper, ink: inkA, shadow: 2),
+            painter: InkBoxPainter(seed: 73, fill: context.palette.paper, ink: context.palette.inkA, palette: context.palette, shadow: 2),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 52),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Row(
                   children: [
-                    const TrophyIcon(size: 28, ink: inkA),
+                    TrophyIcon(size: 28, ink: context.palette.inkA),
                     const SizedBox(width: 10),
-                    Expanded(child: Text('Hall of Fame', style: hand(24, color: inkA))),
-                    const Icon(Icons.chevron_right, color: inkA),
+                    Expanded(child: Text('Hall of Fame', style: hand(24, color: context.palette.inkA))),
+                    InkIcon(Icons.chevron_right, color: context.palette.inkA),
                   ],
                 ),
               ),
@@ -197,7 +198,7 @@ class _Heading extends StatelessWidget {
         header: true,
         child: Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 4),
-          child: Text(text, style: hand(26, color: inkA)),
+          child: Text(text, style: bigHand(context.palette, 26, color: context.palette.inkA)),
         ),
       );
 }
@@ -212,10 +213,10 @@ class _ColumnLabels extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Row(
             children: [
-              SizedBox(width: 48, child: Text('#', style: hand(18, color: pencil))),
-              Expanded(child: Text('Player', style: hand(18, color: pencil))),
-              SizedBox(width: 72, child: Text('Points', textAlign: TextAlign.right, style: hand(18, color: pencil))),
-              SizedBox(width: 56, child: Text('Wins', textAlign: TextAlign.right, style: hand(18, color: pencil))),
+              SizedBox(width: 48, child: Text('#', style: hand(18, color: context.palette.pencil))),
+              Expanded(child: Text('Player', style: hand(18, color: context.palette.pencil))),
+              SizedBox(width: 72, child: Text('Points', textAlign: TextAlign.right, style: hand(18, color: context.palette.pencil))),
+              SizedBox(width: 56, child: Text('Wins', textAlign: TextAlign.right, style: hand(18, color: context.palette.pencil))),
             ],
           ),
         ),
@@ -232,7 +233,7 @@ class RankingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = mine ? inkA : Colors.black87;
+    final ink = mine ? context.palette.inkA : context.palette.text;
     final wins = entry.wins == 1 ? '1 win' : '${entry.wins} wins';
     return Semantics(
       label: '${mine ? 'You, ' : ''}place ${entry.rank}, ${entry.name}, ${pointsText(entry.points)}, $wins',
@@ -241,11 +242,11 @@ class RankingRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: mine
-            ? BoxDecoration(color: marker.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(6))
+            ? BoxDecoration(color: context.palette.highlight, borderRadius: BorderRadius.circular(6))
             : null,
         child: Row(
           children: [
-            SizedBox(width: 48, child: Text('${entry.rank}', style: hand(22, color: pencil))),
+            SizedBox(width: 48, child: Text('${entry.rank}', style: hand(22, color: context.palette.pencil))),
             Expanded(
               child: Text(mine ? '${entry.name} (you)' : entry.name,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(22, color: ink)),
@@ -254,7 +255,7 @@ class RankingRow extends StatelessWidget {
                 width: 72,
                 child: Text(pointsText(entry.points), textAlign: TextAlign.right, style: hand(22, color: ink))),
             SizedBox(
-                width: 56, child: Text('${entry.wins}', textAlign: TextAlign.right, style: hand(22, color: pencil))),
+                width: 56, child: Text('${entry.wins}', textAlign: TextAlign.right, style: hand(22, color: context.palette.pencil))),
           ],
         ),
       ),

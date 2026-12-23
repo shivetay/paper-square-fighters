@@ -3,10 +3,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../net/friends.dart';
 import '../net/groups.dart';
 import '../net/tournament.dart' show tournamentMinPlayers;
+import 'friend_notes.dart';
 import 'notebook.dart';
-import 'painters.dart';
+import 'palette.dart';
 
 String groupErrorText(GroupError e) => switch (e) {
       GroupError.invalid => 'Use 3–20 letters, digits, spaces, - or _.',
@@ -15,6 +17,8 @@ String groupErrorText(GroupError e) => switch (e) {
       GroupError.full => 'This group is full ($groupMembersMax players).',
       GroupError.notFound => 'No group with this code.',
       GroupError.notOwner => 'Only the owner can do this.',
+      GroupError.notFriend => 'You can only add your friends.',
+      GroupError.friendLimit => 'This player is already in $groupsPerPlayer groups.',
       GroupError.busy => 'This group already has a tournament.',
       GroupError.noTournament => 'This tournament is no longer open.',
       GroupError.started => 'The tournament has already started.',
@@ -24,13 +28,13 @@ String groupErrorText(GroupError e) => switch (e) {
 
 /// Pyta o jeden tekst i wysyła go przez [send]. Po odmowie pyta ponownie, z tym samym tekstem i powodem.
 /// Zwraca null, gdy gracz zrezygnował. [invalid] zastępuje opis błędu `invalid` (zasady nazwy).
-Future<GroupDetails?> askAndSend(
+Future<T?> askAndSend<T>(
   BuildContext context, {
   required String title,
   required String label,
   required String button,
   required int maxLength,
-  required Future<GroupDetails> Function(String text) send,
+  required Future<T> Function(String text) send,
   String initial = '',
   bool capitals = false,
   String? invalid,
@@ -38,12 +42,12 @@ Future<GroupDetails?> askAndSend(
   var text = initial;
   String? error;
   while (context.mounted) {
-    final typed = await showTornPage<String>(
+    final typed = await showPanel<String>(
       context,
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: hand(30, color: inkB)),
+          Text(title, style: bigHand(context.palette, 30, color: context.palette.inkB)),
           const SizedBox(height: 8),
           TextFormField(
             initialValue: text,
@@ -51,15 +55,15 @@ Future<GroupDetails?> askAndSend(
             autocorrect: false,
             maxLength: maxLength,
             textCapitalization: capitals ? TextCapitalization.characters : TextCapitalization.sentences,
-            style: hand(26, color: inkA),
+            style: bigHand(context.palette, 26, color: context.palette.inkA),
             onChanged: (value) => text = value,
             decoration: InputDecoration(
               labelText: label,
-              labelStyle: hand(20, color: pencil),
-              counterStyle: hand(16, color: pencil),
+              labelStyle: hand(20, color: context.palette.pencil),
+              counterStyle: hand(16, color: context.palette.pencil),
               errorText: error,
               errorMaxLines: 3,
-              errorStyle: hand(18, color: inkB),
+              errorStyle: hand(18, color: context.palette.inkB),
             ),
           ),
         ],
@@ -79,6 +83,8 @@ Future<GroupDetails?> askAndSend(
       return await send(text);
     } on GroupRefused catch (e) {
       error = e.error == GroupError.invalid && invalid != null ? invalid : groupErrorText(e.error);
+    } on FriendRefused catch (e) {
+      error = friendErrorText(e.error);
     } catch (e) {
       if (kDebugMode) debugPrint('Nakama: $e');
       error = 'No connection. Try again in a moment.';
@@ -90,14 +96,14 @@ Future<GroupDetails?> askAndSend(
 /// Pytanie przed zmianą, której nie da się cofnąć.
 Future<bool> confirmNote(BuildContext context,
         {required String title, required String message, required String button}) async =>
-    await showTornPage<bool>(
+    await showPanel<bool>(
       context,
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: hand(30, color: inkB)),
+          Text(title, style: bigHand(context.palette, 30, color: context.palette.inkB)),
           const SizedBox(height: 8),
-          Text(message, style: hand(22, color: inkA)),
+          Text(message, style: hand(22, color: context.palette.inkA)),
         ],
       ),
       buttons: [

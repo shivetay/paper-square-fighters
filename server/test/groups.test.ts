@@ -7,6 +7,7 @@ import {
   groupNameProblem,
   GROUPS_PER_PLAYER,
   parseCode,
+  rpcAddGroupFriend,
   rpcCreateGroup,
   rpcDeleteGroup,
   rpcGetGroup,
@@ -64,6 +65,7 @@ function fake() {
   const hooks: { beforeAdd?: () => void; beforeWrite?: () => void } = {};
   const storage: { [k: string]: any } = {};
   const deleted: string[] = [];
+  const friends: { [userId: string]: string[] } = {};
   const byId = (id: string) => groups.find((g) => g.id === id)!;
   const view = (g: FakeGroup) => ({ id: g.id, name: g.name, metadata: g.metadata, maxCount: g.maxCount, edgeCount: g.edges.length });
   const drop = (id: string) => groups.splice(groups.indexOf(byId(id)), 1);
@@ -88,6 +90,8 @@ function fake() {
       groupUsers: [...byId(id).edges].sort((a, b) => a.state - b.state || a.at - b.at)
         .map((e) => ({ user: user(e.userId), state: e.state })),
     }),
+    usersGetFriendStatus: (userId: string, [id]: string[]) =>
+      ((friends[userId] ?? []).includes(id) ? [{ user: user(id), state: 0 }] : []),
     userGroupsList: (userId: string) => ({
       userGroups: groups.flatMap((g) => g.edges.filter((e) => e.userId === userId).map((e) => ({ group: view(g), state: e.state }))),
     }),
@@ -147,7 +151,7 @@ function fake() {
   const play = (groupId: string, a: string, b: string, winner: string | null, opts: { mode?: Mode; now?: number; flagged?: boolean } = {}) =>
     awardGroupPoints(nk, log, 'mecz-1', groupId, opts.mode ?? 'moment',
       [a, b].map((userId) => ({ userId, username: userId, flagged: !!opts.flagged })), winner, opts.now ?? Date.now());
-  return { nk, ctx, call, groups, hooks, deleted, withMembers, storage, lines, play };
+  return { nk, ctx, call, friends, groups, hooks, deleted, withMembers, storage, lines, play };
 }
 
 const ids = (g: any) => g.members.map((m: any) => m.userId);
@@ -444,4 +448,37 @@ test('ranking grupy: błąd bazy nie przerywa meczu', () => {
   };
   assert.equal(f.play(g.id, 'a', 'b', 'a'), null);
   assert.equal(f.lines.length, 1);
+});
+
+const C = randomUUID();
+const D = randomUUID();
+
+test('dodanie znajomego: każdy członek, od razu i tylko znajomego', () => {
+  const f = fake();
+  const g = f.withMembers('b');
+  f.friends.b = [C];
+  assert.deepEqual(f.call(rpcAddGroupFriend, 'a', { id: g.id, userId: C }), { error: 'not_friend' });
+  assert.deepEqual(ids(f.call(rpcAddGroupFriend, 'b', { id: g.id, userId: C })), ['a', 'b', C]);
+  assert.deepEqual(ids(f.call(rpcAddGroupFriend, 'b', { id: g.id, userId: C })), ['a', 'b', C], 'drugi raz bez zmian');
+  for (const userId of [undefined, 5, '', 'c', {}]) {
+    assert.deepEqual(f.call(rpcAddGroupFriend, 'b', { id: g.id, userId }), { error: 'not_friend' });
+  }
+});
+
+test('dodanie znajomego: obcy nie dopisze nikogo do cudzej grupy', () => {
+  const f = fake();
+  const g = f.withMembers();
+  f.friends.obcy = [C];
+  assert.deepEqual(f.call(rpcAddGroupFriend, 'obcy', { id: g.id, userId: C }), { error: 'not_found' });
+  assert.deepEqual(ids(f.call(rpcGetGroup, 'a', { id: g.id })), ['a']);
+});
+
+test('dodanie znajomego: limit grup znajomego i pełna grupa', () => {
+  const f = fake();
+  const g = f.withMembers();
+  f.friends.a = [C, D];
+  for (let i = 0; i < GROUPS_PER_PLAYER; i++) f.call(rpcCreateGroup, C, { name: `Grupa ${i}` });
+  assert.deepEqual(f.call(rpcAddGroupFriend, 'a', { id: g.id, userId: C }), { error: 'friend_limit' });
+  for (let i = 1; i < GROUP_MEMBERS_MAX; i++) f.call(rpcJoinGroup, `m${i}`, { code: g.code });
+  assert.deepEqual(f.call(rpcAddGroupFriend, 'a', { id: g.id, userId: D }), { error: 'full' });
 });

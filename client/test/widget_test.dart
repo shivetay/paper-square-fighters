@@ -15,11 +15,14 @@ import 'package:paper_square_fighters/ui/board_paper.dart';
 import 'package:paper_square_fighters/ui/board_view.dart';
 import 'package:paper_square_fighters/ui/countdown.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
+import 'package:paper_square_fighters/ui/materials.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
 import 'package:paper_square_fighters/ui/lobby_cards.dart';
-import 'package:paper_square_fighters/ui/painters.dart';
+import 'package:paper_square_fighters/ui/palette.dart';
 import 'package:paper_square_fighters/ui/pens.dart';
 import 'package:paper_square_fighters/ui/tap_button.dart';
+
+final _notebook = paletteOf(GameTheme.notebook);
 
 void main() {
   setUpAll(() async {
@@ -94,11 +97,11 @@ void main() {
     }
     final faces = tester.widgetList<BotAvatar>(find.byType(BotAvatar)).toList();
     expect(faces.map((f) => f.face), [BotFace.friendly, BotFace.neutral, BotFace.terminator]);
-    expect(faces.map((f) => f.ink), [pencil, inkB, pencil]);
+    expect(faces.map((f) => f.ink), [_notebook.pencil, _notebook.inkB, _notebook.pencil]);
 
     await tester.tap(find.bySemanticsLabel('hard'));
     await tester.pump();
-    expect(tester.widgetList<BotAvatar>(find.byType(BotAvatar)).map((f) => f.ink), [pencil, pencil, inkB]);
+    expect(tester.widgetList<BotAvatar>(find.byType(BotAvatar)).map((f) => f.ink), [_notebook.pencil, _notebook.pencil, _notebook.inkB]);
   });
 
   testWidgets('poziomy bota mieszczą się przy dużym tekście na wąskim ekranie', (tester) async {
@@ -163,7 +166,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: Builder(
           builder: (context) => TextButton(
-            onPressed: () => showTornNote(context,
+            onPressed: () => showNote(context,
                 title: 'No connection', message: 'Could not connect to the server. Try again in a moment.'),
             child: const Text('show'),
           ),
@@ -361,7 +364,7 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull); // bez przepełnienia układu
 
-        final sheet = tester.getRect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TornPagePainter));
+        final sheet = tester.getRect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is PanelPainter));
         final tap = tester.getRect(find.byKey(const Key('tap')));
         expect(sheet.top >= 0 && sheet.left >= 0 && sheet.right <= size.width, isTrue, reason: 'kartka: $sheet');
         expect(sheet.overlaps(tap), isFalse, reason: 'kartka $sheet, pole TAP $tap');
@@ -380,19 +383,19 @@ void main() {
 
   group('kolor przycisku TAP', () {
     test('niebieski, potem od dołu wchodzi żółty, a do idealnej chwili zielony', () {
-      expect(tapFill(active: true, ring: null), (base: inkA, top: inkA, level: 0.0));
-      expect(tapFill(active: true, ring: 0.3), (base: inkA, top: tapYellow, level: 0.5));
-      expect(tapFill(active: true, ring: 0.6), (base: inkA, top: tapYellow, level: 1.0));
-      final halfGreen = tapFill(active: true, ring: 0.8);
-      expect((halfGreen.base, halfGreen.top), (tapYellow, tapGreen));
+      expect(tapFill(_notebook, active: true, ring: null), (base: _notebook.inkA, top: _notebook.inkA, level: 0.0));
+      expect(tapFill(_notebook, active: true, ring: 0.3), (base: _notebook.inkA, top: _notebook.tapYellow, level: 0.5));
+      expect(tapFill(_notebook, active: true, ring: 0.6), (base: _notebook.inkA, top: _notebook.tapYellow, level: 1.0));
+      final halfGreen = tapFill(_notebook, active: true, ring: 0.8);
+      expect((halfGreen.base, halfGreen.top), (_notebook.tapYellow, _notebook.tapGreen));
       expect(halfGreen.level, closeTo(0.5, 1e-9));
-      expect(tapFill(active: true, ring: 1), (base: tapYellow, top: tapGreen, level: 1.0));
+      expect(tapFill(_notebook, active: true, ring: 1), (base: _notebook.tapYellow, top: _notebook.tapGreen, level: 1.0));
     });
 
     test('po idealnej chwili gaśnie, a bez Momentu i po tapie jest przygaszony', () {
-      expect(tapFill(active: true, ring: 1.3).base, tapIdle);
-      expect(tapFill(active: false, ring: 1).base, tapIdle);
-      expect(tapFill(active: false).base, tapIdle);
+      expect(tapFill(_notebook, active: true, ring: 1.3).base, _notebook.tapIdle);
+      expect(tapFill(_notebook, active: false, ring: 1).base, _notebook.tapIdle);
+      expect(tapFill(_notebook, active: false).base, _notebook.tapIdle);
     });
 
     testWidgets('tap łapie przyłożenie palca, bez czekania na puszczenie', (tester) async {
@@ -526,7 +529,7 @@ void main() {
             leftMs: 3200,
             totalMs: 5000,
             myAvatar: const DoodleAvatar(index: 2, size: 56),
-            rivalAvatar: const DoodleAvatar(index: 0, size: 56, ink: inkB),
+            rivalAvatar: DoodleAvatar(index: 0, size: 56, ink: _notebook.inkB),
             meReady: meReady,
             rivalReady: rivalReady,
             sent: sent,
@@ -613,8 +616,8 @@ void main() {
     }
 
     test('kształty rysują się w czasie, a nie stoją w miejscu', () {
-      expect(SearchDoodlePainter(100).shouldRepaint(SearchDoodlePainter(100)), isFalse);
-      expect(SearchDoodlePainter(116).shouldRepaint(SearchDoodlePainter(100)), isTrue);
+      expect(SearchDoodlePainter(100, _notebook).shouldRepaint(SearchDoodlePainter(100, _notebook)), isFalse);
+      expect(SearchDoodlePainter(116, _notebook).shouldRepaint(SearchDoodlePainter(100, _notebook)), isTrue);
     });
   });
 
@@ -686,14 +689,20 @@ void main() {
       }
     });
 
-    testWidgets('zajęta kratka każdego stylu jest wyraźna na każdej kartce', (tester) async {
+    testWidgets('zajęta kratka każdego stylu jest wyraźna na każdej kartce i w każdym motywie', (tester) async {
       await tester.runAsync(() async {
         const cell = 20.0;
-        for (final paper in BoardPaper.values) {
+        final boards = [
+          for (final b in BoardPaper.values) ('$b', paperColor(b), _notebook),
+          // Deski mają własny test w theme_test.dart: na żółtym drewnie czerwień widać po jasności, nie po odcieniu.
+          for (final t in GameTheme.values)
+            if (t != GameTheme.wood) ('$t', paletteOf(t).paper, paletteOf(t)),
+        ];
+        for (final (name, bg, palette) in boards) {
           for (final pen in CellPen.values) {
-            for (final ink in [inkA, inkB]) {
+            for (final ink in [palette.inkA, palette.inkB]) {
               final rec = PictureRecorder();
-              final canvas = Canvas(rec)..drawRect(const Rect.fromLTWH(0, 0, cell, cell), Paint()..color = paperColor(paper));
+              final canvas = Canvas(rec)..drawRect(const Rect.fromLTWH(0, 0, cell, cell), Paint()..color = bg);
               cellDoodle(pen, const Rect.fromLTWH(0, 0, cell, cell), 3).paint(canvas, ink);
               final image = await rec.endRecording().toImage(cell.toInt(), cell.toInt());
               final px = (await image.toByteData())!;
@@ -703,10 +712,9 @@ void main() {
                 b += px.getUint8(i + 2);
               }
               const n = cell * cell * 255;
-              final bg = paperColor(paper);
               // O ile średni kolor kratki przesuwa się w stronę tuszu względem pustej kartki.
-              final shift = ((b - r) / n - (bg.b - bg.r)) * (ink == inkA ? 1 : -1);
-              expect(shift, greaterThan(0.12), reason: '$paper $pen $ink');
+              final shift = ((b - r) / n - (bg.b - bg.r)) * (ink == palette.inkA ? 1 : -1);
+              expect(shift, greaterThan(0.12), reason: '$name $pen $ink');
             }
           }
         }
@@ -785,7 +793,7 @@ void main() {
                 board: (_) => const SizedBox(),
                 bottomHeight: tap + 8 + resultSlotHeight,
                 bottom: MatchBottomBar(
-                  result: MatchResultText(text, style: hand(19)),
+                  result: MatchResultText(text, style: hand(19, color: _notebook.inkA)),
                   avatar: 0,
                   chat: chat,
                   actionSize: tap,

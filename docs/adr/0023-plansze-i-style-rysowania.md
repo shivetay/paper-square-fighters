@@ -25,7 +25,7 @@ wypełnienia. Dotąd każda kratka była kreskowana długopisem.
 
 - **Styl widoczny tylko dla właściciela** (odrzucona): bez zmiany protokołu, ale gracz nie ma się czym pochwalić.
 - **Osobno narzędzie i osobno kształt** (odrzucona): więcej kombinacji do sprawdzenia pod kątem czytelności i trudniejszy wybór.
-- **Ciemne plansze** (odrzucona): niebieski i czerwony tusz są na nich nieczytelne, potrzebne byłyby osobne kolory graczy.
+- **Ciemne plansze** (odrzucona): niebieski i czerwony tusz są na nich nieczytelne, potrzebne byłyby osobne kolory graczy. (zmienione przez [ADR 0025](0025-motywy-gry.md) dla motywów innych niż Notebook)
 
 ## Konsekwencje
 

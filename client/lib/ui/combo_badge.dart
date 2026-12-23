@@ -5,7 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'notebook.dart';
-import 'painters.dart';
+import 'palette.dart';
 
 /// Opis mnożnika dla czytnika ekranu.
 String comboLabel(int multiplier) => 'next PERFECT ×$multiplier';
@@ -22,7 +22,7 @@ class ComboBadge extends StatelessWidget {
         width: 36,
         height: 30,
         child: CustomPaint(
-          painter: InkBoxPainter(seed: 61, fill: paper, ink: ink, shadow: 0),
+          painter: InkBoxPainter(seed: 61, fill: context.palette.paper, ink: ink, palette: context.palette, shadow: 0, card: true),
           child: Padding(
             padding: const EdgeInsets.all(3),
             child: FittedBox(fit: BoxFit.scaleDown, child: Text('×$multiplier', style: hand(24, color: ink))),
@@ -33,10 +33,11 @@ class ComboBadge extends StatelessWidget {
 
 /// Wygląd kartonika dla mnożnika: im większe combo, tym cieplejszy kolor i mocniejszy ruch.
 /// Bez czerwieni, bo to kolor rywala.
-({Color ink, Color fill, double pop, double sway, int beatMs}) comboLook(int multiplier) => switch (multiplier) {
-      >= 8 => (ink: const Color(0xFF9A4A00), fill: marker, pop: 0.5, sway: 0.06, beatMs: 420),
-      >= 4 => (ink: const Color(0xFF7B2CBF), fill: const Color(0xFFF1E4FB), pop: 0.35, sway: 0.035, beatMs: 600),
-      _ => (ink: inkA, fill: paper, pop: 0.2, sway: 0.015, beatMs: 850),
+({Color ink, Color fill, double pop, double sway, int beatMs}) comboLook(int multiplier, GamePalette p) =>
+    switch (multiplier) {
+      >= 8 => (ink: p.combo8.ink, fill: p.combo8.fill, pop: 0.5, sway: 0.06, beatMs: 420),
+      >= 4 => (ink: p.combo4.ink, fill: p.combo4.fill, pop: 0.35, sway: 0.035, beatMs: 600),
+      _ => (ink: p.inkA, fill: p.paper, pop: 0.2, sway: 0.015, beatMs: 850),
     };
 
 /// Kartonik „COMBO ×2 / next PERFECT ×4”: stoi na ekranie, dopóki trwa seria gracza.
@@ -78,7 +79,7 @@ class _ComboCardState extends State<ComboCard> with TickerProviderStateMixin {
       return;
     }
     _pop.forward(from: 0);
-    _beat.repeat(period: Duration(milliseconds: comboLook(widget.multiplier).beatMs * 2));
+    _beat.repeat(period: Duration(milliseconds: comboLook(widget.multiplier, context.palette).beatMs * 2));
   }
 
   @override
@@ -91,7 +92,7 @@ class _ComboCardState extends State<ComboCard> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final ComboCard(:multiplier, :next) = widget;
-    final look = comboLook(multiplier);
+    final look = comboLook(multiplier, context.palette);
     return Semantics(
       label: 'Combo ×$multiplier, ${comboLabel(next)}',
       excludeSemantics: true,
@@ -107,12 +108,12 @@ class _ComboCardState extends State<ComboCard> with TickerProviderStateMixin {
           );
         },
         child: CustomPaint(
-          painter: InkBoxPainter(seed: 67, fill: look.fill, ink: look.ink, shadow: 2),
+          painter: InkBoxPainter(seed: 67, fill: look.fill, ink: look.ink, palette: context.palette, shadow: 2, card: true),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text('COMBO ×$multiplier', style: hand(28, color: look.ink)),
-              Text(comboLabel(next), style: hand(17, color: pencil)),
+              Text(comboLabel(next), style: hand(17, color: context.palette.pencil)),
             ]),
           ),
         ),

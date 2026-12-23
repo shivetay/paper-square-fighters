@@ -1,4 +1,4 @@
-// Sklep (ADR 0022, 0023): awatary, emotki, kartki i style rysowania. Posiadaną rzecz tap włącza, płatna czeka na zakupy w aplikacji.
+// Sklep (ADR 0022, 0023, 0025): awatary, emotki, kartki, style rysowania i motywy. Posiadaną rzecz tap włącza, płatna czeka na zakupy w aplikacji.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,12 +7,14 @@ import 'cosmetics_choice.dart';
 import 'feedback/settings.dart';
 import 'net/account.dart';
 import 'net/cosmetics.dart';
+import 'theme_preview_screen.dart';
 import 'ui/avatars.dart';
 import 'ui/cosmetic_tiles.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 
-enum _Tab { avatars, emotes, boards, pens }
+enum _Tab { avatars, emotes, boards, pens, themes }
 
 class ShopScreen extends StatefulWidget {
   const ShopScreen({super.key, required this.profile, required this.cosmetics});
@@ -56,9 +58,9 @@ class _ShopScreenState extends State<ShopScreen> {
                       IconButton(
                         tooltip: 'Back',
                         onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back, color: inkA),
+                        icon: InkIcon(Icons.arrow_back, color: context.palette.inkA),
                       ),
-                      Semantics(header: true, child: Text('Shop', style: hand(34, color: inkA))),
+                      Semantics(header: true, child: Text('Shop', style: bigHand(context.palette, 34, color: context.palette.inkA))),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -68,6 +70,7 @@ class _ShopScreenState extends State<ShopScreen> {
                       (_Tab.emotes, 'Emotes'),
                       (_Tab.boards, 'Boards'),
                       (_Tab.pens, 'Pens'),
+                      (_Tab.themes, 'Themes'),
                     ],
                     value: _tab,
                     gap: 8,
@@ -79,6 +82,7 @@ class _ShopScreenState extends State<ShopScreen> {
                     _Tab.emotes => _emotes(),
                     _Tab.boards => _boards(),
                     _Tab.pens => _pens(),
+                    _Tab.themes => _themes(),
                   },
                 ],
               ),
@@ -107,10 +111,10 @@ class _ShopScreenState extends State<ShopScreen> {
       ];
 
   List<Widget> _emotes() => [
-        Text('Pick your six in your profile, or tap one here.', style: hand(20, color: pencil)),
+        Text('Pick your six in your profile, or tap one here.', style: hand(20, color: context.palette.pencil)),
         for (final c in EmoteCategory.values) ...[
           const SizedBox(height: 16),
-          Semantics(header: true, child: Text(c.label, style: hand(24, color: inkB))),
+          Semantics(header: true, child: Text(c.label, style: hand(24, color: context.palette.inkB))),
           const SizedBox(height: 6),
           _wrap([
             for (final e in c.emotes)
@@ -126,7 +130,9 @@ class _ShopScreenState extends State<ShopScreen> {
       ];
 
   List<Widget> _boards() => [
-        Text('Only you see your board.', style: hand(20, color: pencil)),
+        Text('Only you see your board.', style: hand(20, color: context.palette.pencil)),
+        if (gameSettings.cosmetics.theme != GameTheme.notebook)
+          Text(boardThemeNote, style: hand(20, color: context.palette.pencil)),
         const SizedBox(height: 12),
         _wrap([
           for (final b in BoardPaper.values)
@@ -137,13 +143,13 @@ class _ShopScreenState extends State<ShopScreen> {
               active: gameSettings.cosmetics.board == b,
               width: 120,
               onTap: () => chooseBoard(widget.cosmetics, b),
-              child: BoardSample(paper: b, size: 104),
+              child: BoardSample(theme: GameTheme.notebook, paper: b, size: 104),
             ),
         ]),
       ];
 
   List<Widget> _pens() => [
-        Text('How your squares look. Your opponent sees it too.', style: hand(20, color: pencil)),
+        Text('How your squares look. Your opponent sees it too.', style: hand(20, color: context.palette.pencil)),
         const SizedBox(height: 12),
         _wrap([
           for (final p in CellPen.values)
@@ -159,6 +165,35 @@ class _ShopScreenState extends State<ShopScreen> {
         ]),
       ];
 
+  List<Widget> _themes() => [
+        Text('The look of the whole game. Only you see it. Tap one to preview it.',
+            style: hand(20, color: context.palette.pencil)),
+        const SizedBox(height: 12),
+        _wrap([
+          for (final t in GameTheme.values)
+            _tile(
+              label: 'Theme: ${t.label}',
+              title: t.label,
+              owned: gameSettings.cosmetics.hasTheme(t),
+              active: gameSettings.cosmetics.theme == t,
+              width: 120,
+              always: true,
+              onTap: () => _preview(t),
+              child: BoardSample(theme: t, size: 104),
+            ),
+        ]),
+      ];
+
+  /// Podgląd niczego nie zapisuje; posiadany motyw włącza dopiero przycisk na dole podglądu.
+  Future<void> _preview(GameTheme t) async {
+    final use = await Navigator.push(
+        context,
+        MaterialPageRoute<bool>(
+            builder: (_) => ThemePreviewScreen(theme: t, owned: gameSettings.cosmetics.hasTheme(t))));
+    if (use ?? false) await chooseTheme(widget.cosmetics, t);
+  }
+
+  /// [always]: tap działa także na rzecz, której gracz nie ma (podgląd).
   Widget _tile({
     required String label,
     required bool owned,
@@ -167,6 +202,7 @@ class _ShopScreenState extends State<ShopScreen> {
     required Widget child,
     String? title,
     double? width,
+    bool always = false,
   }) {
     final note = _note(owned: owned, active: active);
     return PickTile(
@@ -174,7 +210,7 @@ class _ShopScreenState extends State<ShopScreen> {
       note: title == null ? note : '$title\n$note',
       selected: active,
       width: width,
-      onTap: owned ? onTap : null,
+      onTap: owned || always ? onTap : null,
       child: child,
     );
   }

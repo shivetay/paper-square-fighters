@@ -3,8 +3,10 @@
 import { rpcGetCosmetics, rpcUpdateCosmetics } from './cosmetics';
 import { beforeMatchmakerAdd, rpcGetEnergy } from './energy';
 import { FRENZY_BOT_TAPS_PER_S } from './frenzy';
+import { rpcListFriends, rpcUpdateFriends } from './friends';
 import { rpcLinkGoogle, rpcSwitchToGoogle } from './google';
 import {
+  rpcAddGroupFriend,
   rpcCreateGroup,
   rpcDeleteGroup,
   rpcGetGroup,
@@ -120,10 +122,13 @@ function InitModule(
   initializer.registerRpc('update_cosmetics', rpcUpdateCosmetics);
   initializer.registerRpc('link_google', rpcLinkGoogle);
   initializer.registerRpc('switch_to_google', rpcSwitchToGoogle);
+  initializer.registerRpc('list_friends', rpcListFriends);
+  initializer.registerRpc('update_friends', rpcUpdateFriends);
   initializer.registerRpc('list_groups', rpcListGroups);
   initializer.registerRpc('get_group', rpcGetGroup);
   initializer.registerRpc('create_group', rpcCreateGroup);
   initializer.registerRpc('join_group', rpcJoinGroup);
+  initializer.registerRpc('add_group_friend', rpcAddGroupFriend);
   initializer.registerRpc('update_group', rpcUpdateGroup);
   initializer.registerRpc('leave_group', rpcLeaveGroup);
   initializer.registerRpc('delete_group', rpcDeleteGroup);
@@ -142,6 +147,12 @@ function InitModule(
   initializer.registerBeforeListFriends(rejectRequest);
   initializer.registerBeforeListFriendsOfFriends(rejectRequest);
   initializer.registerBeforeListGroupUsers(rejectRequest);
+  // Znajomi tylko przez RPC powyżej (ADR 0026): wbudowane API ominęłoby limity i pozwalało zapraszać po samym userId.
+  initializer.registerBeforeAddFriends(rejectRequest);
+  initializer.registerBeforeDeleteFriends(rejectRequest);
+  initializer.registerBeforeBlockFriends(rejectRequest);
+  initializer.registerBeforeImportFacebookFriends(rejectRequest);
+  initializer.registerBeforeImportSteamFriends(rejectRequest);
   // Grupy tylko przez RPC powyżej (ADR 0014): wbudowane API ominęłoby filtr nazw, kod i limity, a lista grup zdradza kody.
   initializer.registerBeforeListGroups(rejectRequest);
   initializer.registerBeforeListUserGroups(rejectRequest);

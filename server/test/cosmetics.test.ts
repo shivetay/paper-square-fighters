@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_EMOTES, rpcGetCosmetics, rpcUpdateCosmetics } from '../src/cosmetics';
+import { DEFAULT_EMOTES, readMatchLook, rpcGetCosmetics, rpcUpdateCosmetics } from '../src/cosmetics';
 import { rpcGetProfile, rpcUpdateProfile } from '../src/profile';
 
 /** Nakama w pamięci: jedno konto i storage. */
@@ -39,9 +39,9 @@ function fake(avatarUrl = '') {
 
 const FREE = ['hello', 'oops', 'bringItOn', 'haha', 'gg', 'niceMove'];
 
-test('nowy gracz: nic kupionego, szóstka darmowych emotek po jednej z kategorii, zwykła kratka i kreskowanie', () => {
+test('nowy gracz: nic kupionego, szóstka darmowych emotek po jednej z kategorii, zwykła kratka, kreskowanie i zeszyt', () => {
   assert.deepEqual(DEFAULT_EMOTES, FREE);
-  assert.deepEqual(fake().get(), { owned: [], emotes: FREE, board: 'grid', pen: 'hatch' });
+  assert.deepEqual(fake().get(), { owned: [], emotes: FREE, board: 'grid', pen: 'hatch', theme: 'notebook' });
 });
 
 test('wybór darmowych emotek zapisuje się, a zapis widzi tylko serwer', () => {
@@ -67,7 +67,7 @@ test('posiadane płatne rzeczy można włączyć, a zmiana jednej nie rusza drug
   f.own('emote:wave', 'board:lined');
   const mine = ['wave', ...FREE.slice(1)];
   f.update({ emotes: mine });
-  assert.deepEqual(f.update({ board: 'lined' }), { owned: ['emote:wave', 'board:lined'], emotes: mine, board: 'lined', pen: 'hatch' });
+  assert.deepEqual(f.update({ board: 'lined' }), { owned: ['emote:wave', 'board:lined'], emotes: mine, board: 'lined', pen: 'hatch', theme: 'notebook' });
 });
 
 test('rzecz cofnięta po zwrocie zakupu wraca do darmowej', () => {
@@ -75,15 +75,16 @@ test('rzecz cofnięta po zwrocie zakupu wraca do darmowej', () => {
   f.own('emote:wave', 'board:lined');
   f.update({ emotes: ['wave', ...FREE.slice(1)], board: 'lined' });
   f.own();
-  assert.deepEqual(f.get(), { owned: [], emotes: FREE, board: 'grid', pen: 'hatch' });
+  assert.deepEqual(f.get(), { owned: [], emotes: FREE, board: 'grid', pen: 'hatch', theme: 'notebook' });
 });
 
-test('każda płatna plansza i każdy płatny styl: bez zakupu odmowa, po zakupie działa', () => {
+test('każda płatna plansza, każdy płatny styl i motyw: bez zakupu odmowa, po zakupie działa', () => {
   const paid = {
     board: ['lined', 'millimeter', 'cardboard', 'cream', 'mint', 'sky', 'lavender', 'bristolWhite', 'bristolPink'],
     pen: ['splat', 'highlighter', 'crayon', 'dots', 'crosses', 'spiral'],
+    theme: ['chalkboard', 'wood', 'brick'],
   };
-  for (const kind of ['board', 'pen'] as const) {
+  for (const kind of ['board', 'pen', 'theme'] as const) {
     for (const name of paid[kind]) {
       const f = fake();
       assert.deepEqual(f.update({ [kind]: name }), { error: 'not_owned' }, name);
@@ -101,10 +102,25 @@ test('styl rysowania: płatny tylko po zakupie, po zwrocie wraca kreskowanie', (
   assert.deepEqual(f.storage, {});
   f.own('pen:splat', 'board:mint');
   assert.equal(f.update({ pen: 'splat' }).pen, 'splat');
-  assert.deepEqual(f.update({ board: 'mint' }), { owned: ['pen:splat', 'board:mint'], emotes: FREE, board: 'mint', pen: 'splat' });
+  assert.deepEqual(f.update({ board: 'mint' }), { owned: ['pen:splat', 'board:mint'], emotes: FREE, board: 'mint', pen: 'splat', theme: 'notebook' });
   f.own();
   assert.equal(f.get().pen, 'hatch');
   assert.equal(f.update({ pen: 'hatch' }).pen, 'hatch');
+});
+
+test('motyw: płatny tylko po zakupie, po zwrocie wraca zeszyt, a rywal go nie dostaje', () => {
+  const f = fake();
+  assert.deepEqual(f.update({ pen: 'hatch', theme: 'chalkboard' }), { error: 'not_owned' });
+  assert.deepEqual(f.storage, {});
+  f.own('theme:chalkboard', 'board:mint');
+  assert.equal(f.update({ theme: 'chalkboard' }).theme, 'chalkboard');
+  // Kartka wybrana przy innym motywie zostaje zapamiętana, a stary klient bez pola theme go nie kasuje.
+  assert.equal(f.update({ board: 'mint' }).theme, 'chalkboard');
+  assert.equal(f.get().board, 'mint');
+  assert.deepEqual(Object.keys(readMatchLook(f.nk, 'a')).sort(), ['avatar', 'emotes', 'pen']);
+  f.own();
+  assert.equal(f.get().theme, 'notebook');
+  assert.equal(f.update({ theme: 'notebook' }).theme, 'notebook');
 });
 
 test('złe dane: błąd invalid, bez zapisu', () => {
@@ -117,6 +133,7 @@ test('złe dane: błąd invalid, bez zapisu', () => {
     { emotes: ['nope', ...FREE.slice(1)] }, { emotes: ['toString', ...FREE.slice(1)] }, { emotes: [1, ...FREE.slice(1)] },
     { board: 'nope' }, { board: 'constructor' }, { board: 3 }, { board: null },
     { pen: 'nope' }, { pen: 'constructor' }, { pen: 3 }, { pen: null }, { pen: ['hatch'] },
+    { theme: 'nope' }, { theme: 'constructor' }, { theme: 3 }, { theme: null }, { theme: ['notebook'] },
   ];
   for (const b of bad) assert.deepEqual(f.update(b), { error: 'invalid' }, JSON.stringify(b));
   assert.deepEqual(JSON.parse(rpcUpdateCosmetics(f.ctx('a'), f.log, f.nk, '{')), { error: 'invalid' });
