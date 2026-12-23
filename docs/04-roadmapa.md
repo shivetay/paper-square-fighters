@@ -21,6 +21,7 @@
 - Trwałe konto urządzenia, nick, awatar, usuwanie konta ([ADR 0012](adr/0012-nick-awatar-i-usuwanie-konta.md)).
 - Opcjonalne powiązanie konta z Google na Androidzie (#26, [ADR 0013](adr/0013-powiazanie-konta-z-google.md)): gotowe w debug APK i w wersji ze sklepu, na razie tylko dla użytkowników testowych Google. iOS później.
 - Ranking punktowy: tablice Moment i Szał, zerowane raz w roku, bez lig i sezonów ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
+- Hall of Fame: numer 1 każdego roku i trybu (#69, [ADR 0024](adr/0024-hall-of-fame.md)).
 - Rewanż.
 
 ## Etap 3. Grupy i znajomi (1–2 tygodnie)

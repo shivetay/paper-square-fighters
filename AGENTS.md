@@ -21,6 +21,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/tap.ts` | Walidacja wiadomości: tap Momentu, paczka `{n}` Szału, limity, flaga równego tapowania |
 | `server/src/match.ts` | **Mecz autorytatywny**: pętla 10 ticków/s, opcodes, synchronizacja zegara, bot na serwerze |
 | `server/src/ranking.ts` | **Ranking punktowy** (ADR 0011): punkty 3/1/0, rodzaj meczu, limit pary na dobę, zapis tablic w `finish` |
+| `server/src/hall_of_fame.ts` | **Hall of Fame** (ADR 0024): zapis top 10 roku przy zerowaniu tablic, RPC `get_hall_of_fame` |
 | `server/src/profile.ts` | **Profil** (ADR 0012): zasady nicku, awatar, usuwanie konta, hooki logowania |
 | `server/src/groups.ts` | **Grupy** (ADR 0014): nazwa, kod, członkowie, następca właściciela, RPC |
 | `server/src/group_ranking.ts` | **Ranking grupy** (ADR 0014): punkty z meczów w grupie, limit pary, tabela, kasowanie po wyjściu |
@@ -28,7 +29,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/energy.ts` | **Energia** (ADR 0017): odnawianie, opłata za szybki mecz, sprawdzenie przy wejściu do kolejki |
 | `server/src/cosmetics.ts` | **Kosmetyki** (ADR 0022, 0023): lista awatarów, emotek, kartek i stylów rysowania, posiadanie, wybór gracza |
 | `server/src/google.ts` | Powiązanie konta z Google i przejście na zapisany profil (ADR 0013) |
-| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_profile`, `update_profile`, `delete_account`, RPC grup), leaderboardów `moment_points`, `frenzy_points` i `combo_points` (zapis tylko serwer, reset co rok) |
+| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_hall_of_fame`, `get_profile`, `update_profile`, `delete_account`, RPC grup), leaderboardów `moment_points`, `frenzy_points` i `combo_points` (zapis tylko serwer, reset co rok) |
 | `server/test/` | Testy zasad (`node:test`) |
 | `server/run-local.ps1` | Lokalny serwer bez Dockera: przenośny PostgreSQL i Nakama w `.local/` |
 | `docker-compose.yml` | To samo w Dockerze |
@@ -45,6 +46,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/profile_screen.dart` | Ekran profilu: nick, awatar, 6 emotek, kartka i styl rysowania |
 | `client/lib/net/ranking.dart` | Odczyt tablic rankingu (top 100, gracz z sąsiadami) i punktów z `RESULT` |
 | `client/lib/ranking_screen.dart` | Ekran rankingu: rok, zakładki Moment / Frenzy, top 100, własna pozycja |
+| `client/lib/hall_of_fame_screen.dart` | Hall of Fame: mistrzowie lat na tęczowych kartach (`ui/holo_card.dart`) |
 | `client/lib/net/energy.dart`, `ui/energy.dart` | Energia: odczyt z serwera, znacznik w menu i kartka ze stanem |
 | `client/lib/net/cosmetics.dart`, `cosmetics_choice.dart` | Kosmetyki: ta sama lista co na serwerze, RPC, wybór na urządzeniu i zgranie go z serwerem |
 | `client/lib/shop_screen.dart` | Sklep: zakładki Avatars, Emotes, Boards, Pens |
