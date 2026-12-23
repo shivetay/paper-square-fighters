@@ -47,7 +47,7 @@
 
 ## Etap 6. Wydanie globalne
 
-- Sklep kosmetyków, „Bez reklam”. Zakładka Shop powstaje wcześniej, bez płatności ([ADR 0022](adr/0022-sklep-z-kosmetykami.md), [ADR 0023](adr/0023-plansze-i-style-rysowania.md)). Motywy gry (Notebook, Chalkboard, potem Wood) w zakładce Themes, zakupy dopiero po #34 ([ADR 0025](adr/0025-motywy-gry.md)).
+- Sklep kosmetyków, „Bez reklam”. Zakładka Shop powstaje wcześniej, bez płatności ([ADR 0022](adr/0022-sklep-z-kosmetykami.md), [ADR 0023](adr/0023-plansze-i-style-rysowania.md)). Motywy gry (Notebook, Chalkboard, Wood, Brick wall) w zakładce Themes, zakupy dopiero po #34 ([ADR 0025](adr/0025-motywy-gry.md)). Awatary i emotki do motywów to następna zmiana.
 - Rankingi krajowe.
 - Mediacja reklam, karnet sezonowy.
 - Cztery miejsca na reklamy bez nagród powstały wcześniej i działają na Androidzie, iOS czeka ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).

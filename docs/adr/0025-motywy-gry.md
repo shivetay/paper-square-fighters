@@ -15,14 +15,20 @@ kolory graczy, ale tylko w ramach motywu, który wybiera gracz.
 
 ## Decyzja
 
-- **Motywy:** nowa grupa „Themes”, w sklepie jako zakładka Themes. Są dwa:
+- **Motywy:** nowa grupa „Themes”, w sklepie jako zakładka Themes. Są cztery:
   - **Notebook**: darmowy, domyślny, wygląda jak dotąd.
-  - **Chalkboard**: płatny, z podpisem „Coming soon” do czasu płatności (#34).
-  - Następny w kolejności jest **Wood** (drewno), w osobnym PR.
-- **Zakres motywu:** motyw zmienia tylko materiał, czyli tło i kolory wszystkich ekranów. Układ, kształty przycisków
-  i ramek, ikony, twarze botów, awatary, emotki i font zostają te same.
-- **Kolory graczy:** gracz jest zawsze niebieski, rywal czerwony, w odcieniach motywu. Na tablicy to błękitna
-  i koralowa kreda.
+  - **Chalkboard** (tablica), **Wood** (drewno) i **Brick wall** (mur, `brick`): płatne, z podpisem „Coming soon”
+    do czasu płatności (#34).
+- **Zakres motywu:** cała gra wygląda jak z materiału motywu, nie tylko tło. W Wood okna są deskami, a rysunki
+  są wyryte. W Chalkboard i Brick wall okna są tabliczkami w drewnianej ramce, a rysunki są kredą. Notebook bez
+  zmian. Układ, rozmiary, teksty i sylwetki rysunków (awatary, twarze botów, ikony) są te same w każdym motywie.
+  Mały tekst zostaje gładki, a style kratek na planszy (Pens) nie mają faktury.
+- **Mechanizm:** materiał to `client/lib/ui/materials.dart`, dostępny przez `palette.material`: okno, podkład
+  awatara, wypełnienie, kreska, duży napis i ikona. Widgety nie pytają o motyw. Faktury powstają raz, ze stałego
+  ziarna, i są w pamięci.
+- **Kolory graczy:** gracz jest zawsze niebieski. Rywal jest czerwony w Notebook, Chalkboard i Wood, a w Brick wall
+  żółty, bo czerwień zlewała się z cegłą. Na tablicy to błękitna i koralowa kreda.
+- **Plansza na cegle:** pole gry ma ciemniejszą łatę, żeby fugi nie myliły się z kratką.
 - **Kontrast:** tekst ma co najmniej 4,5:1 do tła w każdym motywie. Test pilnuje tego w każdym motywie.
 - **Kartki:** działają tylko w motywie Notebook. Wybrana kartka jest pamiętana, więc po powrocie do Notebooka wraca.
 - **Style rysowania** działają w każdym motywie.
@@ -30,7 +36,8 @@ kolory graczy, ale tylko w ramach motywu, który wybiera gracz.
 - **Podgląd:** dotknięcie motywu w sklepie otwiera podgląd menu i planszy, także bez posiadania. Podgląd niczego
   nie zapisuje. Posiadany motyw włącza się w sklepie albo w profilu, w sekcji „Your theme”.
 - **Sprzedaż w zestawie:** motyw oraz 6 awatarów i 6 emotek w jego stylu. Awatary i emotki z zestawu można używać
-  w dowolnym motywie: szkolne do tablicy, leśne do drewna. Awatary i emotki dojdą osobnym PR.
+  w dowolnym motywie: szkolne do tablicy, leśne do drewna. Awatary i emotki do motywów to następna zmiana, jeszcze
+  nie zaczęta.
 - **Relacja:** ADR uzupełnia [ADR 0022](0022-sklep-z-kosmetykami.md) i [ADR 0023](0023-plansze-i-style-rysowania.md).
   Zmienia z nich tylko to, że jasne plansze obowiązują w motywie Notebook, a inne motywy mają własne kolory.
 
@@ -38,7 +45,7 @@ kolory graczy, ale tylko w ramach motywu, który wybiera gracz.
 
 - **Zmiana samej planszy** (odrzucona): reszta gry dalej wyglądałaby jak zeszyt.
 - **Inny układ i kształty w motywie**, np. przyciski jak przybite deski (odrzucona): właściciel chce tych samych
-  elementów na innym tle.
+  elementów na innym materiale.
 - **Ciemna kartka wśród Boards ze zwykłym tuszem** (odrzucona): nieczytelna, zob. [ADR 0023](0023-plansze-i-style-rysowania.md).
 - **Motyw widoczny dla rywala** (odrzucona): motyw to ustawienie własnego ekranu, a rywal nie ogląda tego ekranu.
 
@@ -48,12 +55,12 @@ kolory graczy, ale tylko w ramach motywu, który wybiera gracz.
   Motyw nie trafia do `PHASE`. Nazwy płatnych motywów są w `PAID_THEMES`.
 - Zmodyfikowany klient może pokazać sobie płatny motyw u siebie, ale serwer go nie zapisze.
 - Starszy serwer bez pola `theme` daje Notebook.
-- Klient: paleta w `client/lib/ui/palette.dart` (`context.palette`), tło w `client/lib/ui/surface.dart`. Nowy kolor
-  w interfejsie dodaje się do palety, nie na stałe w widgecie. Nowy motyw to wartość `GameTheme`, paleta, tło
-  i nazwa w `PAID_THEMES` na serwerze.
+- Klient: paleta w `client/lib/ui/palette.dart` (`context.palette`), materiał w `client/lib/ui/materials.dart`,
+  tło w `client/lib/ui/surface.dart`. Nowy kolor w interfejsie dodaje się do palety, nie na stałe w widgecie.
+  Nowy motyw to wartość `GameTheme`, paleta, materiał, tło i nazwa w `PAID_THEMES` na serwerze.
 - Nowe dane gracza: wybrany motyw. Widzi go tylko serwer i sam gracz. Znika razem z kontem.
 - Zasady gry i prototyp bez zmian.
-- Do sprawdzenia na telefonie: płynność i ikony paska systemowego w Chalkboard. Test automatyczny nie zastąpi tego.
+- Do sprawdzenia na telefonie: płynność i ikony paska systemowego w płatnych motywach. Test automatyczny nie zastąpi tego.
 
 ## Dotknięte dokumenty
 

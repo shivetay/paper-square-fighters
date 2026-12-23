@@ -53,7 +53,8 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/theme_preview_screen.dart` | Podgląd motywu ze sklepu: menu i plansza, bez zapisu ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
 | `client/lib/ui/pens.dart`, `ui/board_paper.dart` | Style rysowania kratek i kartki planszy |
 | `client/lib/ui/palette.dart` | Paleta motywu (`context.palette`): kolory interfejsu, gracza i rywala ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
-| `client/lib/ui/surface.dart` | Tło ekranu zależne od motywu (zeszyt, tablica) ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
+| `client/lib/ui/materials.dart` | Materiał motywu (`palette.material`): okna, podkłady awatarów, wypełnienia, kreska, duży napis, ikony; deski, tabliczka i kreda ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
+| `client/lib/ui/surface.dart` | Tło ekranu zależne od motywu (zeszyt, tablica, deski, mur) ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
 | `client/lib/net/groups.dart` | RPC grup |
 | `client/lib/groups_screen.dart`, `group_screen.dart` | Lista grup i ekran grupy; kartki z pytaniami w `ui/group_notes.dart` |
 | `client/lib/tournament_screen.dart`, `net/tournament.dart` | Turniej: poczekalnia, drabinka odświeżana co 2 s, samo wejście do swojego meczu; rysunek drabinki w `ui/bracket.dart` |
