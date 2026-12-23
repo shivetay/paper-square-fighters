@@ -77,6 +77,8 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   // Combo: mnożnik, który dostanie następny PERFECT gracza i rywala, z MOMENT_RESULT.
   int _myCombo = 1;
   int _rivalCombo = 1;
+  int _combo = 1; // mnożnik ostatniego PERFECTA gracza; 1 = combo nie trwa
+  int? _comboAt; // czas serwera, kiedy wskoczyło ostatnie combo
   String? lastResult;
   Color lastResultColor = inkA;
   MatchOutcome? outcome;
@@ -280,6 +282,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
         TapResult(Grade.values.byName(b['grades'][side] as String), (b['offsets'][side] as num?)?.round());
 
     if (b['combo'] case final Map<String, dynamic> next) {
+      // Ten PERFECT dostał mnożnik zapowiedziany po poprzednim Momencie.
+      _combo = tap(mine).grade == Grade.perfect ? _myCombo : 1;
+      if (_combo > 1) _comboAt = net.serverNow;
       _myCombo = (next[mine] as num).toInt();
       _rivalCombo = (next[theirs] as num).toInt();
     }
@@ -371,16 +376,21 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               field: field,
               dim: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
             ),
-            overlay: DoodleCountdown(
-              leftMs: phase == 'countdown' ? phaseEndsAt - now : null,
-              sinceStartMs: phase == 'fight' ? now - phaseStartedAt : null,
-            ),
+            overlay: Stack(fit: StackFit.expand, children: [
+              DoodleCountdown(
+                leftMs: phase == 'countdown' ? phaseEndsAt - now : null,
+                sinceStartMs: phase == 'fight' ? now - phaseStartedAt : null,
+              ),
+              ComboFlash(multiplier: _combo, sinceMs: _comboAt == null ? null : now - _comboAt!),
+            ]),
             bottomHeight: 170 + 8 + resultSlotHeight,
             bottom: MatchBottomBar(
               result: MatchResultText(end?.$1 ?? (status.isNotEmpty ? status : rate ?? lastResult ?? ''),
                   style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
               avatar: widget.avatar,
               chat: _myChat,
+              combo: _combo,
+              nextCombo: _myCombo,
               actionSize: 170,
               action: DoodleTapButton(
                 size: 170,
