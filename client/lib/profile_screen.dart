@@ -235,7 +235,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Awatar, sześć emotek i kartka. Widać tylko darmowe i posiadane; resztę pokazuje sklep.
+  /// Awatar, sześć emotek, kartka i styl rysowania. Widać tylko darmowe i posiadane; resztę pokazuje sklep.
   Widget _look() {
     final c = gameSettings.cosmetics;
     Widget title(String text) => Semantics(header: true, child: Text(text, style: hand(26, color: inkA)));
@@ -297,7 +297,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   label: 'Board: ${b.label}',
                   selected: c.board == b,
                   onTap: () => chooseBoard(widget.cosmetics, b),
-                  child: BoardSample(b),
+                  child: BoardSample(paper: b),
+                ),
+          ],
+        ),
+        const SizedBox(height: 28),
+        title('Your pen'),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 14,
+          children: [
+            for (final p in CellPen.values)
+              if (c.hasPen(p))
+                PickTile(
+                  label: 'Pen: ${p.label}',
+                  selected: c.pen == p,
+                  onTap: () => choosePen(widget.cosmetics, p),
+                  child: BoardSample(pen: p),
                 ),
           ],
         ),

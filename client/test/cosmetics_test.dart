@@ -41,20 +41,24 @@ void main() {
       }
       expect(BoardPaper.values.where((b) => !b.free).map((b) => b.name),
           names(RegExp(r'PAID_BOARDS = \[(.*?)\]').firstMatch(src)!.group(1)!));
+      expect(CellPen.values.where((p) => !p.free).map((p) => p.name),
+          names(RegExp(r'PAID_PENS = \[(.*?)\]').firstMatch(src)!.group(1)!));
     });
 
     test('nieznane nazwy z serwera zastępują darmowe rzeczy', () {
-      final c = Cosmetics.parse(owned: ['emote:future'], emotes: ['future', 'hello', 'bringItOn'], board: 'future');
+      final c = Cosmetics.parse(owned: ['emote:future'], emotes: ['future', 'hello', 'bringItOn'], board: 'future', pen: 'future');
       expect(c.emotes, defaultEmotes);
       expect(c.board, BoardPaper.grid);
+      expect(c.pen, CellPen.hatch);
     });
   });
 
   group('zgranie z serwerem', () {
     const paid = Cosmetics(
-        owned: {'board:lined'},
+        owned: {'board:lined', 'pen:splat'},
         emotes: [Emote.hello, Emote.oops, Emote.bringItOn, Emote.haha, Emote.gg, Emote.fast],
-        board: BoardPaper.lined);
+        board: BoardPaper.lined,
+        pen: CellPen.splat);
 
     test('nowe urządzenie bierze wybór z serwera i niczego nie wysyła', () async {
       final source = FakeCosmetics(stored: paid);
@@ -80,6 +84,7 @@ void main() {
       await gameSettings.setCosmetics(paid);
       await syncCosmetics(FakeCosmetics());
       expect(gameSettings.cosmetics.board, BoardPaper.grid);
+      expect(gameSettings.cosmetics.pen, CellPen.hatch);
       expect(gameSettings.cosmetics.owned, isEmpty);
     });
   });
@@ -136,7 +141,20 @@ void main() {
       expect(gameSettings.cosmetics.board, BoardPaper.lined);
     });
 
-    for (final name in ['Avatars', 'Emotes', 'Boards']) {
+    testWidgets('style rysowania: posiadany można włączyć, płatnego bez zakupu nie', (tester) async {
+      final c = FakeCosmetics(stored: const Cosmetics(owned: {'pen:splat'}));
+      await open(tester, cosmetics: c);
+      await tab(tester, 'Pens');
+      expect(find.byType(PickTile), findsNWidgets(CellPen.values.length));
+      await tester.tap(find.bySemanticsLabel(RegExp('^Pen: Paint splat')));
+      await tester.pumpAndSettle();
+      expect(c.stored.pen, CellPen.splat);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Pen: Crayon')), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(gameSettings.cosmetics.pen, CellPen.splat);
+    });
+
+    for (final name in ['Avatars', 'Emotes', 'Boards', 'Pens']) {
       testWidgets('$name mieszczą się na małym telefonie przy dużym tekście', (tester) async {
         tester.view.physicalSize = const Size(320, 480);
         tester.view.devicePixelRatio = 1;
@@ -184,8 +202,8 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Emote: You are fast!'));
       await tester.pumpAndSettle();
       expect(c.stored.emotes.last, Emote.fast);
-      expect(tester.widgetList<PickTile>(find.byType(PickTile)).where((t) => t.selected), hasLength(7),
-          reason: 'sześć emotek i kartka');
+      expect(tester.widgetList<PickTile>(find.byType(PickTile)).where((t) => t.selected), hasLength(8),
+          reason: 'sześć emotek, kartka i styl rysowania');
     });
   });
 }

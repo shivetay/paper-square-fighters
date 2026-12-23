@@ -1,5 +1,5 @@
 // Plansza meczu narysowana w zeszycie: kratka zeszytu przez cały ekran, pole gry obwiedzione
-// ołówkiem, kratki kreskowane długopisem. Nowa kratka „dopisuje się”, a przejęta najpierw znika pod gumką.
+// ołówkiem, kratki rysowane stylem ich właściciela. Nowa kratka „dopisuje się”, a przejęta najpierw znika pod gumką.
 
 import 'dart:math';
 
@@ -11,6 +11,7 @@ import '../net/cosmetics.dart';
 import 'board_paper.dart';
 import 'notebook.dart';
 import 'painters.dart';
+import 'pens.dart';
 
 /// Czas wymazania kratki przejętej przez rywala i czas dopisania nowej kratki.
 const eraseMs = 80;
@@ -89,6 +90,8 @@ class BoardView extends StatefulWidget {
     this.field = EdgeInsets.zero,
     this.dim = 1,
     this.paper = BoardPaper.grid,
+    this.myPen = CellPen.hatch,
+    this.rivalPen = CellPen.hatch,
   });
 
   final Board board;
@@ -98,6 +101,8 @@ class BoardView extends StatefulWidget {
   final EdgeInsets field;
   final double dim;
   final BoardPaper paper;
+  final CellPen myPen;
+  final CellPen rivalPen;
 
   @override
   State<BoardView> createState() => _BoardViewState();
@@ -105,7 +110,7 @@ class BoardView extends StatefulWidget {
 
 class _BoardViewState extends State<BoardView> with SingleTickerProviderStateMixin {
   final _anims = BoardAnimations();
-  final _hatches = HatchCache();
+  final _doodles = DoodleCache();
   // Własny zegar: animacja kończy się także wtedy, gdy ekran meczu przestał się odświeżać (koniec meczu).
   late final Ticker _ticker = createTicker((_) {
     if (!_anims.prune(_now())) _ticker.stop();
@@ -135,7 +140,9 @@ class _BoardViewState extends State<BoardView> with SingleTickerProviderStateMix
         dim: widget.dim,
         anims: _anims.anims,
         nowMs: now,
-        hatches: _hatches,
+        doodles: _doodles,
+        myPen: widget.myPen,
+        rivalPen: widget.rivalPen,
       ),
     );
     return Stack(
@@ -177,51 +184,6 @@ class _PaperPainter extends CustomPainter {
       old.paper != paper || old.w != w || old.h != h || old.field != field;
 }
 
-/// Obrys i kreskowanie kratek liczone raz dla danego rozmiaru pola, a nie co klatkę.
-class HatchCache {
-  Rect? _field;
-  final Map<int, Path> _paths = {};
-
-  Path hatch(Rect field, double cell, int x, int y, int w) {
-    if (field != _field) {
-      _field = field;
-      _paths.clear();
-    }
-    return _paths.putIfAbsent(y * w + x, () {
-      final r = Rect.fromLTWH(field.left + x * cell, field.top + y * cell, cell, cell);
-      // Krzywy kwadrat wokół kreskowania, żeby kratka czytała się jako kwadrat, a nie plama.
-      return wobblyRect(r.deflate(cell * 0.09), x * 131 + y * 17, amp: max(0.6, cell * 0.03))
-        ..addPath(hatchPath(r.deflate(cell * 0.16), Random(x * 131 + y * 17 + 7), cell), Offset.zero);
-    });
-  }
-}
-
-/// Zygzak ukośnych kresek przez prostokąt [r], jak zamalowywanie długopisem jednym pociągnięciem.
-Path hatchPath(Rect r, Random rnd, double cell) {
-  final step = max(3.0, cell / 4.2);
-  double j() => (rnd.nextDouble() - 0.5) * cell * 0.08;
-  final path = Path();
-  var first = true;
-  var up = true;
-  // Przekątne x + y = d (w układzie prostokąta) od lewego dolnego do prawego górnego rogu.
-  for (var d = step * (0.3 + rnd.nextDouble() * 0.4); d < r.width + r.height; d += step) {
-    // Końce przekątnej: na lewej lub dolnej krawędzi i na górnej lub prawej.
-    final a = Offset(r.left + max(0, d - r.height), r.bottom - min(d, r.height));
-    final b = Offset(r.left + min(d, r.width), r.bottom - max(0, d - r.width));
-    final from = up ? a : b;
-    final to = up ? b : a;
-    if (first) {
-      path.moveTo(from.dx + j(), from.dy + j());
-      first = false;
-    } else {
-      path.lineTo(from.dx + j(), from.dy + j());
-    }
-    path.lineTo(to.dx + j(), to.dy + j());
-    up = !up;
-  }
-  return path;
-}
-
 class BoardDoodlePainter extends CustomPainter {
   BoardDoodlePainter({
     required this.board,
@@ -230,7 +192,9 @@ class BoardDoodlePainter extends CustomPainter {
     required this.dim,
     required this.anims,
     required this.nowMs,
-    required this.hatches,
+    required this.doodles,
+    required this.myPen,
+    required this.rivalPen,
   });
 
   final Board board;
@@ -239,7 +203,9 @@ class BoardDoodlePainter extends CustomPainter {
   final double dim;
   final Map<int, CellAnim> anims;
   final int nowMs;
-  final HatchCache hatches;
+  final DoodleCache doodles;
+  final CellPen myPen;
+  final CellPen rivalPen;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -256,7 +222,6 @@ class BoardDoodlePainter extends CustomPainter {
           ..strokeWidth = 2);
 
     final flip = me == playerB;
-    final stroke = max(1.4, cell * 0.085);
     for (var y = 0; y < board.h; y++) {
       for (var x = 0; x < board.w; x++) {
         final i = y * board.w + x;
@@ -270,34 +235,30 @@ class BoardDoodlePainter extends CustomPainter {
           _base(canvas, rect, owner == me ? inkA : inkB, sx * 31 + sy);
           continue;
         }
-        final hatch = hatches.hatch(f, cell, sx, sy, board.w);
-        Paint pen(int who, double alpha) => Paint()
-          ..color = (who == me ? inkA : inkB).withValues(alpha: alpha * dim)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round;
+        void draw(int who, {double opacity = 1, double progress = 1}) => doodles
+            .cell(who == me ? myPen : rivalPen, f, cell, sx, sy, board.w)
+            .paint(canvas, who == me ? inkA : inkB, opacity: opacity * dim, progress: progress);
 
         if (anim == null) {
-          canvas.drawPath(hatch, pen(owner, 0.85));
+          draw(owner);
           continue;
         }
         final t = nowMs - anim.startMs;
         if (t < 0) {
           // Czeka w kolejce rozlewania: widać jeszcze poprzedniego właściciela.
-          if (anim.from != empty) canvas.drawPath(hatch, pen(anim.from, 0.85));
+          if (anim.from != empty) draw(anim.from);
           continue;
         }
         final erase = anim.from == empty ? 0 : eraseMs;
         if (t < erase) {
-          // Gumka: stare kreski bledną pod szarą smugą.
+          // Gumka: stary rysunek blednie pod szarą smugą.
           final e = t / erase;
-          canvas.drawPath(hatch, pen(anim.from, 0.85 * (1 - e)));
+          draw(anim.from, opacity: 1 - e);
           canvas.drawRect(rect.deflate(cell * 0.08), Paint()..color = pencil.withValues(alpha: 0.18 * sin(pi * e)));
           continue;
         }
         if (owner == empty) continue;
-        canvas.drawPath(partialPath(hatch, (t - erase) / drawMs), pen(owner, 0.85));
+        draw(owner, progress: (t - erase) / drawMs);
       }
     }
   }

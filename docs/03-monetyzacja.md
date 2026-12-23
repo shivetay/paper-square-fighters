@@ -33,12 +33,11 @@ To jest naturalne miejsce na pomysł „płatnego edytora kolorów”. Proponuj�
 |---|---|---|---|
 | **Kolor** | Niebieski długopis, czerwony, zielony, czarny | 4 podstawowe | Edytor kolorów (dowolny odcień), gradienty, neon |
 | **Okrąg Momentu** | Ołówek, kredka, tusz, iskry | Ołówek | Pozostałe (zawsze tak samo czytelne) |
-| **Wzór wypełnienia** | Pełne, kreski ukośne, kratka, kropki, zygzak, zamalówka „na odwal” | Pełne, kreski | Pozostałe |
-| **Narzędzie** | Długopis, ołówek (szary, delikatny), flamaster, zakreślacz (półprzezroczysty), kredka (tekstura), tusz | Długopis | Pozostałe; każde ma własny dźwięk i animację |
+| **Styl rysowania** ([ADR 0023](adr/0023-plansze-i-style-rysowania.md)) | Narzędzia: długopis, plama farby, zakreślacz, kredka; kształty: kropki, krzyżyki, spirala. Widzi go też rywal | Długopis (kreskowanie) | Pozostałe |
 | **Stempel KO** | „KO!”, czaszka, buźka, piorun, własny podpis | „KO!” | Pozostałe |
 | **Awatar** ([ADR 0022](adr/0022-sklep-z-kosmetykami.md)) | Bazgroły: ludzik, kot, rakieta, potwór | 4 | 14 na start |
 | **Emotki** ([ADR 0022](adr/0022-sklep-z-kosmetykami.md)) | Reakcje w meczu w 6 kategoriach: powitanie, smutek, wyzwanie, śmieszna, pożegnanie, uznanie | 7 | 6 na start |
-| **Kartka** ([ADR 0022](adr/0022-sklep-z-kosmetykami.md)) | Kratka, linia, papier milimetrowy, karton; widzi ją tylko właściciel | Kratka | Pozostałe |
+| **Kartka** ([ADR 0022](adr/0022-sklep-z-kosmetykami.md), [ADR 0023](adr/0023-plansze-i-style-rysowania.md)) | Kratka, linia, papier milimetrowy, karton, 4 jednokolorowe, 2 brystole; widzi ją tylko właściciel | Kratka | Pozostałe |
 
 Uwagi projektowe:
 

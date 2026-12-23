@@ -530,11 +530,15 @@ function setPhase(d: nkruntime.MatchDispatcher, tick: number, state: State, phas
   // sides: kto gra którą stroną (1 = A, baza na dole; 2 = B), żeby klient obrócił planszę.
   const sides: { [userId: string]: Owner } = {};
   const avatars: { [userId: string]: number } = {};
+  const pens: { [userId: string]: string } = {};
   for (const id of Object.keys(state.players)) {
     sides[id] = state.players[id].side;
-    if (id !== BOT_ID) avatars[id] = state.players[id].look.avatar;
+    if (id !== BOT_ID) {
+      avatars[id] = state.players[id].look.avatar;
+      pens[id] = state.players[id].look.pen;
+    }
   }
-  send(d, OP.PHASE, { phase, seconds: durations[phase] ?? 0, sides, avatars, now: Date.now(), ...extra });
+  send(d, OP.PHASE, { phase, seconds: durations[phase] ?? 0, sides, avatars, pens, now: Date.now(), ...extra });
 }
 
 function readyIds(state: State): string[] {

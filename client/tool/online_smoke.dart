@@ -220,6 +220,7 @@ Future<void> _comboScenario(String host) async {
   if (ace.maxX != 18 || ace.maxY < 18 || ace.maxY > 25) _fail('plansza Combo to nie 19×26: x ${ace.maxX}, y ${ace.maxY}');
   _expectPoints(result, ace.net.userId, good.net.userId, 'Combo');
   if (good.avatars[ace.net.userId] != 3 || good.avatars[good.net.userId] != 0) _fail('złe awatary w PHASE: ${good.avatars}');
+  if (good.pens.length != 2 || good.pens.values.any((p) => p != 'hatch')) _fail('złe style rysowania w PHASE: ${good.pens}');
   if (good.received.join(',') != 'gg,gg,gg' || ace.received.isNotEmpty) {
     _fail('emotki: rywal dostał ${good.received}, nadawca ${ace.received}');
   }
@@ -298,6 +299,7 @@ class _Player {
   final List<Emote> emotes; // wysyłane naraz na starcie walki
   final received = <String>[]; // emotki od rywala
   Map<String, dynamic> avatars = {};
+  Map<String, dynamic> pens = {};
   bool sawFight = false;
   final dropped = Completer<Map<String, dynamic>>();
   int side = 0;
@@ -316,6 +318,7 @@ class _Player {
           if (sides[net.userId] != null) side = (sides[net.userId] as num).toInt();
           if (b['phase'] == 'ready' && confirm) net.ready();
           avatars = b['avatars'] as Map<String, dynamic>? ?? {};
+          pens = b['pens'] as Map<String, dynamic>? ?? {};
           if (b['phase'] == 'fight') {
             sawFight = true;
             emotes.forEach(net.emote);

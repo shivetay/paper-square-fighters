@@ -1,4 +1,4 @@
-// Kosmetyki (ADR 0022): co jest w sklepie, co gracz ma i co wybrał. Nie wpływają na mecz.
+// Kosmetyki (ADR 0022, 0023): co jest w sklepie, co gracz ma i co wybrał. Nie wpływają na mecz.
 // Posiadanie zna i zapisuje tylko serwer; klient wybiera wyłącznie spośród darmowych i posiadanych.
 // Te same listy są w client/lib/net/cosmetics.dart.
 import { readAvatar, requireUser } from './profile';
@@ -19,7 +19,11 @@ const EMOTES: { free: string[]; paid: string[] }[] = [
 export const DEFAULT_EMOTES = EMOTES.map((c) => c.free[0]);
 
 const FREE_BOARD = 'grid';
-const PAID_BOARDS = ['lined', 'millimeter', 'cardboard'];
+const PAID_BOARDS = ['lined', 'millimeter', 'cardboard', 'cream', 'mint', 'sky', 'lavender', 'bristolWhite', 'bristolPink'];
+
+/** Styl rysowania własnych kratek. W odróżnieniu od kartki widzi go też rywal. */
+const FREE_PEN = 'hatch';
+const PAID_PENS = ['splat', 'highlighter', 'crayon', 'dots', 'crosses', 'spiral'];
 
 /** Storage gracza (znika razem z kontem), bez odczytu i zapisu dla klienta. */
 const COLLECTION = 'cosmetics';
@@ -27,9 +31,10 @@ const OWNED_KEY = 'owned';
 const LOADOUT_KEY = 'loadout';
 
 interface Cosmetics {
-  owned: string[]; // np. "avatar:4", "emote:wave", "board:lined"; bez darmowych
+  owned: string[]; // np. "avatar:4", "emote:wave", "board:lined", "pen:splat"; bez darmowych
   emotes: string[]; // po jednej z każdej kategorii
   board: string;
+  pen: string;
 }
 
 type Refusal = 'invalid' | 'not_owned';
@@ -53,9 +58,19 @@ function boardProblem(board: unknown, owned: string[]): Refusal | null {
   return owned.indexOf(`board:${board}`) >= 0 ? null : 'not_owned';
 }
 
+function penProblem(pen: unknown, owned: string[]): Refusal | null {
+  if (pen === FREE_PEN) return null;
+  if (typeof pen !== 'string' || PAID_PENS.indexOf(pen) < 0) return 'invalid';
+  return owned.indexOf(`pen:${pen}`) >= 0 ? null : 'not_owned';
+}
+
 function readOwned(nk: nkruntime.Nakama, userId: string): { items: string[]; version: string } {
   const row = nk.storageRead([{ collection: COLLECTION, key: OWNED_KEY, userId }])[0];
   return { items: row ? (row.value.items as string[]) : [], version: row ? row.version : '*' };
+}
+
+function readLoadout(nk: nkruntime.Nakama, userId: string): { [key: string]: any } | undefined {
+  return nk.storageRead([{ collection: COLLECTION, key: LOADOUT_KEY, userId }])[0]?.value;
 }
 
 /** Rzeczy gracza razem z awatarem [avatar], którego używa: awatary 4–7 były kiedyś darmowe. */
@@ -82,47 +97,54 @@ export function avatarChange(nk: nkruntime.Nakama, userId: string, current: numb
 function readCosmetics(nk: nkruntime.Nakama, userId: string): Cosmetics {
   const avatar = readAvatar(nk.usersGetId([userId])[0]?.avatarUrl);
   const owned = withCurrent(readOwned(nk, userId).items, avatar);
-  const saved = nk.storageRead([{ collection: COLLECTION, key: LOADOUT_KEY, userId }])[0]?.value;
+  const saved = readLoadout(nk, userId);
   return {
     owned,
     emotes: DEFAULT_EMOTES.map((free, i) => (emoteProblem(saved?.emotes?.[i], i, owned) ? free : saved!.emotes[i])),
     board: boardProblem(saved?.board, owned) ? FREE_BOARD : saved!.board,
+    pen: penProblem(saved?.pen, owned) ? FREE_PEN : saved!.pen,
   };
 }
 
-/** Co rywal zobaczy w meczu: awatar i emotki, które gracz może wysłać (darmowe i posiadane). */
+/** Co rywal zobaczy w meczu: awatar, styl rysowania i emotki, które gracz może wysłać (darmowe i posiadane). */
 export interface MatchLook {
   avatar: number;
   emotes: string[];
+  pen: string;
 }
 
-export const DEFAULT_LOOK: MatchLook = { avatar: 0, emotes: EMOTES.reduce<string[]>((all, c) => all.concat(c.free), []) };
+export const DEFAULT_LOOK: MatchLook = {
+  avatar: 0, emotes: EMOTES.reduce<string[]>((all, c) => all.concat(c.free), []), pen: FREE_PEN,
+};
 
 export function readMatchLook(nk: nkruntime.Nakama, userId: string): MatchLook {
   const { items } = readOwned(nk, userId);
+  const pen = readLoadout(nk, userId)?.pen;
   return {
     avatar: readAvatar(nk.usersGetId([userId])[0]?.avatarUrl) ?? DEFAULT_LOOK.avatar,
     emotes: EMOTES.reduce<string[]>(
       (all, c) => all.concat(c.free, c.paid.filter((e) => items.indexOf(`emote:${e}`) >= 0)), []),
+    pen: penProblem(pen, items) ? FREE_PEN : pen,
   };
 }
 
-/** Własne kosmetyki: {owned, emotes, board}. */
+/** Własne kosmetyki: {owned, emotes, board, pen}. */
 export function rpcGetCosmetics(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, _p: string): string {
   return JSON.stringify(readCosmetics(nk, requireUser(ctx)));
 }
 
-/** Zmiana wyboru. payload: {"emotes"?: string[6], "board"?: string}. Zwraca kosmetyki albo {error}. */
+/** Zmiana wyboru. payload: {"emotes"?: string[6], "board"?: string, "pen"?: string}. Zwraca kosmetyki albo {error}. */
 export function rpcUpdateCosmetics(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   const userId = requireUser(ctx);
-  let body: { emotes?: unknown; board?: unknown } | null = null;
+  let body: { emotes?: unknown; board?: unknown; pen?: unknown } | null = null;
   try {
     body = JSON.parse(payload);
   } catch (e) {
     // zły JSON: odpowiedź niżej
   }
   const refuse = (error: Refusal) => JSON.stringify({ error });
-  if (!body || typeof body !== 'object' || (body.emotes === undefined && body.board === undefined)) return refuse('invalid');
+  if (!body || typeof body !== 'object') return refuse('invalid');
+  if (body.emotes === undefined && body.board === undefined && body.pen === undefined) return refuse('invalid');
   const next = readCosmetics(nk, userId);
   if (body.emotes !== undefined) {
     const emotes = body.emotes;
@@ -138,11 +160,16 @@ export function rpcUpdateCosmetics(ctx: nkruntime.Context, _l: nkruntime.Logger,
     if (problem) return refuse(problem);
     next.board = body.board as string;
   }
+  if (body.pen !== undefined) {
+    const problem = penProblem(body.pen, next.owned);
+    if (problem) return refuse(problem);
+    next.pen = body.pen as string;
+  }
   nk.storageWrite([{
     collection: COLLECTION,
     key: LOADOUT_KEY,
     userId,
-    value: { emotes: next.emotes, board: next.board },
+    value: { emotes: next.emotes, board: next.board, pen: next.pen },
     permissionRead: 0,
     permissionWrite: 0,
   }]);

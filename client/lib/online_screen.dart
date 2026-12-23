@@ -101,6 +101,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   final _myChat = ChatController();
   final _rivalChat = ChatController();
   int _rivalAvatarIndex = 0; // z PHASE; numer spoza listy (nowsza wersja gry) to domyślny
+  CellPen _rivalPen = CellPen.hatch; // z PHASE; bot rysuje długopisem
 
   @override
   void initState() {
@@ -209,6 +210,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
           for (final MapEntry(:key, :value) in ((b['avatars'] as Map?) ?? const {}).entries) {
             final index = (value as num).toInt();
             if (key != net.userId) _rivalAvatarIndex = index >= 0 && index < avatarCount ? index : 0;
+          }
+          for (final MapEntry(:key, :value) in ((b['pens'] as Map?) ?? const {}).entries) {
+            if (key != net.userId) _rivalPen = CellPen.parse(value);
           }
           status = '';
         case Op.stateDelta:
@@ -387,6 +391,8 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               me: me,
               field: field,
               paper: gameSettings.cosmetics.board,
+              myPen: gameSettings.cosmetics.pen,
+              rivalPen: _rivalPen,
               dim: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
             ),
             overlay: Stack(fit: StackFit.expand, children: [

@@ -158,7 +158,8 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
             rivalName: 'Bot',
             rivalChat: _botChat,
           ),
-          board: (field) => BoardView(board: board, field: field, paper: gameSettings.cosmetics.board),
+          board: (field) => BoardView(
+              board: board, field: field, paper: gameSettings.cosmetics.board, myPen: gameSettings.cosmetics.pen),
           overlay: DoodleCountdown(leftMs: _t < 0 ? -_t : null, sinceStartMs: _t >= 0 ? _t : null),
           bottomHeight: 170 + 8 + resultSlotHeight,
           bottom: MatchBottomBar(

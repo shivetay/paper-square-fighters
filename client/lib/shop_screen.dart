@@ -1,4 +1,4 @@
-// Sklep (ADR 0022): awatary, emotki i kartki. Posiadaną rzecz tap włącza, płatna czeka na zakupy w aplikacji.
+// Sklep (ADR 0022, 0023): awatary, emotki, kartki i style rysowania. Posiadaną rzecz tap włącza, płatna czeka na zakupy w aplikacji.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,7 +12,7 @@ import 'ui/cosmetic_tiles.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
-enum _Tab { avatars, emotes, boards }
+enum _Tab { avatars, emotes, boards, pens }
 
 class ShopScreen extends StatefulWidget {
   const ShopScreen({super.key, required this.profile, required this.cosmetics});
@@ -63,8 +63,14 @@ class _ShopScreenState extends State<ShopScreen> {
                   ),
                   const SizedBox(height: 8),
                   CircledChoice<_Tab>(
-                    options: const [(_Tab.avatars, 'Avatars'), (_Tab.emotes, 'Emotes'), (_Tab.boards, 'Boards')],
+                    options: const [
+                      (_Tab.avatars, 'Avatars'),
+                      (_Tab.emotes, 'Emotes'),
+                      (_Tab.boards, 'Boards'),
+                      (_Tab.pens, 'Pens'),
+                    ],
                     value: _tab,
+                    gap: 8,
                     onChanged: (t) => setState(() => _tab = t),
                   ),
                   const SizedBox(height: 14),
@@ -72,6 +78,7 @@ class _ShopScreenState extends State<ShopScreen> {
                     _Tab.avatars => _avatars(),
                     _Tab.emotes => _emotes(),
                     _Tab.boards => _boards(),
+                    _Tab.pens => _pens(),
                   },
                 ],
               ),
@@ -130,7 +137,24 @@ class _ShopScreenState extends State<ShopScreen> {
               active: gameSettings.cosmetics.board == b,
               width: 120,
               onTap: () => chooseBoard(widget.cosmetics, b),
-              child: BoardSample(b, size: 104),
+              child: BoardSample(paper: b, size: 104),
+            ),
+        ]),
+      ];
+
+  List<Widget> _pens() => [
+        Text('How your squares look. Your opponent sees it too.', style: hand(20, color: pencil)),
+        const SizedBox(height: 12),
+        _wrap([
+          for (final p in CellPen.values)
+            _tile(
+              label: 'Pen: ${p.label}',
+              title: p.label,
+              owned: gameSettings.cosmetics.hasPen(p),
+              active: gameSettings.cosmetics.pen == p,
+              width: 120,
+              onTap: () => choosePen(widget.cosmetics, p),
+              child: BoardSample(pen: p, size: 104),
             ),
         ]),
       ];
