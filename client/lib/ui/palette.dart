@@ -1,4 +1,5 @@
-// Kolory motywów gry. Motyw zmienia tylko materiał (tło i kolory), nigdy układ ani kształty.
+// Kolory motywów gry. Motyw zmienia tło, kolory i materiał okien, przycisków, awatarów i rysunków (materials.dart),
+// nigdy układ ani kształty.
 // Widgety biorą paletę z `context.palette`, a painter dostaje ją w konstruktorze. Paleta jedzie w ThemeData,
 // więc zmiana motywu przerysowuje także ekrany pod spodem, a podgląd to zwykły Theme z inną paletą.
 
@@ -13,6 +14,7 @@ class GamePalette extends ThemeExtension<GamePalette> {
     required this.paper,
     required this.inkA,
     required this.inkB,
+    required this.danger,
     required this.text,
     required this.pencil,
     required this.marker,
@@ -37,6 +39,9 @@ class GamePalette extends ThemeExtension<GamePalette> {
   /// Kolor gracza (zawsze niebieski) i rywala (czerwony, na cegle żółty).
   final Color inkA;
   final Color inkB;
+
+  /// Usuwanie konta albo gracza z grupy. Taki jak [inkB], a na cegle pomarańczowy, żeby nie udawał żółtego rywala.
+  final Color danger;
 
   /// Zwykły tekst i mocny obrys.
   final Color text;
@@ -81,6 +86,7 @@ const _notebook = GamePalette(
   paper: Color(0xFFFDFBF3),
   inkA: Color(0xFF1E4FD8),
   inkB: Color(0xFFD62828),
+  danger: Color(0xFFD62828),
   text: Colors.black87,
   pencil: Color(0xFF5A5A5A),
   marker: Color(0xFFFFE36E),
@@ -101,6 +107,7 @@ const _chalkboard = GamePalette(
   paper: Color(0xFF2C483B),
   inkA: Color(0xFF7CCBFF),
   inkB: Color(0xFFFFA89B),
+  danger: Color(0xFFFFA89B),
   text: Color(0xFFF2F5EF),
   pencil: Color(0xFFCBD6CF),
   marker: Color(0xFFF5E07C),
@@ -122,6 +129,7 @@ const _wood = GamePalette(
   paper: Color(0xFFF6E3BF), // jaśniejsze niż deski, żeby ramki i kartki się od nich odcinały
   inkA: Color(0xFF0C389B),
   inkB: Color(0xFF8A0F0F),
+  danger: Color(0xFF8A0F0F),
   text: Color(0xFF2B1808),
   pencil: Color(0xFF553417),
   marker: Color(0xFFF4CE55),
@@ -142,6 +150,7 @@ const _brick = GamePalette(
   paper: Color(0xFF252324), // gładkie i ciemniejsze niż cegły, żeby tekst nie leżał na fugach
   inkA: Color(0xFF7CCBFF),
   inkB: Color(0xFFFFD95A), // żółta kreda, bo czerwona zlewa się z cegłą
+  danger: Color(0xFFFFA45C),
   text: Color(0xFFF7F1EB),
   pencil: Color(0xFFDDD2CB),
   marker: Color(0xFFF1E9DC),

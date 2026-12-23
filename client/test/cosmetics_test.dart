@@ -173,22 +173,27 @@ void main() {
       expect(gameSettings.cosmetics.pen, CellPen.splat);
     });
 
-    testWidgets('motyw, którego gracz nie ma: tap pokazuje podgląd i niczego nie zapisuje', (tester) async {
-      final c = FakeCosmetics();
-      await open(tester, cosmetics: c);
-      await tab(tester, 'Themes');
-      await tester.tap(find.bySemanticsLabel(RegExp('^Theme: Chalkboard')));
-      await tester.pumpAndSettle();
-      expect(find.byType(ThemePreviewScreen), findsOneWidget);
-      expect(tester.element(find.byType(GameTitle)).palette, paletteOf(GameTheme.chalkboard));
-      expect(find.text('Coming soon'), findsOneWidget);
-      expect(find.text('Use this theme'), findsNothing);
-      await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
-      expect(tester.element(find.byType(ShopScreen)).palette, paletteOf(GameTheme.notebook));
-      expect(gameSettings.cosmetics.theme, GameTheme.notebook);
-      expect(c.saves, 0);
-    });
+    for (final theme in GameTheme.values.where((t) => !t.free)) {
+      testWidgets('motyw ${theme.label}, którego gracz nie ma: tap pokazuje podgląd i niczego nie zapisuje', (tester) async {
+        final c = FakeCosmetics();
+        await open(tester, cosmetics: c);
+        await tab(tester, 'Themes');
+        final tile = find.bySemanticsLabel(RegExp('^Theme: ${theme.label}'));
+        await tester.ensureVisible(tile);
+        await tester.pumpAndSettle();
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(find.byType(ThemePreviewScreen), findsOneWidget);
+        expect(tester.element(find.byType(GameTitle)).palette, paletteOf(theme));
+        expect(find.text('Coming soon'), findsOneWidget);
+        expect(find.text('Use this theme'), findsNothing);
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(tester.element(find.byType(ShopScreen)).palette, paletteOf(GameTheme.notebook));
+        expect(gameSettings.cosmetics.theme, GameTheme.notebook);
+        expect(c.saves, 0);
+      });
+    }
 
     testWidgets('posiadany motyw włącza się z podglądu', (tester) async {
       final c = FakeCosmetics(stored: const Cosmetics(owned: {'theme:chalkboard', 'board:mint'}, board: BoardPaper.mint));

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paper_square_fighters/feedback/settings.dart';
+import 'package:paper_square_fighters/group_screen.dart';
 import 'package:paper_square_fighters/main.dart';
 import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/settings_screen.dart';
@@ -19,6 +20,8 @@ import 'package:paper_square_fighters/ui/palette.dart';
 import 'package:paper_square_fighters/ui/pens.dart';
 import 'package:paper_square_fighters/ui/surface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'groups_test.dart' show FakeGroups;
 
 double _contrast(Color a, Color b) {
   final (x, y) = (a.computeLuminance(), b.computeLuminance());
@@ -83,7 +86,13 @@ void main() {
         (p.paper, 4.5),
         if (bg.seams.isNotEmpty) (bg.seams.first, 3.0),
       ]) {
-        for (final (name, color) in [('inkA', p.inkA), ('inkB', p.inkB), ('pencil', p.pencil), ('text', p.text)]) {
+        for (final (name, color) in [
+          ('inkA', p.inkA),
+          ('inkB', p.inkB),
+          ('danger', p.danger),
+          ('pencil', p.pencil),
+          ('text', p.text),
+        ]) {
           expect(_contrast(Color.alphaBlend(color, bg), bg), greaterThanOrEqualTo(min), reason: '$name na $bg');
         }
       }
@@ -147,6 +156,13 @@ void main() {
       expect(p.inkB.r - p.inkB.b, greaterThan(0.3));
       // Żółty to czerwień z zielenią, czerwony prawie bez zieleni.
       expect(p.inkB.r - p.inkB.g, yellow ? inInclusiveRange(0, 0.2) : greaterThan(0.3));
+    });
+
+    test('${theme.label}: usuwanie ma kolor ${yellow ? 'pomarańczowy, inny niż żółty rywal' : 'rywala'}', () {
+      if (!yellow) return expect(p.danger, p.inkB);
+      expect(p.danger.r - p.danger.g, greaterThan(0.3));
+      expect(p.danger.g - p.danger.b, greaterThan(0.2), reason: 'pomarańczowy, nie różowy');
+      expect(p.inkB.g - p.danger.g, greaterThan(0.2));
     });
   }
 
@@ -242,6 +258,22 @@ void main() {
     await tester.pump();
     expectTheme(GameTheme.notebook);
     expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
+  });
+
+  testWidgets('cegły: usuwanie konta i gracza z grupy jest pomarańczowe', (tester) async {
+    final p = paletteOf(GameTheme.brick);
+    Future<void> open(Widget screen) async {
+      await tester.pumpWidget(MaterialApp(theme: gameThemeData(GameTheme.brick), home: screen));
+      await tester.pumpAndSettle();
+    }
+
+    await open(SettingsScreen(host: TextEditingController(), profile: () => throw UnimplementedError()));
+    expect(_inkOf(tester, find.text('Delete account', skipOffstage: false)), p.danger);
+
+    await open(GroupScreen(source: FakeGroups(), id: 'g1', match: (id, mode) => const SizedBox()));
+    final kick = find.descendant(of: find.byTooltip('Remove Nick_ala'), matching: find.byType(InkIcon));
+    await tester.scrollUntilVisible(kick, 100, scrollable: find.byType(Scrollable).first);
+    expect(tester.widget<InkIcon>(kick).color, p.danger);
   });
 
   testWidgets('kartka z komunikatem też ma kolory motywu', (tester) async {

@@ -442,7 +442,7 @@ class _MemberRow extends StatelessWidget {
                   : IconButton(
                       tooltip: 'Remove ${member.nick}',
                       onPressed: onKick,
-                      icon: InkIcon(Icons.close, color: context.palette.inkB),
+                      icon: InkIcon(Icons.close, color: context.palette.danger),
                     ),
             ),
         ],

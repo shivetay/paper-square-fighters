@@ -154,7 +154,7 @@ class SettingsScreen extends StatelessWidget {
                   label: 'Licenses',
                   onPressed: () => showLicensePage(context: context, applicationName: 'Paper Square Fighters'),
                 ),
-                _Link(label: 'Delete account', color: context.palette.inkB, onPressed: () => _deleteAccount(context)),
+                _Link(label: 'Delete account', color: context.palette.danger, onPressed: () => _deleteAccount(context)),
               ],
             ),
           ),
