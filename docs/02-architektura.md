@@ -47,7 +47,7 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 |---|---|---|
 | 1 `TAP` | klient → serwer | `{momentId, at}`; w trybie Szał `{n}`: liczba tapów z ostatnich 100 ms, 0–2 (obcina do zakresu, wartość nie będącą liczbą całkowitą odrzuca), co 100 ms ([ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)) |
 | 2 `STATE_DELTA` | serwer → klienci | `{t, changes:[[x,y,owner]], scores:[a,b]}` |
-| 3 `PHASE` | serwer → klienci | `ready` / `countdown` / `fight` / `final` (Moment) / `overtime` (Szał, dogrywka przy remisie) / `end` + czas; `dropped` + `requeue` (mecz przepadł) |
+| 3 `PHASE` | serwer → klienci | `ready` / `countdown` / `fight` / `final` (Moment) / `overtime` (Szał, dogrywka przy remisie) / `end` + czas; `dropped` + `requeue` (mecz przepadł). `avatars: {<userId>: numer}` to awatary graczy ([ADR 0022](adr/0022-sklep-z-kosmetykami.md)) |
 | 4 `RESULT` | serwer → klienci | zwycięzca, powód (`ko`/`cells`/`final`/`draw`/`forfeit`), w meczu rankingowym pole `points: {<userId>: {gained, total, blocked?}}`; `blocked` (`pair_limit`/`flagged`) mówi, czemu mecz nie dał punktów ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)) |
 | 5 `REMATCH` | klient ↔ serwer | prośba o rewanż |
 | 6 `SYNC` | klient ↔ serwer | `{c}` → `{c, s}` (czas klienta, czas serwera) |
@@ -56,6 +56,7 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 | 9 `PING` | serwer → klient | `{s}`: pomiar RTT po stronie serwera |
 | 10 `PONG` | klient → serwer | `{s}` odesłane od razu |
 | 11 `READY` | klient ↔ serwer | klient bez treści: „Gotowy!” (raz, tylko w fazie `ready`); serwer `{ready: userId[]}` |
+| 12 `EMOTE` | klient → serwer → rywal | `{emote}`: nazwa z gotowej listy, od startu odliczania. Serwer przekazuje tylko darmowe i posiadane, najwyżej 3 w 10 s (z zapasem 0,5 s na sieć); reszta po cichu przepada ([ADR 0022](adr/0022-sklep-z-kosmetykami.md)) |
 
 ### Potwierdzenie gotowości
 

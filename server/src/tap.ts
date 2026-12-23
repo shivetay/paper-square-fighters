@@ -22,6 +22,9 @@ export const FRENZY_MAX_BATCH = 2;
 /** Szał: ile ostatnich niepustych paczek ocenia flaga zbyt równego tapowania (ok. 3 s). */
 export const PACING_WINDOW = 30;
 export const MAX_MESSAGE_BYTES = 128;
+/** Emotki: najwyżej tyle w oknie (ADR 0022). Klient liczy 10 s; pół sekundy zapasu na wahania sieci. */
+export const EMOTES_PER_WINDOW = 3;
+export const EMOTE_WINDOW_MS = 9500;
 
 /** RTT gracza: mediana ostatnich próbek zmierzonych przez serwer (PING → PONG). */
 export function rttEstimate(samples: number[]): number {
@@ -53,6 +56,17 @@ export function allowMessage(times: number[], now: number, bytes: number, max = 
   if (bytes > MAX_MESSAGE_BYTES || recent.length >= max) return { ok: false, times: recent };
   recent.push(now);
   return { ok: true, times: recent };
+}
+
+/**
+ * Emotka `{emote}`: nazwa z listy [allowed] gracza i miejsce w oknie. Zwraca nazwę do przekazania rywalowi albo null
+ * i nową listę czasów. Odrzucone wiadomości nie zajmują miejsca.
+ */
+export function allowEmote(body: unknown, allowed: string[], times: number[], now: number): { emote: string | null; times: number[] } {
+  const recent = times.filter((t) => now - t < EMOTE_WINDOW_MS);
+  const emote = typeof body === 'object' && body !== null ? (body as { emote?: unknown }).emote : undefined;
+  if (typeof emote !== 'string' || allowed.indexOf(emote) < 0 || recent.length >= EMOTES_PER_WINDOW) return { emote: null, times: recent };
+  return { emote, times: recent.concat(now) };
 }
 
 /** Szał: liczba tapów z paczki `{n}`. Liczba całkowita obcięta do 0–FRENZY_MAX_BATCH, inna treść to null. */

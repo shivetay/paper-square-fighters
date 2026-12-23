@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:nakama/nakama.dart';
 
+import 'cosmetics.dart';
 import 'server_endpoint.dart';
 
 class Op {
@@ -20,6 +21,7 @@ class Op {
   static const ping = 9; // serwer mierzy RTT; klient odpowiada od razu
   static const pong = 10;
   static const ready = 11; // „Gotowy!” przed meczem z matchmakera; serwer odsyła {ready: userId[]}
+  static const emote = 12; // {emote}: od gracza do serwera, od serwera tylko do rywala
 }
 
 /// Tryb gry: wartość `mode` w kolejce matchmakera i w RPC (ADR 0009, 0019).
@@ -178,6 +180,9 @@ class NakamaService {
 
   /// Szał: paczka z liczbą tapów z ostatnich 100 ms. Serwer obcina ją do 0–2 i sam wybiera kratki.
   void frenzyTaps(int n) => _send(Op.tap, {'n': n});
+
+  /// Emotka dla rywala. Serwer przekaże ją, gdy gracz ją ma i nie przekroczył limitu (ADR 0022).
+  void emote(Emote e) => _send(Op.emote, {'emote': e.name});
 
   void _send(int op, Map<String, dynamic> body) {
     final id = matchId;

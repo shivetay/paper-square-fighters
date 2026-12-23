@@ -14,42 +14,57 @@ import 'emotes.dart';
 import 'notebook.dart';
 import 'painters.dart';
 
-/// Dymek jednego gracza: pokazuje wiadomość przez [showFor] i pilnuje odstępu między wysłaniami.
+/// Dymek jednego gracza: pokazuje wiadomość przez [showFor] i pilnuje limitu: najwyżej [maxInWindow]
+/// wiadomości w czasie [window] (ADR 0022). Ten sam limit ma serwer (server/src/tap.ts).
 class ChatController extends ChangeNotifier {
-  ChatController({this.showFor = const Duration(milliseconds: 2500), this.cooldown = const Duration(seconds: 2)});
+  ChatController({this.showFor = const Duration(milliseconds: 2500), this.window = const Duration(seconds: 10)});
+
+  static const maxInWindow = 3;
 
   final Duration showFor;
-  final Duration cooldown;
+  final Duration window;
 
   Emote? _current;
   Timer? _hide;
-  Timer? _cooling;
+  final List<Timer> _sent = []; // po jednym na wiadomość z ostatniego okna
 
   /// Wiadomość widoczna teraz w dymku albo null.
   Emote? get current => _current;
 
-  /// Czy minął odstęp od ostatniej wiadomości. Chroni przed zasypaniem rywala dymkami.
-  bool get canSend => !(_cooling?.isActive ?? false);
+  /// Czy zostało miejsce w limicie. Chroni przed zasypaniem rywala dymkami.
+  bool get canSend => _sent.length < maxInWindow;
 
-  /// Pokazuje wiadomość w dymku. Zwraca false, gdy odstęp jeszcze nie minął.
+  /// Pokazuje własną wiadomość w dymku. Zwraca false, gdy limit jest wyczerpany.
   bool say(Emote message) {
     if (!canSend) return false;
+    late final Timer timer;
+    // Przycisk wiadomości odświeża się, gdy zwolni się miejsce.
+    timer = Timer(window, () {
+      _sent.remove(timer);
+      notifyListeners();
+    });
+    _sent.add(timer);
+    show(message);
+    return true;
+  }
+
+  /// Pokazuje wiadomość bez limitu: emotki rywala ogranicza serwer.
+  void show(Emote message) {
     _current = message;
     _hide?.cancel();
     _hide = Timer(showFor, () {
       _current = null;
       notifyListeners();
     });
-    // Przycisk wiadomości odświeża się, gdy odstęp minie.
-    _cooling = Timer(cooldown, notifyListeners);
     notifyListeners();
-    return true;
   }
 
   @override
   void dispose() {
     _hide?.cancel();
-    _cooling?.cancel();
+    for (final t in _sent) {
+      t.cancel();
+    }
     super.dispose();
   }
 }
