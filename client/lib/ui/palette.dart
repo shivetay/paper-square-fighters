@@ -1,4 +1,5 @@
-// Kolory motywów gry. Motyw zmienia tylko materiał (tło i kolory), nigdy układ ani kształty.
+// Kolory motywów gry. Motyw zmienia tło, kolory i materiał okien, przycisków, awatarów i rysunków (materials.dart),
+// nigdy układ ani kształty.
 // Widgety biorą paletę z `context.palette`, a painter dostaje ją w konstruktorze. Paleta jedzie w ThemeData,
 // więc zmiana motywu przerysowuje także ekrany pod spodem, a podgląd to zwykły Theme z inną paletą.
 
