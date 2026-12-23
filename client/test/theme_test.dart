@@ -31,9 +31,13 @@ Future<Uint8List> _pixels(int w, int h, void Function(Canvas) paint) async {
 }
 
 /// Tło motywu na ekranie 390×844 bez ramy: osobno kolory powierzchni i szczelin między deskami.
-Future<({List<Color> surface, List<Color> seams})> _background(GamePalette p) async {
+/// [field]: tło pola gry zamiast zwykłego ekranu.
+Future<({List<Color> surface, List<Color> seams})> _background(GamePalette p, {bool field = false}) async {
   const size = Size(390, 844);
-  final px = await _pixels(390, 844, (c) => paintSurface(c, size, p));
+  final px = await _pixels(390, 844, (c) {
+    paintSurface(c, size, p);
+    if (field) paintField(c, Offset.zero & size, p);
+  });
   final seamRows = p.theme == GameTheme.wood
       ? {for (final y in plankSeams(size.height)) ...[y.floor(), (y + seamWidth).ceil() - 1]}
       : const <int>{};
@@ -101,33 +105,48 @@ void main() {
     expect(seams.length, inInclusiveRange(7, 9));
   });
 
-  testWidgets('deski: każdy styl kratki obu graczy odcina się od najjaśniejszego i najciemniejszego miejsca', (tester) async {
+  testWidgets('cegły: fugi są ciemne i dużo słabsze niż kredowa kratka', (tester) async {
     await tester.runAsync(() async {
-      final p = paletteOf(GameTheme.wood);
-      final surface = (await _background(p)).surface;
-      for (final bg in [surface.first, surface.last]) {
-        for (final pen in CellPen.values) {
-          // Średni kolor kratki: tak widać ją z daleka, przy szybkiej grze.
-          Future<(double, double, double)> cell(Color ink) async {
-            const r = Rect.fromLTWH(0, 0, 20, 20);
-            final px = await _pixels(20, 20, (c) {
-              c.drawRect(r, Paint()..color = bg);
-              cellDoodle(pen, r, 3).paint(c, ink);
-            });
-            double avg(int channel) => [for (var i = channel; i < px.length; i += 4) px[i]].reduce((a, b) => a + b) / 400 / 255;
-            return (avg(0), avg(1), avg(2));
-          }
-
-          final (mine, rival) = (await cell(p.inkA), await cell(p.inkB));
-          for (final (name, c) in [('gracz', mine), ('rywal', rival)]) {
-            final far = sqrt(pow(c.$1 - bg.r, 2) + pow(c.$2 - bg.g, 2) + pow(c.$3 - bg.b, 2));
-            expect(far, greaterThan(0.2), reason: '$pen $name na $bg');
-          }
-          expect((mine.$3 - mine.$1) - (rival.$3 - rival.$1), greaterThan(0.2), reason: '$pen: gracz i rywal na $bg');
-        }
+      final p = paletteOf(GameTheme.brick);
+      // Zwykły ekran i pole gry: ile najwyżej odstaje najciemniejsza fuga od najjaśniejszej cegły, a ile kratka.
+      for (final (field, times) in [(false, 1.2), (true, 2.5)]) {
+        final wall = (await _background(p, field: field)).surface;
+        final joints = _contrast(wall.first, wall.last) - 1;
+        final grid = _contrast(Color.alphaBlend(p.gridLine, wall.last), wall.last) - 1;
+        expect(grid, greaterThan(joints * times), reason: field ? 'pole gry' : 'ekran');
       }
     });
   });
+
+  for (final (theme, field) in [(GameTheme.wood, false), (GameTheme.brick, true)]) {
+    testWidgets('${theme.label}: każdy styl kratki obu graczy odcina się od najjaśniejszego i najciemniejszego miejsca', (tester) async {
+      await tester.runAsync(() async {
+        final p = paletteOf(theme);
+        final surface = (await _background(p, field: field)).surface;
+        for (final bg in [surface.first, surface.last]) {
+          for (final pen in CellPen.values) {
+            // Średni kolor kratki: tak widać ją z daleka, przy szybkiej grze.
+            Future<(double, double, double)> cell(Color ink) async {
+              const r = Rect.fromLTWH(0, 0, 20, 20);
+              final px = await _pixels(20, 20, (c) {
+                c.drawRect(r, Paint()..color = bg);
+                cellDoodle(pen, r, 3).paint(c, ink);
+              });
+              double avg(int channel) => [for (var i = channel; i < px.length; i += 4) px[i]].reduce((a, b) => a + b) / 400 / 255;
+              return (avg(0), avg(1), avg(2));
+            }
+
+            final (mine, rival) = (await cell(p.inkA), await cell(p.inkB));
+            for (final (name, c) in [('gracz', mine), ('rywal', rival)]) {
+              final far = sqrt(pow(c.$1 - bg.r, 2) + pow(c.$2 - bg.g, 2) + pow(c.$3 - bg.b, 2));
+              expect(far, greaterThan(0.2), reason: '$pen $name na $bg');
+            }
+            expect((mine.$3 - mine.$1) - (rival.$3 - rival.$1), greaterThan(0.2), reason: '$pen: gracz i rywal na $bg');
+          }
+        }
+      });
+    });
+  }
 
   testWidgets('zmiana motywu przerysowuje otwarty ekran i menu pod nim, a powrót przywraca zeszyt', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());

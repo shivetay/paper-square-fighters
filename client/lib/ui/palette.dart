@@ -144,10 +144,32 @@ const _wood = GamePalette(
   combo8: (ink: Color(0xFF7A3600), fill: Color(0xFFF4CE55)),
 );
 
+const _brick = GamePalette(
+  theme: GameTheme.brick,
+  paper: Color(0xFF252324), // gładkie i ciemniejsze niż cegły, żeby tekst nie leżał na fugach
+  inkA: Color(0xFF7CCBFF),
+  inkB: Color(0xFFFF9A8B),
+  text: Color(0xFFF7F1EB),
+  pencil: Color(0xFFDDD2CB),
+  marker: Color(0xFFF5E07C),
+  onMarker: Color(0xFF2B1A15),
+  highlight: Color(0x24F5E07C),
+  gridLine: Color(0x3DFFFFFF),
+  marginLine: Color(0x66FF9A8B),
+  tornEdge: Color(0x8CFFFFFF),
+  tapYellow: Color(0xFFF5D04C),
+  tapGreen: Color(0xFF86E095),
+  tapIdle: Color(0xFF9A8780),
+  gold: Color(0xFFFFC94A),
+  combo4: (ink: Color(0xFFE2C2FF), fill: Color(0xFF252324)),
+  combo8: (ink: Color(0xFFFFC46B), fill: Color(0xFF252324)),
+);
+
 GamePalette paletteOf(GameTheme theme) => switch (theme) {
       GameTheme.notebook => _notebook,
       GameTheme.chalkboard => _chalkboard,
       GameTheme.wood => _wood,
+      GameTheme.brick => _brick,
     };
 
 final _themes = {

@@ -12,6 +12,7 @@ import 'board_paper.dart';
 import 'notebook.dart';
 import 'palette.dart';
 import 'pens.dart';
+import 'surface.dart';
 
 /// Czas wymazania kratki przejętej przez rywala i czas dopisania nowej kratki.
 const eraseMs = 80;
@@ -177,6 +178,7 @@ class _PaperPainter extends CustomPainter {
     if (g.cell < 1) {
       paintBoardPaper(canvas, size, paper, Offset.zero, gridStep, palette: palette);
     } else {
+      paintField(canvas, g.field, palette);
       paintBoardPaper(canvas, size, paper, g.field.topLeft, g.cell, palette: palette, field: g.field);
     }
   }

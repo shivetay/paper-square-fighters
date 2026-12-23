@@ -87,7 +87,8 @@ enum CellPen {
 enum GameTheme {
   notebook('Notebook', free: true),
   chalkboard('Chalkboard'),
-  wood('Wood');
+  wood('Wood'),
+  brick('Brick wall');
 
   const GameTheme(this.label, {this.free = false});
 

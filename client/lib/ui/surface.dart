@@ -1,4 +1,4 @@
-// Materiał, na którym rysuje się gra: kartka zeszytu, szkolna tablica albo deski. Same proste kształty, bez rozmycia
+// Materiał, na którym rysuje się gra: kartka zeszytu, szkolna tablica, deski albo mur. Same proste kształty, bez rozmycia
 // i obrazków; rysuje się raz na rozmiar ekranu.
 
 import 'dart:math';
@@ -20,17 +20,27 @@ void paintSurface(Canvas canvas, Size size, GamePalette palette, {Color? paper})
       _woodFrame(canvas, all, palette.frame);
     case GameTheme.wood:
       _planks(canvas, size);
+    case GameTheme.brick:
+      _bricks(canvas, size);
+      _chalkDust(canvas, size, strength: 1.2);
   }
 }
 
-/// Tło małej próbki planszy: kolor motywu, a w deskach także słoje, bo sam beż wygląda jak papier.
+/// Pole gry na murze: ciemna farba, jak zamalowana pod tablicę plama. Fugi ledwo spod niej widać, więc nie mylą się
+/// z kratkami. W innych motywach nic nie rysuje.
+void paintField(Canvas canvas, Rect field, GamePalette palette) {
+  if (palette.theme == GameTheme.brick) canvas.drawRect(field, Paint()..color = palette.paper.withValues(alpha: 0.72));
+}
+
+/// Tło małej próbki planszy: kolor motywu, a w deskach i na murze także materiał, bo sam kolor nic nie mówi.
 void paintSwatch(Canvas canvas, Size size, GamePalette palette) {
   canvas.drawRect(Offset.zero & size, Paint()..color = palette.paper);
   if (palette.theme == GameTheme.wood) _planks(canvas, size);
+  if (palette.theme == GameTheme.brick) _bricks(canvas, size);
 }
 
 /// Smugi startej kredy. Stałe ziarno: zawsze w tych samych miejscach. Są blade, żeby nie psuć kontrastu tekstu.
-void _chalkDust(Canvas canvas, Size size) {
+void _chalkDust(Canvas canvas, Size size, {double strength = 1}) {
   final rnd = Random(4);
   for (var k = 0; k < 9; k++) {
     // Jedno pociągnięcie gąbką: pas równoległych, nierównych kresek, trochę ukośny.
@@ -52,7 +62,7 @@ void _chalkDust(Canvas canvas, Size size) {
       ..drawPath(
           sweep,
           Paint()
-            ..color = Colors.white.withValues(alpha: 0.012 + rnd.nextDouble() * 0.012)
+            ..color = Colors.white.withValues(alpha: (0.012 + rnd.nextDouble() * 0.012) * strength)
             ..style = PaintingStyle.stroke
             ..strokeCap = StrokeCap.round
             ..strokeWidth = 3 + rnd.nextDouble() * 3)
@@ -141,4 +151,49 @@ void _grain(Canvas canvas, Rect plank, Random rnd, {required bool knot}) {
           ..color = _grainTones[1]
           ..strokeWidth = 1.4);
   }
+}
+
+const _brickSize = Size(64, 24);
+
+/// Szerokość fugi.
+const _joint = 2.5;
+
+/// Mur w zwykłym wiązaniu: co drugi rząd przesunięty o pół cegły. Stałe ziarno: zawsze te same odcienie i odpryski.
+/// Fugi są ciemne, a kreda jasna, więc fugi nie udają kratki.
+void _bricks(Canvas canvas, Size size) {
+  const tones = [Color(0xFF5A3229), Color(0xFF532D27), Color(0xFF5B352A), Color(0xFF502F26), Color(0xFF57342B)];
+  const joint = Color(0xFF3B2520);
+  final rnd = Random(3);
+  final Size(width: w, height: h) = _brickSize;
+  canvas
+    ..save()
+    ..clipRect(Offset.zero & size)
+    ..drawRect(Offset.zero & size, Paint()..color = joint);
+  // Pół rzędu w górę: linie zeszytu co 24 dp idą wtedy środkiem cegieł, a nie po fugach.
+  for (var row = 0; row * h - h / 2 < size.height; row++) {
+    for (var x = row.isEven ? 0.0 : -w / 2; x < size.width; x += w) {
+      final brick = Rect.fromLTWH(x, row * h - h / 2, w, h).deflate(_joint / 2);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(brick, const Radius.circular(1.5)), Paint()..color = tones[rnd.nextInt(tones.length)]);
+      if (rnd.nextInt(7) == 0) _chip(canvas, brick, rnd, joint);
+    }
+  }
+  canvas.restore();
+}
+
+/// Odprysk na dolnej albo górnej krawędzi cegły.
+void _chip(Canvas canvas, Rect brick, Random rnd, Color color) {
+  final top = rnd.nextBool();
+  final y = top ? brick.top : brick.bottom;
+  final x = brick.left + 6 + rnd.nextDouble() * (brick.width - 20);
+  final deep = (3 + rnd.nextDouble() * 3) * (top ? 1 : -1);
+  canvas.drawPath(
+      Path()
+        ..moveTo(x, y)
+        ..lineTo(x + 2, y + deep * 0.7)
+        ..lineTo(x + 5, y + deep)
+        ..lineTo(x + 8, y + deep * 0.4)
+        ..lineTo(x + 10, y)
+        ..close(),
+      Paint()..color = color);
 }
