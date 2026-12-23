@@ -1,4 +1,4 @@
-// Kosmetyki (ADR 0022, 0023): co jest w sklepie, co gracz ma i co wybrał. Nie wpływają na mecz.
+// Kosmetyki (ADR 0022, 0023, 0025): co jest w sklepie, co gracz ma i co wybrał. Nie wpływają na mecz.
 // Posiadanie zna i zapisuje tylko serwer; klient wybiera wyłącznie spośród darmowych i posiadanych.
 // Te same listy są w client/lib/net/cosmetics.dart.
 import { readAvatar, requireUser } from './profile';

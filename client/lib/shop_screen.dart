@@ -1,4 +1,4 @@
-// Sklep (ADR 0022, 0023): awatary, emotki, kartki, style rysowania i motywy. Posiadaną rzecz tap włącza, płatna czeka na zakupy w aplikacji.
+// Sklep (ADR 0022, 0023, 0025): awatary, emotki, kartki, style rysowania i motywy. Posiadaną rzecz tap włącza, płatna czeka na zakupy w aplikacji.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
