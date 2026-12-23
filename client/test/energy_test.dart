@@ -13,6 +13,7 @@ import 'package:paper_square_fighters/online_screen.dart';
 import 'package:paper_square_fighters/ui/energy.dart';
 
 import 'fake_cosmetics.dart';
+import 'fake_friends.dart';
 
 class _Energy implements EnergySource {
   _Energy(this.answer);
@@ -44,7 +45,7 @@ class _Ranking implements RankingSource {
 Widget _menu(EnergySource energy) {
   final api = NakamaApi('', () async => '');
   return MaterialApp(
-    home: MenuScreen(sources: (_) => (_Ranking(), NakamaProfile(api), NakamaGroups(api), energy, FakeCosmetics(fail: true))),
+    home: MenuScreen(sources: (_) => (_Ranking(), NakamaProfile(api), NakamaGroups(api), energy, FakeCosmetics(fail: true), FakeFriends())),
   );
 }
 

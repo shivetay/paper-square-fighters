@@ -3,8 +3,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../net/friends.dart';
 import '../net/groups.dart';
 import '../net/tournament.dart' show tournamentMinPlayers;
+import 'friend_notes.dart';
 import 'notebook.dart';
 import 'palette.dart';
 
@@ -15,6 +17,8 @@ String groupErrorText(GroupError e) => switch (e) {
       GroupError.full => 'This group is full ($groupMembersMax players).',
       GroupError.notFound => 'No group with this code.',
       GroupError.notOwner => 'Only the owner can do this.',
+      GroupError.notFriend => 'You can only add your friends.',
+      GroupError.friendLimit => 'This player is already in $groupsPerPlayer groups.',
       GroupError.busy => 'This group already has a tournament.',
       GroupError.noTournament => 'This tournament is no longer open.',
       GroupError.started => 'The tournament has already started.',
@@ -24,13 +28,13 @@ String groupErrorText(GroupError e) => switch (e) {
 
 /// Pyta o jeden tekst i wysyła go przez [send]. Po odmowie pyta ponownie, z tym samym tekstem i powodem.
 /// Zwraca null, gdy gracz zrezygnował. [invalid] zastępuje opis błędu `invalid` (zasady nazwy).
-Future<GroupDetails?> askAndSend(
+Future<T?> askAndSend<T>(
   BuildContext context, {
   required String title,
   required String label,
   required String button,
   required int maxLength,
-  required Future<GroupDetails> Function(String text) send,
+  required Future<T> Function(String text) send,
   String initial = '',
   bool capitals = false,
   String? invalid,
@@ -79,6 +83,8 @@ Future<GroupDetails?> askAndSend(
       return await send(text);
     } on GroupRefused catch (e) {
       error = e.error == GroupError.invalid && invalid != null ? invalid : groupErrorText(e.error);
+    } on FriendRefused catch (e) {
+      error = friendErrorText(e.error);
     } catch (e) {
       if (kDebugMode) debugPrint('Nakama: $e');
       error = 'No connection. Try again in a moment.';

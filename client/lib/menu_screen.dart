@@ -15,6 +15,7 @@ import 'net/account.dart';
 import 'net/cosmetics.dart';
 import 'net/device_id.dart';
 import 'net/energy.dart';
+import 'net/friends.dart';
 import 'net/google_token.dart';
 import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
@@ -46,12 +47,19 @@ String defaultHost() {
 const botSigmaMs = {'easy': 140.0, 'normal': 70.0, 'hard': 35.0};
 
 /// Źródła danych z serwera dla menu i ekranów, które z niego się otwierają.
-typedef MenuSources = (RankingSource, ProfileSource, GroupsSource, EnergySource, CosmeticsSource);
+typedef MenuSources = (RankingSource, ProfileSource, GroupsSource, EnergySource, CosmeticsSource, FriendsSource);
 
-/// Ranking, profil, grupy, energia i kosmetyki z serwera [host], na jednej sesji konta urządzenia.
+/// Ranking, profil, grupy, energia, kosmetyki i znajomi z serwera [host], na jednej sesji konta urządzenia.
 MenuSources nakamaSources(String host) {
   final api = NakamaApi(host, appDeviceId.get);
-  return (NakamaRanking(api), NakamaProfile(api), NakamaGroups(api), NakamaEnergy(api), NakamaCosmetics(api));
+  return (
+    NakamaRanking(api),
+    NakamaProfile(api),
+    NakamaGroups(api),
+    NakamaEnergy(api),
+    NakamaCosmetics(api),
+    NakamaFriends(api),
+  );
 }
 
 class MenuScreen extends StatefulWidget {
@@ -83,11 +91,15 @@ class _MenuScreenState extends State<MenuScreen> {
   Timer? _energyTimer;
   int _energyRequest = 0;
 
+  /// Zaproszenia do znajomych czekające na odpowiedź.
+  int _invites = 0;
+
   @override
   void initState() {
     super.initState();
     _loadPoints();
     _loadEnergy();
+    _loadInvites();
   }
 
   @override
@@ -145,6 +157,16 @@ class _MenuScreenState extends State<MenuScreen> {
     });
   }
 
+  Future<void> _loadInvites() async {
+    try {
+      final invites = (await _current().$6.load()).received.length;
+      if (mounted) setState(() => _invites = invites);
+    } catch (e) {
+      // Bez serwera przycisk nie ma liczby.
+      if (kDebugMode) debugPrint('Nakama: $e');
+    }
+  }
+
   Future<void> _openEnergy() async {
     await showEnergyPage(context, _current().$4);
     if (mounted) _loadEnergy();
@@ -160,12 +182,13 @@ class _MenuScreenState extends State<MenuScreen> {
     _loadPoints();
   }
 
-  /// Po powrocie z meczu albo rankingu punkty i energia mogły się zmienić.
+  /// Po powrocie z innego ekranu punkty, energia i zaproszenia mogły się zmienić.
   Future<void> _open(Widget screen) async {
     await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
     if (!mounted) return;
     _loadPoints();
     _loadEnergy();
+    _loadInvites();
   }
 
   @override
@@ -230,9 +253,10 @@ class _MenuScreenState extends State<MenuScreen> {
                           ),
                           const SizedBox(height: 14),
                           InkButton(
-                            label: 'Groups',
+                            label: _invites == 0 ? 'Groups' : 'Groups · $_invites new',
                             seed: 29,
-                            onPressed: () => _open(GroupsScreen(source: _current().$3, mode: _mode, match: _tournamentMatch)),
+                            onPressed: () => _open(GroupsScreen(
+                                source: _current().$3, friends: _current().$6, mode: _mode, match: _tournamentMatch)),
                           ),
                           const SizedBox(height: 14),
                           InkButton(
