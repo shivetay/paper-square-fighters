@@ -11,6 +11,8 @@ import 'package:paper_square_fighters/game/moment.dart';
 import 'package:paper_square_fighters/main.dart';
 import 'package:paper_square_fighters/training_screen.dart';
 import 'package:paper_square_fighters/ui/board_view.dart';
+import 'package:paper_square_fighters/ui/combo_badge.dart';
+import 'package:paper_square_fighters/ui/countdown.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
 import 'package:paper_square_fighters/ui/tap_button.dart';
 
@@ -153,14 +155,22 @@ void main() {
         }
       }
 
-      for (final label in ['×2', '×4']) {
+      Finder flash(String text) => find.descendant(of: find.byType(ComboFlash), matching: find.bySemanticsLabel(text));
+      for (final (i, label) in ['×2', '×4'].indexed) {
         await untilRing();
         await tester.pump(const Duration(milliseconds: 1199));
         await tapNow(tester);
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text(label), findsOneWidget);
         expect(find.bySemanticsLabel('TAP, next PERFECT $label'), findsOneWidget);
+        // Pierwszy PERFECT to jeszcze nie combo; drugi daje błysk i kartonik.
+        expect(find.byType(ComboCard), i == 0 ? findsNothing : findsOneWidget);
+        expect(flash('Combo ×2'), i == 0 ? findsNothing : findsOneWidget);
       }
+      await tester.pump(const Duration(milliseconds: comboShowMs));
+      expect(flash('Combo ×2'), findsNothing, reason: 'błysk znika');
+      expect(find.text('COMBO ×2'), findsOneWidget, reason: 'kartonik zostaje');
+      expect(find.text('next PERFECT ×4'), findsOneWidget);
       await untilRing();
       await tester.pump(const Duration(milliseconds: 1500));
       expect(find.textContaining('×'), findsNothing);
@@ -211,6 +221,39 @@ void main() {
           expect(r.left >= 0 && r.right <= width && r.width >= 48 && r.height >= 48, isTrue, reason: '$r');
         }
         if (scale == 1) expect(rects.map((r) => r.top).toSet(), hasLength(1), reason: 'jeden wiersz');
+      });
+    }
+
+    for (final (size, scale) in [(const Size(320, 568), 1.3), (const Size(360, 800), 1.0), (const Size(360, 800), 2.0)]) {
+      testWidgets('kartonik combo nie wchodzi na awatar ani pole TAP, ${size.width.toInt()} dp, skala $scale',
+          (tester) async {
+        phone(tester, size, scale);
+        final chat = ChatController();
+        addTearDown(chat.dispose);
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                height: 150 + 8 + resultSlotHeight,
+                child: MatchBottomBar(
+                  result: const SizedBox(),
+                  avatar: 0,
+                  chat: chat,
+                  combo: 8,
+                  nextCombo: 8,
+                  actionSize: 150,
+                  action: DoodleTapButton(size: 150, active: true, combo: 8, onTap: () {}),
+                ),
+              ),
+            ),
+          ),
+        ));
+        expect(tester.takeException(), isNull);
+        final card = tester.getRect(find.byType(ComboCard));
+        expect(card.overlaps(tester.getRect(find.byType(DoodleTapButton))), isFalse, reason: '$card');
+        expect(card.overlaps(tester.getRect(find.bySemanticsLabel('You'))), isFalse, reason: '$card');
+        expect(card.left >= 0 && card.width >= 90, isTrue, reason: '$card');
       });
     }
 

@@ -54,6 +54,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   int _lastGrowth = 0;
   int _nextResolve = 0;
   (int, int) _streaks = (0, 0); // Combo: serie PERFECTÓW gracza i bota
+  int _combo = 1; // Combo: mnożnik ostatniego PERFECTA gracza; 1 = combo nie trwa
+  int? _comboAt; // kiedy (_t) wskoczyło ostatnie combo
   final Map<int, int> _playerTap = {};
   final Map<int, int> _botTap = {};
   String? lastResult; // np. "Bot +4\nTy: PERFEKT! (22 ms). Bot: PERFEKT! (9 ms)"
@@ -76,6 +78,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     board = widget.combo ? comboBoard() : Board();
     moments = widget.combo ? comboSchedule(_rng) : schedule(_rng);
     _streaks = (0, 0);
+    _combo = 1;
+    _comboAt = null;
     phase = Phase.countdown;
     _lastGrowth = 0;
     _nextResolve = 0;
@@ -139,7 +143,11 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       final a = gradeTap(m, _playerTap[m.id]);
       final b = gradeTap(m, _botTap[m.id]);
       final combo = widget.combo ? resolveCombo(m, a, b, _streaks) : null;
-      if (combo != null) _streaks = combo.streaks;
+      if (combo != null) {
+        _combo = a.grade == Grade.perfect ? comboNext(_streaks.$1) : 1;
+        if (_combo > 1) _comboAt = _t;
+        _streaks = combo.streaks;
+      }
       final out = combo?.outcome ?? resolveMoment(m, a, b);
       // Ile kratek zwycięzca faktycznie zamalował (czubek i piramida), a nie siła oceny (ADR 0008).
       final gained = out.winner == null ? 0 : board.claimMany(out.winner == 0 ? playerA : playerB, out.cells);
@@ -267,10 +275,13 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
             field: field,
             dim: ring != null ? 0.7 : 1, // plansza przygasa w trakcie Momentu
           ),
-          overlay: DoodleCountdown(
-            leftMs: phase == Phase.countdown ? -_t : null,
-            sinceStartMs: phase == Phase.fight ? _t : null,
-          ),
+          overlay: Stack(fit: StackFit.expand, children: [
+            DoodleCountdown(
+              leftMs: phase == Phase.countdown ? -_t : null,
+              sinceStartMs: phase == Phase.fight ? _t : null,
+            ),
+            ComboFlash(multiplier: _combo, sinceMs: _comboAt == null ? null : _t - _comboAt!),
+          ]),
           bottomHeight: 150 + 8 + resultSlotHeight,
           bottom: MatchBottomBar(
             result: MatchResultText(end?.$1 ?? lastResult ?? '',
@@ -278,6 +289,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
             avatar: widget.avatar,
             chat: _myChat,
             onSend: _onSend,
+            combo: _combo,
+            nextCombo: comboNext(_streaks.$1),
             actionSize: 150,
             action: DoodleTapButton(
               size: 150,
