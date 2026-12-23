@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Podmiana zawartości istniejącego pliku na Dysku Google (debug APK z release.yml, docs/WYDANIE.md).
+"""Podmiana zawartości istniejącego pliku na Dysku Google (debug APK z debug-apk.yml, docs/WYDANIE.md).
 
 Plik należy do właściciela, a konto usługi jest tylko jego edytorem: samo nie ma miejsca na Dysku, więc
 nie może tworzyć plików. Link do pobrania się nie zmienia. Starsze wersje pliku Dysk usuwa sam, zwykle

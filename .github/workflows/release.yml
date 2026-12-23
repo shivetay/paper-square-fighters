@@ -1,15 +1,13 @@
 name: Wydanie
 
-# Po tagu vX.Y.Z (zwykle z tag-release.yml): testy, debug APK do testów (także na Dysk Google) i GitHub Release z opisem
-# z CHANGELOG.md, a do tego podpisany AAB do Google Play, wgrany od razu na test wewnętrzny.
-# Uruchomienie ręczne (workflow_dispatch) buduje APK (artefakt i Dysk) i AAB (artefakt), bez Release
-# i bez Google Play. Proces opisuje docs/WYDANIE.md.
+# Po tagu vX.Y.Z (zwykle z tag-release.yml): testy, GitHub Release z opisem z CHANGELOG.md i podpisany AAB
+# do Google Play, wgrany od razu na test wewnętrzny. Uruchomienie ręczne (workflow_dispatch) na gałęzi buduje
+# tylko AAB (artefakt), bez Release i bez Google Play. Debug APK buduje osobno, na żądanie, debug-apk.yml.
+# Proces opisuje docs/WYDANIE.md.
 #
-# Debug APK (com.papersquare.paper_square_fighters.debug) instaluje się obok wersji ze sklepu i łączy
-# z serwerem testowym (zmienna repozytorium NAKAMA_HOST_TEST). AAB łączy z NAKAMA_HOST. Klucze serwerów są w sekretach
-# NAKAMA_SERVER_KEY_TEST i NAKAMA_SERVER_KEY. Pusta zmienna adresu
-# zostawia domyślny adres z defaultHost() w client/lib/menu_screen.dart (na Androidzie 10.0.2.2).
-# Zmienić go w ustawieniach da się tylko w debug APK; w AAB pola adresu nie ma.
+# AAB łączy z NAKAMA_HOST (zmienna repozytorium), klucz serwera jest w sekrecie NAKAMA_SERVER_KEY. Pusta
+# zmienna zostawia domyślny adres z defaultHost() w client/lib/menu_screen.dart (na Androidzie 10.0.2.2),
+# a w AAB pola adresu nie ma.
 on:
   push:
     tags: ["v*.*.*"]
@@ -25,118 +23,29 @@ jobs:
   test:
     uses: ./.github/workflows/ci.yml
 
-  apk:
-    name: Debug APK
+  release:
+    name: GitHub Release
     needs: test
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 5
     permissions:
       contents: write # tworzenie GitHub Release
     steps:
       - uses: actions/checkout@v7
 
       - name: Tag zgodny z wersją
-        if: github.ref_type == 'tag'
         run: python3 tools/version.py check --tag "${GITHUB_REF_NAME}"
 
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-
-      # Stały klucz debug: nowy APK instaluje się na poprzednim, a Google przyjmuje logowanie tylko
-      # z aplikacji podpisanej kluczem, którego SHA-1 jest w kliencie OAuth „PSF debug”.
-      - name: Stały klucz debug
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "::warning::Brak sekretu ANDROID_DEBUG_KEYSTORE_BASE64: APK dostanie jednorazowy klucz, bez logowania Google"
-            exit 0
-          fi
-          umask 077
-          mkdir -p "$HOME/.android"
-          echo "$KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey > /dev/null \
-            || { echo "::error::ANDROID_DEBUG_KEYSTORE_BASE64 to nie jest keystore debug"; exit 1; }
-
-      - name: Budowa debug APK
-        working-directory: client
-        env:
-          NAKAMA_HOST: ${{ vars.NAKAMA_HOST_TEST }}
-          NAKAMA_SERVER_KEY: ${{ secrets.NAKAMA_SERVER_KEY_TEST }}
-        run: |
-          if [ -n "$NAKAMA_HOST" ] && [ -z "$NAKAMA_SERVER_KEY" ]; then
-            echo "::error::Jest NAKAMA_HOST_TEST, ale brakuje sekretu NAKAMA_SERVER_KEY_TEST"; exit 1
-          fi
-          VERSION=$(python3 ../tools/version.py current)
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          flutter pub get
-          flutter build apk --debug --dart-define=NAKAMA_HOST="${NAKAMA_HOST}" --dart-define=NAKAMA_SERVER_KEY="${NAKAMA_SERVER_KEY}"
-          mkdir -p ../build
-          cp build/app/outputs/flutter-apk/app-debug.apk "../build/psf-${VERSION}-debug.apk"
-          ls -la ../build/
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: psf-${{ env.VERSION }}-debug-apk
-          path: build/*.apk
-          retention-days: 30
-
       - name: GitHub Release
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 tools/version.py notes > build/notes.md
-          gh release create "${GITHUB_REF_NAME}" build/*.apk \
-            --title "Paper Square Fighters ${VERSION}" --notes-file build/notes.md \
+          VERSION=$(python3 tools/version.py current)
+          python3 tools/version.py notes > "$RUNNER_TEMP/notes.md"
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "Paper Square Fighters ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" \
             $([[ "$VERSION" == 0.* ]] && echo --prerelease)
-
-  # Debug APK na Dysk Google: podmienia jeden plik właściciela, więc link do pobrania się nie zmienia.
-  # Bez klucza: GitHub loguje się do Google tokenem ważnym kilka minut (Workload Identity Federation),
-  # a konto usługi widzi na Dysku tylko ten plik. Konfiguracja: docs/WYDANIE.md.
-  drive:
-    name: Debug APK na Dysk Google
-    needs: apk
-    if: vars.DRIVE_APK_FILE_ID != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      id-token: write # token GitHuba, który Google wymienia na dostęp
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: psf-*-debug-apk
-          path: build
-          merge-multiple: true
-
-      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
-        id: google
-        with:
-          workload_identity_provider: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.DRIVE_SERVICE_ACCOUNT }}
-          token_format: access_token
-          access_token_lifetime: 900s
-          access_token_scopes: https://www.googleapis.com/auth/drive
-          create_credentials_file: false
-
-      - name: Wysłanie na Dysk
-        env:
-          DRIVE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
-          FILE_ID: ${{ vars.DRIVE_APK_FILE_ID }}
-        run: |
-          python3 tools/drive_upload.py --file-id "$FILE_ID" --apk build/psf-*-debug.apk \
-            --description "$(basename build/psf-*-debug.apk), ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}"
 
   # Podpisany pakiet AAB do Google Play. Tylko z tagu albo ręcznie, bo potrzebuje klucza wysyłania
   # (upload key) z sekretów repozytorium. Google podpisuje aplikację własnym kluczem (Play App Signing),

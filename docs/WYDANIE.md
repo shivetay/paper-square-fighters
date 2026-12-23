@@ -7,7 +7,7 @@ Jak powstaje wersja do testów i wersja do Google Play. iOS (TestFlight) dojdzie
 
 | Build | Identyfikator | Serwer | Podpis | Dokąd trafia |
 |---|---|---|---|---|
-| Debug APK | `com.papersquare.paper_square_fighters.debug`, nazwa „PSF debug” | `NAKAMA_HOST_TEST` | stały klucz debug (sekret) | Dysk Google (folder `debug_apk`), artefakt Actions i GitHub Release (z tagu) |
+| Debug APK | `com.papersquare.paper_square_fighters.debug`, nazwa „PSF debug” | `NAKAMA_HOST_TEST` | stały klucz debug (sekret) | Dysk Google (folder `debug_apk`) i artefakt Actions, tylko na żądanie |
 | AAB | `com.papersquare.paper_square_fighters` | `NAKAMA_HOST` | klucz wysyłania (upload key) | test wewnętrzny w Google Play |
 
 Pusta zmienna zostawia domyślny adres z `defaultHost()` w `client/lib/menu_screen.dart` (na Androidzie
@@ -33,7 +33,7 @@ Pilnuje tego `tools/version.py`, a CI sprawdza zgodność z `CHANGELOG.md`.
    [zasady](opisy-play/README.md)).
 3. **Merge PR-a do `main`** (tylko właściciel). Workflow **Tag wydania** tworzy tag `vX.Y.Z` i uruchamia
    **Wydanie**.
-4. **Wydanie**: testy (`ci.yml`), debug APK, GitHub Release z APK i opisem z changelogu, podpisany AAB
+4. **Wydanie**: testy (`ci.yml`), GitHub Release z opisem z changelogu, podpisany AAB
    i wgranie go na test wewnętrzny. Testerzy dostają aktualizację ze sklepu po kilku minutach
    (przy `PLAY_RELEASE_STATUS` = `draft` dopiero po opublikowaniu szkicu w Play Console).
 5. Dalej ręcznie w Play Console: promocja na test zamknięty, a później na produkcję. Konto usługi
@@ -42,9 +42,15 @@ Pilnuje tego `tools/version.py`, a CI sprawdza zgodność z `CHANGELOG.md`.
 Lokalnie zamiast kroku 1: `python tools/version.py bump minor`, commit, PR. Tag ręczny (`git tag vX.Y.Z`
 i push) też uruchamia Wydanie.
 
-**Build bez wydania:** Actions → Wydanie → Run workflow na dowolnej gałęzi buduje debug APK i AAB jako
-artefakty, a debug APK wysyła też na Dysk. Do Google Play trafia tylko AAB z tagu,
-a Google Play przyjmie każdy versionCode tylko raz.
+**Debug APK na żądanie:** Actions → Debug APK → Run workflow na dowolnej gałęzi uruchamia testy, buduje APK
+(artefakt) i wysyła go na Dysk. Wydanie go nie buduje. Z terminala:
+
+```powershell
+gh workflow run debug-apk.yml --ref main
+```
+
+**AAB bez wydania:** Actions → Wydanie → Run workflow na dowolnej gałęzi buduje AAB jako artefakt. Do Google Play
+trafia tylko AAB z tagu, a Google Play przyjmie każdy versionCode tylko raz.
 
 **Lokalnie:**
 
@@ -137,7 +143,7 @@ Zły SHA-1 albo pakiet wygląda w aplikacji jak rezygnacja gracza: okno Google z
 
 ### 6. Debug APK na Dysku Google
 
-Każde Wydanie podmienia plik `psf-debug.apk` w folderze `debug_apk`; wersja i commit są w opisie pliku.
+Workflow Debug APK podmienia plik `psf-debug.apk` w folderze `debug_apk`; wersja i commit są w opisie pliku.
 Poprzednie wersje Dysk usuwa sam, zwykle po 30 dniach. Konto usługi
 nie ma miejsca na Dysku, więc plik musi należeć do właściciela, a konto być jego edytorem. Klucza nie ma: Google
 przyjmuje tylko tokeny GitHuba z tego repozytorium. W Cloud Shell, w projekcie `paper-square-fighters`:
