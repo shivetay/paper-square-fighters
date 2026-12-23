@@ -17,6 +17,7 @@ a podsekcję (Dodane, Zmienione, Naprawione, Usunięte) wybiera prefiks gałęzi
 - Gra wymaga najnowszej wersji z Google Play (#98)
 - Udane combo widać na ekranie: błysk i kartonik z mnożnikiem (#100)
 - Sklep z awatarami, emotkami i planszami (#38) (#97)
+- Rywal widzi Twój awatar i emotki (#38) (#99)
 
 ## [0.1.0] - 2026-12-23
 
