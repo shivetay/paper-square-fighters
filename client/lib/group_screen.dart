@@ -4,11 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'net/friends.dart';
 import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
 import 'net/ranking.dart' show pointsText;
 import 'net/tournament.dart';
 import 'tournament_screen.dart';
+import 'ui/friend_notes.dart';
 import 'ui/group_notes.dart';
 import 'ui/mode_choice.dart';
 import 'ui/materials.dart';
@@ -16,9 +18,17 @@ import 'ui/notebook.dart';
 import 'ui/palette.dart';
 
 class GroupScreen extends StatefulWidget {
-  const GroupScreen({super.key, required this.source, required this.id, required this.match, this.initial, this.mode = GameMode.moment});
+  const GroupScreen(
+      {super.key,
+      required this.source,
+      required this.friends,
+      required this.id,
+      required this.match,
+      this.initial,
+      this.mode = GameMode.moment});
 
   final GroupsSource source;
+  final FriendsSource friends;
   final String id;
 
   /// Ekran meczu turniejowego.
@@ -117,6 +127,44 @@ class _GroupScreenState extends State<GroupScreen> {
   Future<void> _copy(GroupDetails g) async {
     await Clipboard.setData(ClipboardData(text: g.displayCode));
     if (mounted) setState(() => _copied = true);
+  }
+
+  /// Wybór znajomych spoza grupy i dodanie ich po kolei.
+  Future<void> _addFriends(GroupDetails g) async {
+    if (_busy) return;
+    _busy = true;
+    Friend? adding;
+    try {
+      final all = (await widget.friends.load()).friends;
+      if (!mounted) return;
+      final members = {for (final m in g.members) m.userId};
+      final outside = [for (final f in all) if (!members.contains(f.userId)) f];
+      if (outside.isEmpty) {
+        await showNote(context,
+            title: 'No one to add',
+            message: all.isEmpty
+                ? 'Go back to Groups and invite a friend by nick first.'
+                : 'All your friends are already in this group.');
+        return;
+      }
+      final picked = await pickFriends(context, friends: outside, free: groupMembersMax - g.members.length);
+      for (final f in picked ?? const <Friend>[]) {
+        adding = f;
+        final group = await widget.source.addFriend(g.id, f.userId);
+        if (!mounted) return;
+        _show(group);
+      }
+    } on GroupRefused catch (e) {
+      if (e.error == GroupError.notFound || adding == null || !mounted) {
+        await _failed(e);
+      } else {
+        await showNote(context, title: '${adding.nick} not added', message: groupErrorText(e.error));
+      }
+    } catch (e) {
+      await _failed(e);
+    } finally {
+      _busy = false;
+    }
   }
 
   Future<void> _rename(GroupDetails g) async {
@@ -220,6 +268,13 @@ class _GroupScreenState extends State<GroupScreen> {
         child: Text(_copied ? 'Copied. Send it to your friends.' : 'Anyone with this code can join.',
             style: hand(18, color: context.palette.pencil)),
       ),
+      if (g.members.length < groupMembersMax) ...[
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: InkButton(label: 'Add friends', width: 200, seed: 89, onPressed: () => _addFriends(g)),
+        ),
+      ],
       const SizedBox(height: 20),
       Semantics(header: true, child: Text('Tournament', style: bigHand(context.palette, 26, color: context.palette.inkA))),
       Text(_tournamentText(g.tournaments), style: hand(20, color: g.tournaments.current == null ? context.palette.pencil : context.palette.inkB)),

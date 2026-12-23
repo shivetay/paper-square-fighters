@@ -22,7 +22,7 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0011 | [Ranking punktowy zerowany raz w roku](0011-ranking-punktowy-roczny.md) | przyjęty | 2026-12-21 |
 | 0012 | [Nick, awatar i usuwanie konta](0012-nick-awatar-i-usuwanie-konta.md) | przyjęty | 2026-12-21 |
 | 0013 | [Powiązanie konta z Google](0013-powiazanie-konta-z-google.md) | przyjęty | 2026-12-22 |
-| 0014 | [Grupy graczy z własnym rankingiem](0014-grupy-graczy.md) | przyjęty | 2026-12-22 |
+| 0014 | [Grupy graczy z własnym rankingiem](0014-grupy-graczy.md) | przyjęty, uzupełniony przez 0026 | 2026-12-22 |
 | 0015 | [Turniej pucharowy w grupie](0015-turniej-w-grupie.md) | przyjęty | 2026-12-22 |
 | 0016 | [Reklamy w czterech stałych miejscach, bez nagród](0016-reklamy-w-czterech-miejscach.md) | przyjęty | 2026-12-22 |
 | 0017 | [Energia na szybkie mecze z człowiekiem](0017-energia.md) | przyjęty | 2026-12-22 |
@@ -34,3 +34,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0023 | [Nowe plansze i płatne style rysowania kratek](0023-plansze-i-style-rysowania.md) | przyjęty | 2026-12-23 |
 | 0024 | [Hall of Fame, numer 1 każdego roku](0024-hall-of-fame.md) | przyjęty | 2026-12-23 |
 | 0025 | [Motywy całej gry](0025-motywy-gry.md) | przyjęty | 2026-12-23 |
+| 0026 | [Znajomi i dodawanie ich do grup](0026-znajomi.md) | przyjęty | 2026-12-23 |

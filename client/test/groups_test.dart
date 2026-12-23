@@ -5,10 +5,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paper_square_fighters/group_screen.dart';
 import 'package:paper_square_fighters/groups_screen.dart';
-import 'package:paper_square_fighters/net/account.dart' show NakamaApi;
+import 'package:paper_square_fighters/net/account.dart' show NakamaApi, NakamaProfile;
+import 'package:paper_square_fighters/net/energy.dart';
+import 'package:paper_square_fighters/menu_screen.dart';
+import 'package:paper_square_fighters/net/friends.dart';
 import 'package:paper_square_fighters/net/groups.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart' show GameMode;
+import 'package:paper_square_fighters/net/ranking.dart';
 import 'package:paper_square_fighters/net/tournament.dart';
+
+import 'fake_cosmetics.dart';
+import 'fake_friends.dart';
 
 /// Tabela w kolejności z serwera: podani w [points], potem reszta z zerem.
 List<GroupScore> scores(List<String> members, Map<String, int> points) => [
@@ -66,6 +73,9 @@ class FakeGroups implements GroupsSource {
   Future<GroupDetails> kick(String id, String userId) async =>
       _do('kick:$userId', group(code: 'BBBBCCCC', members: ['me', 'olek']));
   @override
+  Future<GroupDetails> addFriend(String id, String userId) async =>
+      _do('add:$userId', details = group(members: [for (final m in details.members) m.userId, userId]));
+  @override
   Future<void> leave(String id) async => _do('leave', null);
   @override
   Future<Tournaments> tournament(String id, {TournamentAction? action, GameMode mode = GameMode.moment}) async =>
@@ -100,13 +110,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> openList(WidgetTester tester, FakeGroups source) async {
-    await tester.pumpWidget(MaterialApp(home: GroupsScreen(source: source, match: (id, mode) => const SizedBox())));
+  Future<void> openList(WidgetTester tester, FakeGroups source, [FakeFriends? friends]) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 1200);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: GroupsScreen(source: source, friends: friends ?? FakeFriends(), match: (id, mode) => const SizedBox())));
     await tester.pumpAndSettle();
   }
 
   /// Ekran grupy otwarty z innego ekranu, żeby było widać powrót.
-  Future<void> openGroup(WidgetTester tester, FakeGroups source) async {
+  Future<void> openGroup(WidgetTester tester, FakeGroups source, [FakeFriends? friends]) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(400, 1200); // cały ekran grupy naraz: lista nie buduje wierszy poza widokiem
     addTearDown(tester.view.reset);
@@ -114,7 +127,7 @@ void main() {
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () => Navigator.push(
-              context, MaterialPageRoute<void>(builder: (_) => GroupScreen(source: source, id: 'g1', match: (id, mode) => const SizedBox()))),
+              context, MaterialPageRoute<void>(builder: (_) => GroupScreen(source: source, friends: friends ?? FakeFriends(), id: 'g1', match: (id, mode) => const SizedBox()))),
           child: const Text('open'),
         ),
       ),
@@ -297,7 +310,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       builder: (context, child) =>
           MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.6)), child: child!),
-      home: GroupsScreen(source: s, match: (id, mode) => const SizedBox()),
+      home: GroupsScreen(source: s, friends: FakeFriends(), match: (id, mode) => const SizedBox()),
     ));
     await tester.pumpAndSettle();
     await tapLabel(tester, 'Create group');
@@ -309,5 +322,117 @@ void main() {
     await tapLabel(tester, 'Cancel');
     await tapLabel(tester, RegExp('^Grupa 1'));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('znajomi: Create group na górze, zaproszenia z odpowiedzią, lista i wysłane', (tester) async {
+    final friends = FakeFriends(
+        list: Friends(friends: [friend('ala', avatar: 2)], received: [friend('olek')], sent: [friend('ewa')]));
+    await openList(tester, FakeGroups(groups: [summary(1)]), friends);
+    expect(tester.getTopLeft(find.text('Create group')).dy, lessThan(tester.getTopLeft(find.text('Grupa 1')).dy));
+    expect(tester.getTopLeft(find.text('Grupa 1')).dy, lessThan(tester.getTopLeft(find.text('Nick_ala')).dy));
+    expect(find.text('invite sent'), findsOneWidget);
+    await tapLabel(tester, 'Accept');
+    expect(friends.calls.last, 'accept:olek');
+    await tapLabel(tester, 'Decline');
+    expect(friends.calls.last, 'remove:olek');
+    await tapLabel(tester, 'Block');
+    expect(friends.calls.last, 'remove:olek', reason: 'blokada dopiero po potwierdzeniu');
+    await tester.tap(find.bySemanticsLabel('Block').last);
+    await tester.pumpAndSettle();
+    expect(friends.calls.last, 'block:olek');
+    await tester.tap(find.byTooltip('Cancel invite to Nick_ewa'));
+    await tester.pumpAndSettle();
+    expect(friends.calls.last, 'remove:ewa');
+    await tester.tap(find.byTooltip('Remove Nick_ala'));
+    await tester.pumpAndSettle();
+    await tapLabel(tester, 'Remove');
+    expect(friends.calls.last, 'remove:ala');
+  });
+
+  testWidgets('zaproszenie po nicku: odmowa zostawia nick i powód, potem widać wysłane', (tester) async {
+    final friends = FakeFriends();
+    await openList(tester, FakeGroups(), friends);
+    await tapLabel(tester, 'Invite friend');
+    friends.fail = const FriendRefused(FriendError.notFound);
+    await tester.enterText(find.byType(TextFormField), 'Ola_1 ');
+    await tapLabel(tester, 'Invite');
+    expect(friends.calls.last, 'invite:Ola_1');
+    expect(find.text('No player with this nick.'), findsOneWidget);
+    friends
+      ..fail = null
+      ..list = Friends(sent: [friend('ola')]);
+    await tapLabel(tester, 'Invite');
+    expect(find.text('Nick_ola'), findsOneWidget);
+  });
+
+  testWidgets('serwer bez znajomych nie zamyka ekranu grup', (tester) async {
+    await openList(tester, FakeGroups(groups: [summary(1)]), FakeFriends(fail: Exception('rpc not found')));
+    expect(find.text('Grupa 1'), findsOneWidget);
+    expect(find.textContaining('Could not load your friends'), findsOneWidget);
+  });
+
+  testWidgets('dodawanie znajomych do grupy: tylko spoza grupy, kilku naraz', (tester) async {
+    final s = FakeGroups();
+    await openGroup(tester, s, FakeFriends(list: Friends(friends: [friend('ala'), friend('ewa'), friend('jan')])));
+    await tapLabel(tester, 'Add friends');
+    expect(find.text('Nick_ala'), findsOneWidget, reason: 'tylko w tabeli grupy, nie na kartce');
+    await tapLabel(tester, 'Nick_ewa');
+    await tapLabel(tester, 'Nick_jan');
+    await tapLabel(tester, 'Add');
+    expect(s.calls, containsAllInOrder(['add:ewa', 'add:jan']));
+    expect(find.text('Players 5/10'), findsOneWidget);
+  });
+
+  testWidgets('dodawanie znajomych: odmowa podaje, kogo nie dodano, a bez znajomych jest podpowiedź', (tester) async {
+    final s = FakeGroups();
+    final friends = FakeFriends(list: Friends(friends: [friend('ewa')]));
+    await openGroup(tester, s, friends);
+    await tapLabel(tester, 'Add friends');
+    await tapLabel(tester, 'Nick_ewa');
+    s.fail = const GroupRefused(GroupError.friendLimit);
+    await tapLabel(tester, 'Add');
+    expect(find.text('Nick_ewa not added'), findsOneWidget);
+    await tapLabel(tester, 'OK');
+    friends.list = const Friends();
+    await tapLabel(tester, 'Add friends');
+    expect(find.text('No one to add'), findsOneWidget);
+  });
+
+  testWidgets('pełna grupa nie ma przycisku dodawania', (tester) async {
+    await openGroup(tester, FakeGroups(details: group(members: ['me', for (var i = 1; i < groupMembersMax; i++) 'g$i'])));
+    expect(find.text('Add friends'), findsNothing);
+  });
+
+  testWidgets('ekran znajomych mieści się na małym telefonie przy dużym tekście', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 1400);
+    addTearDown(tester.view.reset);
+    final long = Friend(userId: 'x', nick: 'W' * 16);
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.6)), child: child!),
+      home: GroupsScreen(
+          source: FakeGroups(groups: [summary(1)]),
+          friends: FakeFriends(list: Friends(friends: [long], received: [long], sent: [long])),
+          match: (id, mode) => const SizedBox()),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('menu pokazuje liczbę zaproszeń na przycisku Groups', (tester) async {
+    final api = FakeApi({'enabled': false});
+    await tester.pumpWidget(MaterialApp(
+        home: MenuScreen(
+            sources: (_) => (
+                  NakamaRanking(api),
+                  NakamaProfile(api),
+                  FakeGroups(),
+                  NakamaEnergy(api),
+                  FakeCosmetics(fail: true),
+                  FakeFriends(list: Friends(received: [friend('ala'), friend('ola')])),
+                ))));
+    await tester.pumpAndSettle();
+    expect(find.text('Groups · 2 new'), findsOneWidget);
   });
 }

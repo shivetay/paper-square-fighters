@@ -1,6 +1,7 @@
 // Grupy graczy (ADR 0014): zakładanie, wejście kodem, członkowie i właściciel. Zmienia je tylko serwer, przez RPC.
 // Grupa Nakamy: `name` to kod wejścia (unikalność pilnuje baza), nazwa od gracza jest w metadata.name.
 // Właściciel to superadmin grupy, pozostali są zwykłymi członkami.
+import { areFriends } from './friends';
 import { deleteGroupRanking, forgetGroupPoints, groupStandings } from './group_ranking';
 import { hasProfanity, requireUser, UUID_PATTERN } from './profile';
 import { MODES } from './ranking';
@@ -36,7 +37,8 @@ const JOIN_RETRIES = 20;
 const STATE_OWNER = 0;
 const STATE_MEMBER = 2;
 
-export type GroupError = 'invalid' | 'profanity' | 'limit' | 'full' | 'not_found' | 'not_owner';
+export type GroupError =
+  'invalid' | 'profanity' | 'limit' | 'full' | 'not_found' | 'not_owner' | 'not_friend' | 'friend_limit';
 
 interface Member {
   userId: string;
@@ -221,17 +223,15 @@ export function rpcCreateGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk:
   return details(nk, userId, group.id);
 }
 
-/** Wejście do grupy kodem. payload: {"code"}. Zwraca grupę jak get_group. */
-export function rpcJoinGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
-  const userId = requireUser(ctx);
-  const code = parseCode(readBody(payload).code);
-  if (!code) return refuse('invalid');
-  const find = () => (nk.groupsList(code).groups ?? []).find((g) => g.name === code);
+/**
+ * Dopisuje gracza do grupy, w której go nie ma. Zwraca powód odmowy albo null.
+ * [find] czyta grupę na nowo; null = już jej nie ma.
+ */
+function enter(nk: nkruntime.Nakama, userId: string, find: () => nkruntime.Group | undefined): 'limit' | 'full' | 'not_found' | null {
   const group = find();
-  if (!group) return refuse('not_found');
-  if (myGroup(nk, userId, group.id)) return details(nk, userId, group.id);
-  if (groupsOf(nk, userId).length >= GROUPS_PER_PLAYER) return refuse('limit');
-  if (group.edgeCount >= group.maxCount) return refuse('full');
+  if (!group) return 'not_found';
+  if (groupsOf(nk, userId).length >= GROUPS_PER_PLAYER) return 'limit';
+  if (group.edgeCount >= group.maxCount) return 'full';
   forgetGroupPoints(nk, group.id, userId); // powrót zawsze od zera
   // Baza pilnuje limitu miejsc. Odrzuca też wejście w tej samej chwili co inny gracz (klucz to czas wejścia),
   // więc przy wolnym miejscu próbujemy ponownie.
@@ -241,12 +241,43 @@ export function rpcJoinGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: n
       break;
     } catch (e) {
       const now = find();
-      if (now && now.edgeCount >= now.maxCount) return refuse('full');
+      if (now && now.edgeCount >= now.maxCount) return 'full';
       if (!now || i >= JOIN_RETRIES) throw e;
     }
   }
-  if (undoOverLimit(nk, userId, group.id)) return refuse('limit');
-  return details(nk, userId, group.id);
+  return undoOverLimit(nk, userId, group.id) ? 'limit' : null;
+}
+
+/** Wejście do grupy kodem. payload: {"code"}. Zwraca grupę jak get_group. */
+export function rpcJoinGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  const userId = requireUser(ctx);
+  const code = parseCode(readBody(payload).code);
+  if (!code) return refuse('invalid');
+  const find = () => (nk.groupsList(code).groups ?? []).find((g) => g.name === code);
+  const group = find();
+  if (!group) return refuse('not_found');
+  if (myGroup(nk, userId, group.id)) return details(nk, userId, group.id);
+  const error = enter(nk, userId, find);
+  return error ? refuse(error) : details(nk, userId, group.id);
+}
+
+/**
+ * Dodaje znajomego do grupy (ADR 0026); może to każdy członek, bo każdy zna też kod.
+ * payload: {"id", "userId"}. Zwraca grupę jak get_group.
+ */
+export function rpcAddGroupFriend(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+  const userId = requireUser(ctx);
+  const body = readBody(payload);
+  const mine = myGroup(nk, userId, body.id);
+  if (!mine) return refuse('not_found');
+  const friendId = body.userId;
+  if (typeof friendId !== 'string' || !areFriends(nk, userId, friendId)) return refuse('not_friend');
+  const id = mine.group.id;
+  if (!mine.members.some((m) => m.userId === friendId)) {
+    const error = enter(nk, friendId, () => nk.groupsGetId([id])[0]);
+    if (error) return refuse(error === 'limit' ? 'friend_limit' : error);
+  }
+  return details(nk, userId, id);
 }
 
 /**

@@ -120,7 +120,10 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - **Ranking grupy**: `get_group` zwraca `ranking: {moment, frenzy, combo: [{userId, points, wins}]}` w kolejności miejsc. Punkty zapisuje tylko serwer na koniec meczu z parametrem `group` (kolekcja `group_points`, jeden obiekt na tryb i grupę, bez odczytu dla klienta). Taki mecz nie zmienia rankingu globalnego.
 - **Turniej w grupie** ([ADR 0015](adr/0015-turniej-w-grupie.md)): RPC `group_tournament` `{id, action?: create | join | leave | start, mode?}` → `{current, last, nicks}`; bez `action` tylko odczyt, klient woła go co 2 s. Odmowa: `{error: busy | no_tournament | started | not_creator | too_few | invalid | not_found}`. Stan leży w kolekcji `group_tournaments` (jeden obiekt na grupę, bez odczytu dla klienta). Mecze par tworzy serwer z parametrami `group` i `tournament`; `matchId` dostaje tylko para, która go gra. Mecz czeka na obu graczy 15 s (SYNC i PING działają już wtedy) i sam zgłasza wynik do drabinki.
 - Wyzwania 1 na 1 w grupie (#80): jeszcze niezrobione.
-- Znajomi Nakamy (`addFriends`), dodawanie po nicku lub kodzie znajomego. Lista przez własne RPC ([ADR 0013](adr/0013-powiazanie-konta-z-google.md)).
+- **Znajomi** ([ADR 0026](adr/0026-znajomi.md)): zaproszenie po dokładnym nicku, relacje trzyma Nakama, wbudowane API znajomych jest zamknięte.
+  - `list_friends` → `{friends, received, sent}`, każde to `[{userId, nick, avatar}]`.
+  - `update_friends` `{action: invite, nick}` albo `{action: accept | remove | block, userId}` → to samo co `list_friends`. Odmowa: `{error: invalid | not_found | self | already | limit | sent_limit | unavailable}`.
+  - `add_group_friend` `{id, userId}` (każdy członek, tylko własny znajomy) → grupa jak `get_group`. Dodatkowe odmowy: `not_friend | friend_limit`.
 - **Wyzwanie przez link:** klient tworzy prywatny mecz (RPC `create_challenge`) i dostaje kod. Link `https://<domena>/c/<kod>` otwiera aplikację (App Links / Universal Links) albo sklep, jeśli gry nie ma.
 - Powiadomienie push do znajomego (Nakama notifications + FCM/APNs).
 - Bilans z każdym znajomym (np. „Ty 12 : 9 Marek”) zapisywany w storage Nakamy.
@@ -156,6 +159,7 @@ server/
   src/combo.ts           zasady trybu Combo: seria PERFECT, mnożnik, plansza A3 ([ADR 0019](adr/0019-tryb-combo.md))
   src/energy.ts          energia: odnawianie, opłata za mecz
   src/groups.ts          grupy graczy: kod, członkowie, właściciel
+  src/friends.ts         znajomi: zaproszenia, przyjęcie, blokada
   src/group_ranking.ts   punkty i tabela grupy
   src/tournament.ts      turniej w grupie: poczekalnia, drabinka, awans
   src/tap.ts             walidacja tapów i limity wiadomości
