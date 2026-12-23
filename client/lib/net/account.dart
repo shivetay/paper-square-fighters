@@ -22,19 +22,33 @@ class NakamaApi {
 
   String? get userId => _session?.userId;
 
+  /// Logowanie w toku. Żądania wysłane naraz (menu na starcie) czekają na jedno: równoległe zakładanie tego samego
+  /// konta baza odrzuca.
+  Future<Session>? _login;
+
   /// Ważna sesja. Po usunięciu konta identyfikator jest nowy, więc stara sesja nie wraca.
   Future<Session> session() async {
     final device = await _deviceId();
     final s = _session;
     if (s != null && !s.isExpired && _sessionDevice == device) return s;
-    final fresh = await client.authenticateDevice(deviceId: device, create: true);
-    _session = fresh;
+    final running = _login;
+    if (running != null && _sessionDevice == device) return running;
     _sessionDevice = device;
-    return fresh;
+    final login = _login = client.authenticateDevice(deviceId: device, create: true);
+    try {
+      final fresh = await login;
+      if (identical(_login, login)) _session = fresh;
+      return fresh;
+    } finally {
+      if (identical(_login, login)) _login = null;
+    }
   }
 
   /// Następne żądanie zaloguje urządzenie od nowa, bo mogło przejść na inne konto.
-  void forgetSession() => _session = null;
+  void forgetSession() {
+    _session = null;
+    _login = null;
+  }
 
   Future<Map<String, dynamic>> rpc(String id, [Map<String, dynamic> payload = const {}]) async {
     final res = await client.rpc(session: await session(), id: id, payload: jsonEncode(payload));
