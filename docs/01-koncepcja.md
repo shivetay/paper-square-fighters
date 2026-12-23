@@ -67,7 +67,7 @@ Moment to kluczowa chwila, w której gracz oddaje jeden tap.
 | FALSTART | tap przed pojawieniem się okręgu lub więcej niż 400 ms za wcześnie | 0, a przeciwnik dostaje +1 kratkę |
 
 4. **Rozstrzygnięcie.** Moment wygrywa gracz z lepszą oceną, a przy tej samej ocenie ten z mniejszym odchyleniem. Siła oceny mówi, jak daleko idzie czubek, a zwycięzca zamalowuje czubek i piramidę pod nim (zob. [kratki z wygranego Momentu](#reguła-wyboru-kratki)). Przy tej samej ocenie siła spada o 1, bo to wyrównany pojedynek. Przegrany nie dostaje nic. Gdy obaj spudłują, nikt nic nie dostaje.
-5. **Efekt.** Wygrane kratki zamalowują się jedna po drugiej z animacją pociągnięcia długopisem i dźwiękiem, żeby było widać, że to „mój tap”.
+5. **Efekt.** Wygrane kratki zamalowują się jedna po drugiej z animacją i dźwiękiem, żeby było widać, że to „mój tap”. Rysuje je styl wybrany przez gracza, domyślnie kreskowanie długopisem ([ADR 0023](adr/0023-plansze-i-style-rysowania.md)).
 
 Każdy tap poza Momentem jest ignorowany, bez kary. Kara grozi tylko za falstart w trakcie zapowiedzi, żeby nie opłacało się tapać na ślepo.
 

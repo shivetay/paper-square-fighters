@@ -78,6 +78,22 @@ test('rzecz cofnięta po zwrocie zakupu wraca do darmowej', () => {
   assert.deepEqual(f.get(), { owned: [], emotes: FREE, board: 'grid', pen: 'hatch' });
 });
 
+test('każda płatna plansza i każdy płatny styl: bez zakupu odmowa, po zakupie działa', () => {
+  const paid = {
+    board: ['lined', 'millimeter', 'cardboard', 'cream', 'mint', 'sky', 'lavender', 'bristolWhite', 'bristolPink'],
+    pen: ['splat', 'highlighter', 'crayon', 'dots', 'crosses', 'spiral'],
+  };
+  for (const kind of ['board', 'pen'] as const) {
+    for (const name of paid[kind]) {
+      const f = fake();
+      assert.deepEqual(f.update({ [kind]: name }), { error: 'not_owned' }, name);
+      assert.deepEqual(f.storage, {}, name);
+      f.own(`${kind}:${name}`);
+      assert.equal(f.update({ [kind]: name })[kind], name);
+    }
+  }
+});
+
 test('styl rysowania: płatny tylko po zakupie, po zwrocie wraca kreskowanie', () => {
   const f = fake();
   assert.deepEqual(f.update({ pen: 'splat' }), { error: 'not_owned' });

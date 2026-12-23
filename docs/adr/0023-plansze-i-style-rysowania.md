@@ -39,6 +39,7 @@ wypełnienia. Dotąd każda kratka była kreskowana długopisem.
 
 ## Dotknięte dokumenty
 
+- `docs/01-koncepcja.md`: animacja zdobytych kratek.
 - `docs/02-architektura.md`: `pens` w `PHASE`, pole `pen` w RPC kosmetyków.
 - `docs/03-monetyzacja.md`: tabela kosmetyków.
 - `docs/04-roadmapa.md`: etap 6.
