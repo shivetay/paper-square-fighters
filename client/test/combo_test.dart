@@ -257,6 +257,28 @@ void main() {
       });
     }
 
+    for (final still in [false, true]) {
+      testWidgets('kartonik combo zmienia kolor z mnożnikiem, ${still ? 'bez ruchu przy wyłączonych animacjach' : 'i się rusza'}',
+          (tester) async {
+        final inks = <Color?>{};
+        for (final n in [2, 4, 8]) {
+          await tester.pumpWidget(MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: still),
+              child: Center(child: ComboCard(multiplier: n, next: 8)),
+            ),
+          ));
+          final text = find.text('COMBO ×$n');
+          inks.add(tester.widget<Text>(text).style!.color);
+          final before = tester.getRect(text);
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(tester.getRect(text) == before, still, reason: '×$n');
+        }
+        expect(inks, hasLength(3));
+        expect(tester.hasRunningAnimations, !still);
+      });
+    }
+
     testWidgets('mnożnik przy TAP nie zabiera dotyku', (tester) async {
       var taps = 0;
       await tester.pumpWidget(
