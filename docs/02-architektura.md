@@ -12,6 +12,7 @@
 | Hosting | VPS Hostinger (KVM) z Docker Compose: Nakama, PostgreSQL, Caddy (HTTPS); później Heroic Cloud | Tanio na starcie, dane w UE, prosta migracja; [ADR 0001](adr/0001-hosting-hostinger-vps.md), [deploy](../deploy/README.md). Klient łączy się z adresem spoza sieci lokalnej tylko po TLS na porcie 443 (`client/lib/net/server_endpoint.dart`) |
 | Reklamy | Google AdMob, później mediacja AppLovin MAX | Banery w czterech miejscach na Androidzie, w debug testowe: [ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md). Najpierw zgoda gracza: [ADR 0018](adr/0018-zgoda-na-reklamy.md); patrz też [monetyzacja](03-monetyzacja.md) |
 | Zakupy | `in_app_purchase` + walidacja paragonów w Nakamie; uprawnienia zapisuje tylko serwer | Nakama ma wbudowaną walidację Apple/Google; [ADR 0004](adr/0004-platnosci-sklepy-i-reklamy-ssv.md) |
+| Aktualizacje | Google Play In-App Updates (`in_app_update`), tylko release na Androidzie | Gra wymaga najnowszej wersji ze ścieżki gracza w sklepie; serwer nie sprawdza wersji: [ADR 0021](adr/0021-wymuszona-aktualizacja.md) |
 | Analityka | Firebase Analytics + Crashlytics | Darmowe, standard |
 
 Alternatywa rozważona: **Supabase** (Realtime + Edge Functions). Prostsze, ale brak autorytatywnej pętli meczu na serwerze i matchmakingu. Trzeba by je pisać samemu, a w grze opartej na szybkości tapów to klucz do uczciwości.

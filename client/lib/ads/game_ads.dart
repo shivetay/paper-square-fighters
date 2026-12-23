@@ -6,7 +6,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-import 'menu_gate.dart';
+import '../menu_gate.dart';
 
 /// off = bez reklam; starting = zbieramy zgodę i startuje SDK, banery trzymają już miejsce; ready = można ładować.
 enum AdsStatus { off, starting, ready }
@@ -30,9 +30,6 @@ class GameAds extends ChangeNotifier {
   AdsStatus _status = AdsStatus.off;
 
   AdsStatus get status => _status;
-
-  /// Czy formularz zgody może się pokazać; podpina go MaterialApp.
-  final menuGate = MenuGate();
 
   bool _sdkStarted = false;
 
@@ -82,13 +79,14 @@ class GameAds extends ChangeNotifier {
     });
     final form = await loaded.future;
     if (form == null) return;
-    await menuGate.menuOnTop();
-    final closed = Completer<void>();
-    form.show((error) {
-      _logFormError(error);
-      closed.complete();
+    await menuGate.onMenu(() {
+      final closed = Completer<void>();
+      form.show((error) {
+        _logFormError(error);
+        closed.complete();
+      });
+      return closed.future;
     });
-    await closed.future;
     await form.dispose();
   }
 

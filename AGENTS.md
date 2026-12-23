@@ -35,6 +35,8 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `deploy/` | Serwery na VPS: produkcja i testy, Caddy (HTTPS), skrypt wdrożenia; opis w `deploy/README.md` |
 | `client/lib/game/` | Port zasad w Dart (trening offline) |
 | `client/lib/ads/` | Reklamy AdMob: zgoda gracza ([ADR 0018](docs/adr/0018-zgoda-na-reklamy.md)), start SDK i banery w czterech miejscach ([ADR 0016](docs/adr/0016-reklamy-w-czterech-miejscach.md)); prawdziwe tylko w release na Androidzie |
+| `client/lib/update/forced_update.dart`, `update_required_screen.dart` | Wymuszona aktualizacja z Google Play ([ADR 0021](docs/adr/0021-wymuszona-aktualizacja.md)): sprawdzanie, blokada gry i jej ekran; tylko release na Androidzie |
+| `client/lib/menu_gate.dart` | Czekanie na menu: formularz zgody i blokada aktualizacji pokazują się po jednym i nie w meczu |
 | `client/lib/net/nakama_service.dart` | Logowanie, kolejka z botem po 10 s, synchronizacja zegara, tapy |
 | `client/lib/net/server_endpoint.dart` | Porty, TLS i klucz serwera zależnie od adresu |
 | `client/lib/net/account.dart` | Sesja REST konta urządzenia i profil (nick, awatar, Google, usuwanie konta) |
