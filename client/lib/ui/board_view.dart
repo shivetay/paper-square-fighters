@@ -10,7 +10,7 @@ import '../game/board.dart';
 import '../net/cosmetics.dart';
 import 'board_paper.dart';
 import 'notebook.dart';
-import 'painters.dart';
+import 'palette.dart';
 import 'pens.dart';
 
 /// Czas wymazania kratki przejętej przez rywala i czas dopisania nowej kratki.
@@ -143,14 +143,15 @@ class _BoardViewState extends State<BoardView> with SingleTickerProviderStateMix
         doodles: _doodles,
         myPen: widget.myPen,
         rivalPen: widget.rivalPen,
+        palette: context.palette,
       ),
     );
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Kartka się nie zmienia, więc nie rysuje się co klatkę razem z kratkami.
+        // Tło się nie zmienia, więc nie rysuje się co klatkę razem z kratkami.
         RepaintBoundary(
-          child: CustomPaint(painter: _PaperPainter(widget.paper, widget.board.w, widget.board.h, widget.field)),
+          child: CustomPaint(painter: _PaperPainter(widget.paper, widget.board.w, widget.board.h, widget.field, context.palette)),
         ),
         doodles,
       ],
@@ -160,28 +161,29 @@ class _BoardViewState extends State<BoardView> with SingleTickerProviderStateMix
 
 /// Kartka pod planszą, zgrana z jej kratkami.
 class _PaperPainter extends CustomPainter {
-  const _PaperPainter(this.paper, this.w, this.h, this.field);
+  const _PaperPainter(this.paper, this.w, this.h, this.field, this.palette);
 
   final BoardPaper paper;
   final int w;
   final int h;
   final EdgeInsets field;
+  final GamePalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
     final g = boardGeometry(field.deflateRect(Offset.zero & size), w, h);
-    canvas.clipRect(Offset.zero & size);
+    canvas.clipRect((Offset.zero & size).deflate(palette.frame));
     // Paski zajmują cały ekran (np. telefon w poziomie): sama kartka, bez pola gry. Krok 0 zapętliłby linie.
     if (g.cell < 1) {
-      paintBoardPaper(canvas, size, paper, Offset.zero, gridStep);
+      paintBoardPaper(canvas, size, paper, Offset.zero, gridStep, palette: palette);
     } else {
-      paintBoardPaper(canvas, size, paper, g.field.topLeft, g.cell, field: g.field);
+      paintBoardPaper(canvas, size, paper, g.field.topLeft, g.cell, palette: palette, field: g.field);
     }
   }
 
   @override
   bool shouldRepaint(_PaperPainter old) =>
-      old.paper != paper || old.w != w || old.h != h || old.field != field;
+      old.paper != paper || old.w != w || old.h != h || old.field != field || old.palette != palette;
 }
 
 class BoardDoodlePainter extends CustomPainter {
@@ -195,6 +197,7 @@ class BoardDoodlePainter extends CustomPainter {
     required this.doodles,
     required this.myPen,
     required this.rivalPen,
+    required this.palette,
   });
 
   final Board board;
@@ -206,6 +209,7 @@ class BoardDoodlePainter extends CustomPainter {
   final DoodleCache doodles;
   final CellPen myPen;
   final CellPen rivalPen;
+  final GamePalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -217,7 +221,7 @@ class BoardDoodlePainter extends CustomPainter {
     canvas.drawPath(
         wobblyRect(f.inflate(2), 77, amp: 1.6),
         Paint()
-          ..color = pencil.withValues(alpha: 0.8 * dim)
+          ..color = palette.pencil.withValues(alpha: 0.8 * dim)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2);
 
@@ -232,12 +236,12 @@ class BoardDoodlePainter extends CustomPainter {
         final sy = flip ? board.h - 1 - y : y;
         final rect = Rect.fromLTWH(f.left + sx * cell, f.top + sy * cell, cell, cell);
         if (board.bases[owner] == Point(x, y)) {
-          _base(canvas, rect, owner == me ? inkA : inkB, sx * 31 + sy);
+          _base(canvas, rect, owner == me ? palette.inkA : palette.inkB, sx * 31 + sy);
           continue;
         }
         void draw(int who, {double opacity = 1, double progress = 1}) => doodles
             .cell(who == me ? myPen : rivalPen, f, cell, sx, sy, board.w)
-            .paint(canvas, who == me ? inkA : inkB, opacity: opacity * dim, progress: progress);
+            .paint(canvas, who == me ? palette.inkA : palette.inkB, opacity: opacity * dim, progress: progress);
 
         if (anim == null) {
           draw(owner);
@@ -254,7 +258,7 @@ class BoardDoodlePainter extends CustomPainter {
           // Gumka: stary rysunek blednie pod szarą smugą.
           final e = t / erase;
           draw(anim.from, opacity: 1 - e);
-          canvas.drawRect(rect.deflate(cell * 0.08), Paint()..color = pencil.withValues(alpha: 0.18 * sin(pi * e)));
+          canvas.drawRect(rect.deflate(cell * 0.08), Paint()..color = palette.pencil.withValues(alpha: 0.18 * sin(pi * e)));
           continue;
         }
         if (owner == empty) continue;
@@ -276,7 +280,7 @@ class BoardDoodlePainter extends CustomPainter {
     canvas.drawPath(
         _star(r.center, r.width * 0.3),
         Paint()
-          ..color = paper.withValues(alpha: dim)
+          ..color = palette.paper.withValues(alpha: dim)
           ..style = PaintingStyle.stroke
           ..strokeWidth = max(1.2, r.width * 0.07)
           ..strokeJoin = StrokeJoin.round);

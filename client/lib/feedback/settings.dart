@@ -13,6 +13,7 @@ class GameSettings extends ChangeNotifier {
   static const _emotesKey = 'cosmetics_emotes';
   static const _boardKey = 'cosmetics_board';
   static const _penKey = 'cosmetics_pen';
+  static const _themeKey = 'cosmetics_theme';
 
   SharedPreferences? _prefs;
   bool _sound = true;
@@ -26,7 +27,7 @@ class GameSettings extends ChangeNotifier {
   /// null, dopóki gracz nic nie wybrał.
   int? get avatar => _avatar;
 
-  /// Wybrane emotki, kartka i styl rysowania oraz ostatnio znane posiadane rzeczy.
+  /// Wybrane emotki, kartka, styl rysowania i motyw oraz ostatnio znane posiadane rzeczy.
   Cosmetics get cosmetics => _cosmetics ?? const Cosmetics();
 
   /// false na nowym urządzeniu: wybór trzeba wziąć z serwera.
@@ -45,7 +46,8 @@ class GameSettings extends ChangeNotifier {
             owned: _prefs!.getStringList(_ownedKey) ?? const [],
             emotes: emotes,
             board: _prefs!.getString(_boardKey),
-            pen: _prefs!.getString(_penKey));
+            pen: _prefs!.getString(_penKey),
+            theme: _prefs!.getString(_themeKey));
     notifyListeners();
   }
 
@@ -74,7 +76,7 @@ class GameSettings extends ChangeNotifier {
     _cosmetics = c;
     notifyListeners();
     if (c == null) {
-      for (final key in [_ownedKey, _emotesKey, _boardKey, _penKey]) {
+      for (final key in [_ownedKey, _emotesKey, _boardKey, _penKey, _themeKey]) {
         await _prefs?.remove(key);
       }
       return;
@@ -82,6 +84,7 @@ class GameSettings extends ChangeNotifier {
     await _prefs?.setStringList(_ownedKey, c.owned.toList());
     await _prefs?.setString(_boardKey, c.board.name);
     await _prefs?.setString(_penKey, c.pen.name);
+    await _prefs?.setString(_themeKey, c.theme.name);
     await _prefs?.setStringList(_emotesKey, [for (final e in c.emotes) e.name]);
   }
 }

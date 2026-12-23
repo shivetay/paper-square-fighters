@@ -11,7 +11,7 @@ import 'feedback/game_feedback.dart';
 import 'feedback/settings.dart';
 import 'menu_gate.dart';
 import 'menu_screen.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 import 'update/forced_update.dart';
 
 Future<void> main() async {
@@ -38,11 +38,16 @@ class PaperSquareFightersApp extends StatelessWidget {
   const PaperSquareFightersApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'Paper Square Fighters',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(colorSchemeSeed: inkA, scaffoldBackgroundColor: paper),
-        navigatorObservers: [menuGate],
-        home: const MenuScreen(),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: gameSettings,
+        builder: (context, home) => MaterialApp(
+          title: 'Paper Square Fighters',
+          debugShowCheckedModeBanner: false,
+          theme: gameThemeData(gameSettings.cosmetics.theme),
+          themeAnimationStyle: AnimationStyle.noAnimation,
+          navigatorObservers: [menuGate],
+          home: home,
+        ),
+        child: const MenuScreen(),
       );
 }

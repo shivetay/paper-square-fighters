@@ -3,62 +3,84 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import 'painters.dart';
+import 'palette.dart';
+import 'surface.dart';
 
 /// Odręczny font (Patrick Hand, licencja OFL w assets/fonts/OFL.txt).
 const handFont = 'PatrickHand';
-
-const pencil = Color(0xFF5A5A5A); // szary ołówek: podpisy i podpowiedzi
-const marker = Color(0xFFFFE36E); // żółty zakreślacz: główna akcja
-const gridLine = Color(0xFFBCD6EE);
-const marginLine = Color(0xFFE88C8C);
 
 /// Odstęp kratki tła i położenie czerwonego marginesu (w dp).
 const gridStep = 24.0;
 const marginX = 40.0;
 
 /// Tekst „pisany” odręcznym fontem.
-TextStyle hand(double size, {Color color = Colors.black87}) =>
+TextStyle hand(double size, {required Color color}) =>
     TextStyle(fontFamily: handFont, fontSize: size, color: color, height: 1.1);
 
-/// Kartka zeszytu w kratkę z czerwoną linią marginesu po lewej.
+/// Tło całego ekranu, narysowane raz: treść ma własną warstwę, więc jej ruch go nie przerysowuje.
+/// Dobiera też ikony paska systemowego do jasnego albo ciemnego tła.
+class ScreenSurface extends StatelessWidget {
+  const ScreenSurface({super.key, required this.painter, required this.child});
+
+  final CustomPainter painter;
+  final Widget child;
+
+  static const _darkIcons =
+      SystemUiOverlayStyle(statusBarBrightness: Brightness.light, statusBarIconBrightness: Brightness.dark);
+  static const _lightIcons =
+      SystemUiOverlayStyle(statusBarBrightness: Brightness.dark, statusBarIconBrightness: Brightness.light);
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: Theme.of(context).brightness == Brightness.dark ? _lightIcons : _darkIcons,
+        child: CustomPaint(painter: painter, child: RepaintBoundary(child: child)),
+      );
+}
+
+/// Tło zwykłego ekranu: kartka zeszytu (albo tablica motywu) w kratkę, z linią marginesu po lewej.
 class PaperBackground extends StatelessWidget {
   const PaperBackground({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-        painter: const _PaperPainter(),
-        child: child,
-      );
+  Widget build(BuildContext context) => ScreenSurface(painter: _PaperPainter(context.palette), child: child);
 }
 
 class _PaperPainter extends CustomPainter {
-  const _PaperPainter();
+  const _PaperPainter(this.palette);
+
+  final GamePalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = paper);
-    final grid = Paint()
-      ..color = gridLine
-      ..strokeWidth = 1;
-    for (var x = gridStep; x < size.width; x += gridStep) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-    }
-    for (var y = gridStep; y < size.height; y += gridStep) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-    final margin = Paint()
-      ..color = marginLine
-      ..strokeWidth = 1.5;
-    canvas.drawLine(const Offset(marginX, 0), Offset(marginX, size.height), margin);
-    canvas.drawLine(const Offset(marginX + 3, 0), Offset(marginX + 3, size.height), margin);
+    paintSurface(canvas, size, palette);
+    canvas.clipRect((Offset.zero & size).deflate(palette.frame));
+    _paintRuling(canvas, size, palette);
   }
 
   @override
-  bool shouldRepaint(_PaperPainter old) => false;
+  bool shouldRepaint(_PaperPainter old) => old.palette != palette;
+}
+
+/// Kratka co [gridStep] i podwójna linia marginesu.
+void _paintRuling(Canvas canvas, Size size, GamePalette palette) {
+  final grid = Paint()
+    ..color = palette.gridLine
+    ..strokeWidth = 1;
+  for (var x = gridStep; x < size.width; x += gridStep) {
+    canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+  }
+  for (var y = gridStep; y < size.height; y += gridStep) {
+    canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+  }
+  final margin = Paint()
+    ..color = palette.marginLine
+    ..strokeWidth = 1.5;
+  canvas.drawLine(const Offset(marginX, 0), Offset(marginX, size.height), margin);
+  canvas.drawLine(const Offset(marginX + 3, 0), Offset(marginX + 3, size.height), margin);
 }
 
 /// Prostokąt „od ręki”: boki lekko falują, rogi minimalnie wychodzą poza obrys.
@@ -189,8 +211,8 @@ class _InkButtonState extends State<InkButton> {
             child: CustomPaint(
               painter: InkBoxPainter(
                 seed: widget.seed,
-                fill: widget.primary ? marker : paper,
-                ink: inkA,
+                fill: widget.primary ? context.palette.marker : context.palette.paper,
+                ink: context.palette.inkA,
                 shadow: _down ? 1 : shadow,
               ),
               // Napis zawsze w jednej linii: gdy się nie mieści (wąski przycisk, duży tekst), zmniejsza się.
@@ -199,7 +221,7 @@ class _InkButtonState extends State<InkButton> {
                 child: Center(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(widget.label, maxLines: 1, style: hand(widget.primary ? 32 : 26, color: inkA)),
+                    child: Text(widget.label, maxLines: 1, style: hand(widget.primary ? 32 : 26, color: widget.primary ? context.palette.onMarker : context.palette.inkA)),
                   ),
                 ),
               ),
@@ -227,14 +249,14 @@ class CircledChoice<T> extends StatelessWidget {
   /// [selected] mówi, czy opcja jest wybrana.
   final Widget Function(T value, bool selected)? icon;
 
-  Widget _option(int i, T key, String label) {
+  Widget _option(BuildContext context, int i, T key, String label) {
     final selected = key == value;
     final draw = icon;
     return CustomPaint(
-      foregroundPainter: selected ? _OvalPainter(seed: 7 + i) : null,
+      foregroundPainter: selected ? _OvalPainter(seed: 7 + i, color: context.palette.inkB) : null,
       child: Padding(
         padding: draw == null ? EdgeInsets.symmetric(horizontal: gap, vertical: 10) : const EdgeInsets.all(8),
-        child: draw == null ? Text(label, style: hand(22, color: selected ? inkB : pencil)) : draw(key, selected),
+        child: draw == null ? Text(label, style: hand(22, color: selected ? context.palette.inkB : context.palette.pencil)) : draw(key, selected),
       ),
     );
   }
@@ -254,7 +276,7 @@ class CircledChoice<T> extends StatelessWidget {
                 onTap: () => onChanged(key),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  child: _option(i, key, label),
+                  child: _option(context, i, key, label),
                 ),
               ),
             ),
@@ -263,9 +285,10 @@ class CircledChoice<T> extends StatelessWidget {
 }
 
 class _OvalPainter extends CustomPainter {
-  const _OvalPainter({required this.seed});
+  const _OvalPainter({required this.seed, required this.color});
 
   final int seed;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -275,23 +298,22 @@ class _OvalPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
           ..strokeCap = StrokeCap.round
-          ..color = inkB);
+          ..color = color);
   }
 
   @override
-  bool shouldRepaint(_OvalPainter old) => old.seed != seed;
+  bool shouldRepaint(_OvalPainter old) => old.seed != seed || old.color != color;
 }
 
 /// Odręczne podkreślenie: lekko falująca linia.
 class ScribbleUnderline extends StatelessWidget {
-  const ScribbleUnderline({super.key, required this.width, this.color = inkB});
+  const ScribbleUnderline({super.key, required this.width});
 
   final double width;
-  final Color color;
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: Size(width, 12), painter: _UnderlinePainter(color));
+      CustomPaint(size: Size(width, 12), painter: _UnderlinePainter(context.palette.inkB));
 }
 
 class _UnderlinePainter extends CustomPainter {
@@ -324,6 +346,28 @@ class _UnderlinePainter extends CustomPainter {
   bool shouldRepaint(_UnderlinePainter old) => old.color != color;
 }
 
+/// Tytuł „napisany” dwoma długopisami, z podkreśleniem.
+class GameTitle extends StatelessWidget {
+  const GameTitle({super.key});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        header: true,
+        label: 'Paper Square Fighters',
+        excludeSemantics: true,
+        child: Transform.rotate(
+          angle: -0.04,
+          child: Column(
+            children: [
+              Text('Paper Square', style: hand(44, color: context.palette.inkA)),
+              Text('FIGHTERS', style: hand(58, color: context.palette.inkB).copyWith(letterSpacing: 3, height: 0.95)),
+              const ScribbleUnderline(width: 220),
+            ],
+          ),
+        ),
+      );
+}
+
 /// Komunikat na kartce wydartej z zeszytu. Zamyka się przyciskiem [button].
 Future<void> showTornNote(BuildContext context,
         {required String title, required String message, String button = 'OK'}) =>
@@ -332,9 +376,9 @@ Future<void> showTornNote(BuildContext context,
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: hand(30, color: inkB)),
+          Text(title, style: hand(30, color: context.palette.inkB)),
           const SizedBox(height: 8),
-          Text(message, style: hand(22, color: inkA)),
+          Text(message, style: hand(22, color: context.palette.inkA)),
         ],
       ),
       buttons: [
@@ -376,7 +420,7 @@ Future<T?> showTornPage<T>(BuildContext context,
                         constraints:
                             BoxConstraints(maxWidth: min(maxWidth, box.maxWidth - 24), maxHeight: box.maxHeight - 24),
                         child: CustomPaint(
-                          painter: const TornPagePainter(seed: 5),
+                          painter: TornPagePainter(seed: 5, palette: context.palette),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(marginX + 12, 30, 20, 14),
                             child: Material(
@@ -416,9 +460,10 @@ Future<T?> showTornPage<T>(BuildContext context,
 /// Kartka w kratkę z poszarpaną górną krawędzią (wydarta z zeszytu) i cieniem.
 /// Treść zaczyna się za marginesem ([marginX]) i pod rozdarciem (ok. 30 dp od góry).
 class TornPagePainter extends CustomPainter {
-  const TornPagePainter({required this.seed});
+  const TornPagePainter({required this.seed, required this.palette});
 
   final int seed;
+  final GamePalette palette;
 
   Path _outline(Size size) {
     final rng = Random(seed);
@@ -440,23 +485,10 @@ class TornPagePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final outline = _outline(size);
     canvas.drawShadow(outline, Colors.black, 6, false);
-    canvas.drawPath(outline, Paint()..color = paper);
+    canvas.drawPath(outline, Paint()..color = palette.paper);
     canvas.save();
     canvas.clipPath(outline);
-    final grid = Paint()
-      ..color = gridLine
-      ..strokeWidth = 1;
-    for (var x = gridStep; x < size.width; x += gridStep) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-    }
-    for (var y = gridStep; y < size.height; y += gridStep) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-    final margin = Paint()
-      ..color = marginLine
-      ..strokeWidth = 1.5;
-    canvas.drawLine(const Offset(marginX, 0), Offset(marginX, size.height), margin);
-    canvas.drawLine(const Offset(marginX + 3, 0), Offset(marginX + 3, size.height), margin);
+    _paintRuling(canvas, size, palette);
     canvas.restore();
     // Lekko szara linia wzdłuż rozdarcia, jak włókna papieru.
     canvas.drawPath(
@@ -464,9 +496,9 @@ class TornPagePainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1
-          ..color = Colors.black12);
+          ..color = palette.tornEdge);
   }
 
   @override
-  bool shouldRepaint(TornPagePainter old) => old.seed != seed;
+  bool shouldRepaint(TornPagePainter old) => old.seed != seed || old.palette != palette;
 }

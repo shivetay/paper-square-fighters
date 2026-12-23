@@ -8,8 +8,11 @@ import 'package:paper_square_fighters/feedback/settings.dart';
 import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/profile_screen.dart';
 import 'package:paper_square_fighters/shop_screen.dart';
+import 'package:paper_square_fighters/theme_preview_screen.dart';
 import 'package:paper_square_fighters/ui/avatars.dart';
 import 'package:paper_square_fighters/ui/cosmetic_tiles.dart';
+import 'package:paper_square_fighters/ui/notebook.dart';
+import 'package:paper_square_fighters/ui/palette.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_cosmetics.dart';
@@ -43,22 +46,31 @@ void main() {
           names(RegExp(r'PAID_BOARDS = \[(.*?)\]').firstMatch(src)!.group(1)!));
       expect(CellPen.values.where((p) => !p.free).map((p) => p.name),
           names(RegExp(r'PAID_PENS = \[(.*?)\]').firstMatch(src)!.group(1)!));
+      expect(GameTheme.values.where((t) => !t.free).map((t) => t.name),
+          names(RegExp(r'PAID_THEMES = \[(.*?)\]').firstMatch(src)!.group(1)!));
     });
 
     test('nieznane nazwy z serwera zastępują darmowe rzeczy', () {
-      final c = Cosmetics.parse(owned: ['emote:future'], emotes: ['future', 'hello', 'bringItOn'], board: 'future', pen: 'future');
+      final c = Cosmetics.parse(owned: ['emote:future'], emotes: ['future', 'hello', 'bringItOn'], board: 'future', pen: 'future', theme: 'future');
       expect(c.emotes, defaultEmotes);
       expect(c.board, BoardPaper.grid);
       expect(c.pen, CellPen.hatch);
+      expect(c.theme, GameTheme.notebook);
+    });
+
+    test('starszy serwer bez pola theme daje zeszyt', () {
+      final c = Cosmetics.parse(owned: [], emotes: [], board: 'grid', pen: null, theme: null);
+      expect(c.theme, GameTheme.notebook);
     });
   });
 
   group('zgranie z serwerem', () {
     const paid = Cosmetics(
-        owned: {'board:lined', 'pen:splat'},
+        owned: {'board:lined', 'pen:splat', 'theme:chalkboard'},
         emotes: [Emote.hello, Emote.oops, Emote.bringItOn, Emote.haha, Emote.gg, Emote.fast],
         board: BoardPaper.lined,
-        pen: CellPen.splat);
+        pen: CellPen.splat,
+        theme: GameTheme.chalkboard);
 
     test('nowe urządzenie bierze wybór z serwera i niczego nie wysyła', () async {
       final source = FakeCosmetics(stored: paid);
@@ -70,6 +82,12 @@ void main() {
       await restarted.load();
       expect(restarted.cosmetics.sameChoice(paid), isTrue);
       expect(restarted.cosmetics.owned, paid.owned);
+      expect(restarted.cosmetics.theme, GameTheme.chalkboard);
+      // Po usunięciu konta motyw nie wraca.
+      await gameSettings.setCosmetics(null);
+      await gameSettings.setCosmetics(const Cosmetics());
+      await restarted.load();
+      expect(restarted.cosmetics.theme, GameTheme.notebook);
     });
 
     test('wybór zrobiony offline trafia na serwer', () async {
@@ -85,6 +103,7 @@ void main() {
       await syncCosmetics(FakeCosmetics());
       expect(gameSettings.cosmetics.board, BoardPaper.grid);
       expect(gameSettings.cosmetics.pen, CellPen.hatch);
+      expect(gameSettings.cosmetics.theme, GameTheme.notebook);
       expect(gameSettings.cosmetics.owned, isEmpty);
     });
   });
@@ -154,7 +173,54 @@ void main() {
       expect(gameSettings.cosmetics.pen, CellPen.splat);
     });
 
-    for (final name in ['Avatars', 'Emotes', 'Boards', 'Pens']) {
+    testWidgets('motyw, którego gracz nie ma: tap pokazuje podgląd i niczego nie zapisuje', (tester) async {
+      final c = FakeCosmetics();
+      await open(tester, cosmetics: c);
+      await tab(tester, 'Themes');
+      await tester.tap(find.bySemanticsLabel(RegExp('^Theme: Chalkboard')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ThemePreviewScreen), findsOneWidget);
+      expect(tester.element(find.byType(GameTitle)).palette, paletteOf(GameTheme.chalkboard));
+      expect(find.text('Coming soon'), findsOneWidget);
+      expect(find.text('Use this theme'), findsNothing);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(tester.element(find.byType(ShopScreen)).palette, paletteOf(GameTheme.notebook));
+      expect(gameSettings.cosmetics.theme, GameTheme.notebook);
+      expect(c.saves, 0);
+    });
+
+    testWidgets('posiadany motyw włącza się z podglądu', (tester) async {
+      final c = FakeCosmetics(stored: const Cosmetics(owned: {'theme:chalkboard', 'board:mint'}, board: BoardPaper.mint));
+      await open(tester, cosmetics: c);
+      await tab(tester, 'Boards');
+      expect(find.text(boardThemeNote), findsNothing);
+      await tab(tester, 'Themes');
+      await tester.tap(find.bySemanticsLabel(RegExp('^Theme: Chalkboard')));
+      await tester.pumpAndSettle();
+      expect(c.saves, 0);
+      await tester.tap(find.text('Use this theme'));
+      await tester.pumpAndSettle();
+      expect(c.stored.theme, GameTheme.chalkboard);
+      expect(c.stored.board, BoardPaper.mint, reason: 'wybrana kartka jest pamiętana');
+      await tab(tester, 'Boards');
+      expect(find.text(boardThemeNote), findsOneWidget);
+    });
+
+    for (final theme in GameTheme.values) {
+      testWidgets('podgląd ${theme.label} mieści się na małym telefonie przy dużym tekście', (tester) async {
+        tester.view.physicalSize = const Size(320, 480);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(MaterialApp(home: ThemePreviewScreen(theme: theme, owned: true)));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final name in ['Avatars', 'Emotes', 'Boards', 'Pens', 'Themes']) {
       testWidgets('$name mieszczą się na małym telefonie przy dużym tekście', (tester) async {
         tester.view.physicalSize = const Size(320, 480);
         tester.view.devicePixelRatio = 1;
@@ -202,8 +268,24 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Emote: You are fast!'));
       await tester.pumpAndSettle();
       expect(c.stored.emotes.last, Emote.fast);
-      expect(tester.widgetList<PickTile>(find.byType(PickTile)).where((t) => t.selected), hasLength(8),
-          reason: 'sześć emotek, kartka i styl rysowania');
+      expect(tester.widgetList<PickTile>(find.byType(PickTile)).where((t) => t.selected), hasLength(9),
+          reason: 'sześć emotek, kartka, styl rysowania i motyw');
+    });
+
+    testWidgets('posiadany motyw włącza jedno dotknięcie, nieposiadanego nie widać', (tester) async {
+      final c = FakeCosmetics(stored: const Cosmetics(owned: {'theme:chalkboard'}));
+      await open(tester, FakeProfile(), c);
+      final chalk = find.bySemanticsLabel('Theme: Chalkboard');
+      await tester.scrollUntilVisible(chalk, 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(chalk);
+      await tester.pumpAndSettle();
+      await tester.tap(chalk);
+      await tester.pumpAndSettle();
+      expect(c.stored.theme, GameTheme.chalkboard);
+      c.stored = const Cosmetics();
+      await syncCosmetics(c);
+      await tester.pumpAndSettle();
+      expect(chalk, findsNothing);
     });
   });
 }

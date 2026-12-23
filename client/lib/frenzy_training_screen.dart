@@ -17,7 +17,7 @@ import 'ui/countdown.dart';
 import 'ui/frenzy_hud.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 import 'ui/tap_button.dart';
 
 class FrenzyTrainingScreen extends StatefulWidget {
@@ -144,32 +144,34 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
             ? 'END'
             : frenzyClock((match.overtime ? frenzyOvertimeMs : frenzyFightMs) - match.phaseMs,
                 overtime: match.overtime);
-    final end = _outcome == null ? null : matchOutcomeTitle[_outcome]!;
+    final end = _outcome == null ? null : matchOutcomeTitle(_outcome!, context.palette);
     final rate = _t < 0 ? '' : tapRateText(_rate.perSecond(_clockMs));
     return Scaffold(
-      backgroundColor: paperColor(gameSettings.cosmetics.board),
-      body: SafeArea(
-        child: MatchLayout(
-          top: MatchTopBar(
-            myScore: board.score(playerA),
-            theirScore: board.score(playerB),
-            label: label,
-            rivalAvatar: BotAvatar(face: widget.botFace, size: 52),
-            rivalName: 'Bot',
-            rivalChat: _botChat,
-          ),
-          board: (field) => BoardView(
-              board: board, field: field, paper: gameSettings.cosmetics.board, myPen: gameSettings.cosmetics.pen),
-          overlay: DoodleCountdown(leftMs: _t < 0 ? -_t : null, sinceStartMs: _t >= 0 ? _t : null),
-          bottomHeight: 170 + 8 + resultSlotHeight,
-          bottom: MatchBottomBar(
-            result: MatchResultText(end?.$1 ?? rate,
-                style: hand(end != null ? 28 : 24, color: end?.$2 ?? inkA)),
-            avatar: widget.avatar,
-            chat: _myChat,
-            emotes: gameSettings.cosmetics.emotes,
-            actionSize: 170,
-            action: DoodleTapButton(size: 170, onTap: _onTap, active: _fighting),
+      body: BoardBackground(
+        paper: gameSettings.cosmetics.board,
+        child: SafeArea(
+          child: MatchLayout(
+            top: MatchTopBar(
+              myScore: board.score(playerA),
+              theirScore: board.score(playerB),
+              label: label,
+              rivalAvatar: BotAvatar(face: widget.botFace, size: 52),
+              rivalName: 'Bot',
+              rivalChat: _botChat,
+            ),
+            board: (field) => BoardView(
+                board: board, field: field, paper: gameSettings.cosmetics.board, myPen: gameSettings.cosmetics.pen),
+            overlay: DoodleCountdown(leftMs: _t < 0 ? -_t : null, sinceStartMs: _t >= 0 ? _t : null),
+            bottomHeight: 170 + 8 + resultSlotHeight,
+            bottom: MatchBottomBar(
+              result: MatchResultText(end?.$1 ?? rate,
+                  style: hand(end != null ? 28 : 24, color: end?.$2 ?? context.palette.inkA)),
+              avatar: widget.avatar,
+              chat: _myChat,
+              emotes: gameSettings.cosmetics.emotes,
+              actionSize: 170,
+              action: DoodleTapButton(size: 170, onTap: _onTap, active: _fighting),
+            ),
           ),
         ),
       ),

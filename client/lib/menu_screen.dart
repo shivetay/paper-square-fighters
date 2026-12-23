@@ -29,7 +29,7 @@ import 'ui/avatars.dart';
 import 'ui/energy.dart';
 import 'ui/mode_choice.dart';
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 
 /// Adres serwera Nakamy. Można go nadpisać: flutter run --dart-define=NAKAMA_HOST=192.168.1.10
 /// Szyfrowanie, porty i klucz wynikają z adresu: net/server_endpoint.dart.
@@ -189,7 +189,7 @@ class _MenuScreenState extends State<MenuScreen> {
                       padding: const EdgeInsets.fromLTRB(marginX + 12, 8, 16, 24),
                       child: Column(
                         children: [
-                          const _Title(),
+                          const GameTitle(),
                           const SizedBox(height: 24),
                           // Tryb dla szybkiego meczu i gry z botem (ADR 0009).
                           ModeChoice(
@@ -225,7 +225,7 @@ class _MenuScreenState extends State<MenuScreen> {
                             onChanged: (level) => setState(() => _botLevel = level),
                             // Poziom pokazuje twarz bota, tę samą, którą bot ma potem w meczu.
                             icon: (level, selected) =>
-                                BotAvatar(face: botFaceForLevel[level]!, size: 44, ink: selected ? inkB : pencil),
+                                BotAvatar(face: botFaceForLevel[level]!, size: 44, ink: selected ? context.palette.inkB : context.palette.pencil),
                           ),
                           const SizedBox(height: 14),
                           InkButton(
@@ -276,10 +276,10 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(marginX + 12, 6, 10, 0),
         // Na wąskim telefonie znika podpis „Ranking”, żeby zmieściła się energia.
-        child: LayoutBuilder(builder: (context, box) => _row(energy == null || box.maxWidth >= 330)),
+        child: LayoutBuilder(builder: (context, box) => _row(context, energy == null || box.maxWidth >= 330)),
       );
 
-  Widget _row(bool wide) => Row(
+  Widget _row(BuildContext context, bool wide) => Row(
         children: [
           Expanded(
             child: Align(
@@ -303,10 +303,10 @@ class _TopBar extends StatelessWidget {
                         textBaseline: TextBaseline.alphabetic,
                         children: [
                           if (wide) ...[
-                            Text('Ranking', style: hand(20, color: pencil)),
+                            Text('Ranking', style: hand(20, color: context.palette.pencil)),
                             const SizedBox(width: 8),
                           ],
-                          Text(points == null ? '—' : pointsText(points!), style: hand(28, color: inkA)),
+                          Text(points == null ? '—' : pointsText(points!), style: hand(28, color: context.palette.inkA)),
                         ],
                       ),
                     ),
@@ -318,7 +318,7 @@ class _TopBar extends StatelessWidget {
           IconButton(
             tooltip: 'Settings',
             onPressed: onSettings,
-            icon: const Icon(Icons.settings_outlined, color: inkA, size: 26),
+            icon: Icon(Icons.settings_outlined, color: context.palette.inkA, size: 26),
           ),
           if (energy != null) energy!,
           const SizedBox(width: 4),
@@ -333,27 +333,5 @@ class _TopBar extends StatelessWidget {
             ),
           ),
         ],
-      );
-}
-
-/// Tytuł „napisany” dwoma długopisami, z podkreśleniem.
-class _Title extends StatelessWidget {
-  const _Title();
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        header: true,
-        label: 'Paper Square Fighters',
-        excludeSemantics: true,
-        child: Transform.rotate(
-          angle: -0.04,
-          child: Column(
-            children: [
-              Text('Paper Square', style: hand(44, color: inkA)),
-              Text('FIGHTERS', style: hand(58, color: inkB).copyWith(letterSpacing: 3, height: 0.95)),
-              const ScribbleUnderline(width: 220),
-            ],
-          ),
-        ),
       );
 }

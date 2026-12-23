@@ -12,7 +12,7 @@ import 'tournament_screen.dart';
 import 'ui/group_notes.dart';
 import 'ui/mode_choice.dart';
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 
 class GroupScreen extends StatefulWidget {
   const GroupScreen({super.key, required this.source, required this.id, required this.match, this.initial, this.mode = GameMode.moment});
@@ -170,19 +170,19 @@ class _GroupScreenState extends State<GroupScreen> {
                       IconButton(
                         tooltip: 'Back',
                         onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back, color: inkA),
+                        icon: Icon(Icons.arrow_back, color: context.palette.inkA),
                       ),
                       Expanded(
                         child: Semantics(
                           header: true,
                           child: Text(_group?.name ?? 'Group',
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(34, color: inkA)),
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(34, color: context.palette.inkA)),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  if (_group case final g?) ..._body(g) else Text('Loading…', style: hand(22, color: pencil)),
+                  if (_group case final g?) ..._body(g) else Text('Loading…', style: hand(22, color: context.palette.pencil)),
                 ],
               ),
             ),
@@ -196,32 +196,32 @@ class _GroupScreenState extends State<GroupScreen> {
     final scores = g.ranking[_mode]!;
     final members = {for (final m in g.members) m.userId: m};
     return [
-      Text('Group code', style: hand(20, color: pencil)),
+      Text('Group code', style: hand(20, color: context.palette.pencil)),
       Row(
         children: [
-          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(g.displayCode, style: hand(36, color: inkB)))),
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(g.displayCode, style: hand(36, color: context.palette.inkB)))),
           const SizedBox(width: 4),
           IconButton(
             tooltip: 'Copy code',
             onPressed: () => _copy(g),
-            icon: Icon(_copied ? Icons.check : Icons.copy, color: inkA),
+            icon: Icon(_copied ? Icons.check : Icons.copy, color: context.palette.inkA),
           ),
           if (owner)
             IconButton(
               tooltip: 'New code',
               onPressed: () => _change(() => widget.source.newCode(g.id)),
-              icon: const Icon(Icons.refresh, color: inkA),
+              icon: Icon(Icons.refresh, color: context.palette.inkA),
             ),
         ],
       ),
       Semantics(
         liveRegion: true,
         child: Text(_copied ? 'Copied. Send it to your friends.' : 'Anyone with this code can join.',
-            style: hand(18, color: pencil)),
+            style: hand(18, color: context.palette.pencil)),
       ),
       const SizedBox(height: 20),
-      Semantics(header: true, child: Text('Tournament', style: hand(26, color: inkA))),
-      Text(_tournamentText(g.tournaments), style: hand(20, color: g.tournaments.current == null ? pencil : inkB)),
+      Semantics(header: true, child: Text('Tournament', style: hand(26, color: context.palette.inkA))),
+      Text(_tournamentText(g.tournaments), style: hand(20, color: g.tournaments.current == null ? context.palette.pencil : context.palette.inkB)),
       const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerLeft,
@@ -230,7 +230,7 @@ class _GroupScreenState extends State<GroupScreen> {
       const SizedBox(height: 20),
       Semantics(
         header: true,
-        child: Text('Players ${g.members.length}/$groupMembersMax', style: hand(26, color: inkA)),
+        child: Text('Players ${g.members.length}/$groupMembersMax', style: hand(26, color: context.palette.inkA)),
       ),
       ModeChoice(
         value: _mode,
@@ -250,7 +250,7 @@ class _GroupScreenState extends State<GroupScreen> {
             onKick: owner && m.userId != me ? () => _kick(g, m) : null,
           ),
       const SizedBox(height: 6),
-      Text('Tournament matches give points. Starts from zero every January 1.', style: hand(18, color: pencil)),
+      Text('Tournament matches give points. Starts from zero every January 1.', style: hand(18, color: context.palette.pencil)),
       const SizedBox(height: 28),
       Wrap(
         spacing: 14,
@@ -301,7 +301,7 @@ class _ColumnLabels extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = hand(18, color: pencil);
+    final style = hand(18, color: context.palette.pencil);
     return ExcludeSemantics(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -341,14 +341,14 @@ class _MemberRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = mine ? inkA : Colors.black87;
+    final ink = mine ? context.palette.inkA : context.palette.text;
     final notes = [if (mine) 'you', if (owner) 'owner'].join(' · ');
     final wins = score.wins == 1 ? '1 win' : '${score.wins} wins';
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration:
-          mine ? BoxDecoration(color: marker.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(6)) : null,
+          mine ? BoxDecoration(color: context.palette.highlight, borderRadius: BorderRadius.circular(6)) : null,
       child: Row(
         children: [
           Expanded(
@@ -358,7 +358,7 @@ class _MemberRow extends StatelessWidget {
               excludeSemantics: true,
               child: Row(
                 children: [
-                  _Cell(place == null ? '–' : '$place', _placeWidth, hand(22, color: pencil),
+                  _Cell(place == null ? '–' : '$place', _placeWidth, hand(22, color: context.palette.pencil),
                       alignment: Alignment.centerLeft),
                   Expanded(
                     child: Column(
@@ -368,12 +368,12 @@ class _MemberRow extends StatelessWidget {
                         Text(member.nick,
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(22, color: ink)),
                         if (notes.isNotEmpty)
-                          Text(notes, maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(16, color: pencil)),
+                          Text(notes, maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(16, color: context.palette.pencil)),
                       ],
                     ),
                   ),
                   _Cell('${score.points}', _pointsWidth, hand(22, color: ink)),
-                  if (_showWins(context)) _Cell('${score.wins}', _winsWidth, hand(22, color: pencil)),
+                  if (_showWins(context)) _Cell('${score.wins}', _winsWidth, hand(22, color: context.palette.pencil)),
                 ],
               ),
             ),
@@ -386,7 +386,7 @@ class _MemberRow extends StatelessWidget {
                   : IconButton(
                       tooltip: 'Remove ${member.nick}',
                       onPressed: onKick,
-                      icon: const Icon(Icons.close, color: inkB),
+                      icon: Icon(Icons.close, color: context.palette.inkB),
                     ),
             ),
         ],

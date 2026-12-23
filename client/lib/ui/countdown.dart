@@ -6,7 +6,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'notebook.dart';
-import 'painters.dart';
+import 'palette.dart';
 
 /// Jak długo „START!” zostaje na planszy po starcie walki.
 const startShowMs = 700;
@@ -31,10 +31,10 @@ class DoodleCountdown extends StatelessWidget {
       final digit = (left / 1000).ceil().clamp(1, 3);
       // Postęp „pisania” bieżącej cyfry w jej sekundzie: 0 = początek, 1 = koniec.
       final t = ((digit * 1000 - left) / 1000).clamp(0.0, 1.0);
-      return _overlay('$digit', _DigitPainter(digit, t));
+      return _overlay('$digit', _DigitPainter(digit, t, context.palette));
     }
     if (since != null && since >= 0 && since < startShowMs) {
-      return _overlay('Start', _FlashPainter('START!', since / startShowMs, ink: inkB, maxFont: 96));
+      return _overlay('Start', _FlashPainter('START!', since / startShowMs, ink: context.palette.inkB, palette: context.palette, maxFont: 96));
     }
     return const SizedBox.shrink();
   }
@@ -53,7 +53,7 @@ class ComboFlash extends StatelessWidget {
     final since = sinceMs;
     if (multiplier <= 1 || since == null || since < 0 || since >= comboShowMs) return const SizedBox.shrink();
     return _overlay('Combo ×$multiplier',
-        _FlashPainter('COMBO ×$multiplier!', since / comboShowMs, ink: inkA, maxFont: 72));
+        _FlashPainter('COMBO ×$multiplier!', since / comboShowMs, ink: context.palette.inkA, palette: context.palette, maxFont: 72));
   }
 }
 
@@ -88,10 +88,11 @@ Path _digitPath(int digit) => switch (digit) {
     };
 
 class _DigitPainter extends CustomPainter {
-  const _DigitPainter(this.digit, this.t);
+  const _DigitPainter(this.digit, this.t, this.palette);
 
   final int digit;
   final double t;
+  final GamePalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -104,7 +105,7 @@ class _DigitPainter extends CustomPainter {
     final page = Size(190 * s, 200 * s);
     canvas.save();
     canvas.translate(-page.width / 2 - 14 * s, -page.height / 2 - 6 * s);
-    TornPagePainter(seed: 30 + digit).paint(canvas, page);
+    TornPagePainter(seed: 30 + digit, palette: palette).paint(canvas, page);
     canvas.restore();
     canvas.scale(s);
     canvas.translate(-50, -70);
@@ -114,7 +115,7 @@ class _DigitPainter extends CustomPainter {
       ..strokeWidth = 11
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..color = inkA;
+      ..color = palette.inkA;
     // Cyfra pisze się w pierwszych 40% sekundy, potem zakreśla ją czerwony owal.
     canvas.drawPath(partialPath(_digitPath(digit), t / 0.4), pen);
     if (t > 0.4) {
@@ -125,24 +126,25 @@ class _DigitPainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 4
             ..strokeCap = StrokeCap.round
-            ..color = inkB);
+            ..color = palette.inkB);
     }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_DigitPainter old) => old.digit != digit || old.t != t;
+  bool shouldRepaint(_DigitPainter old) => old.digit != digit || old.t != t || old.palette != palette;
 }
 
 /// Napis na wydartej kartce, który wskakuje, dostaje falistą kreskę i znika.
 class _FlashPainter extends CustomPainter {
-  const _FlashPainter(this.label, this.t, {required this.ink, required this.maxFont});
+  const _FlashPainter(this.label, this.t, {required this.ink, required this.palette, required this.maxFont});
 
   final String label;
 
   /// 0 = napis się pojawia, 1 = koniec pokazywania.
   final double t;
   final Color ink;
+  final GamePalette palette;
   final double maxFont;
 
   @override
@@ -166,7 +168,7 @@ class _FlashPainter extends CustomPainter {
     final page = Size(text.width + marginX + 34, text.height + 56);
     canvas.save();
     canvas.translate(-text.width / 2 - marginX - 14, -text.height / 2 - 30);
-    const TornPagePainter(seed: 34).paint(canvas, page);
+    TornPagePainter(seed: 34, palette: palette).paint(canvas, page);
     canvas.restore();
     text.paint(canvas, Offset(-text.width / 2, -text.height / 2));
     // Falista kreska pod napisem, dopisywana w pierwszej połowie.
@@ -186,5 +188,5 @@ class _FlashPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FlashPainter old) => old.t != t || old.label != label;
+  bool shouldRepaint(_FlashPainter old) => old.t != t || old.label != label || old.palette != palette;
 }

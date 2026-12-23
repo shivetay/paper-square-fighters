@@ -9,7 +9,7 @@ import 'net/nakama_service.dart' show GameMode;
 import 'tournament_screen.dart' show MatchScreenBuilder;
 import 'ui/group_notes.dart';
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 
 class GroupsScreen extends StatefulWidget {
   const GroupsScreen({super.key, required this.source, required this.match, this.mode = GameMode.moment});
@@ -85,9 +85,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
                     IconButton(
                       tooltip: 'Back',
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back, color: inkA),
+                      icon: Icon(Icons.arrow_back, color: context.palette.inkA),
                     ),
-                    Semantics(header: true, child: Text('Groups', style: hand(34, color: inkA))),
+                    Semantics(header: true, child: Text('Groups', style: hand(34, color: context.palette.inkA))),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -100,15 +100,15 @@ class _GroupsScreenState extends State<GroupsScreen> {
 
   List<Widget> _body() {
     final groups = _groups;
-    if (groups == null) return [Text('Loading…', style: hand(22, color: pencil))];
+    if (groups == null) return [Text('Loading…', style: hand(22, color: context.palette.pencil))];
     return [
       if (groups.isEmpty)
-        Text('Start a group and share its code with friends, or join one with a code.', style: hand(22, color: pencil)),
+        Text('Start a group and share its code with friends, or join one with a code.', style: hand(22, color: context.palette.pencil)),
       for (final g in groups) _GroupRow(group: g, onTap: () => _open(g.id)),
       const SizedBox(height: 24),
       if (groups.length >= groupsPerPlayer)
         Text('You are in $groupsPerPlayer groups, which is the limit. Leave one to join another.',
-            style: hand(20, color: pencil))
+            style: hand(20, color: context.palette.pencil))
       else
         Align(
           alignment: Alignment.centerLeft,
@@ -149,12 +149,12 @@ class _GroupRow extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(26, color: inkA)),
-                    Text(group.owner ? '$players · owner' : players, style: hand(18, color: pencil)),
+                    Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(26, color: context.palette.inkA)),
+                    Text(group.owner ? '$players · owner' : players, style: hand(18, color: context.palette.pencil)),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: inkA),
+              Icon(Icons.chevron_right, color: context.palette.inkA),
             ],
           ),
         ),

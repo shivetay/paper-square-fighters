@@ -1,4 +1,4 @@
-// Profil gracza: nick, awatar, emotki, kartka i powiązanie z Google. Nick sprawdza i zapisuje serwer;
+// Profil gracza: nick, awatar, emotki, kartka, motyw i powiązanie z Google. Nick sprawdza i zapisuje serwer;
 // wygląd można zmienić też offline.
 
 import 'package:flutter/foundation.dart';
@@ -13,7 +13,7 @@ import 'net/google_token.dart';
 import 'ui/avatars.dart';
 import 'ui/cosmetic_tiles.dart';
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 
 const _nickRules = '3–16 letters, digits or _. You can change it once every 7 days.';
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -175,12 +175,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Switch profile?', style: hand(30, color: inkB)),
+            Text('Switch profile?', style: hand(30, color: context.palette.inkB)),
             const SizedBox(height: 8),
             Text(
               'This Google account already has the profile $saved. If you switch to it, ${_profile!.nick} '
               'and its ranking points will be deleted. This cannot be undone.',
-              style: hand(22, color: inkA),
+              style: hand(22, color: context.palette.inkA),
             ),
           ],
         ),
@@ -213,9 +213,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         IconButton(
                           tooltip: 'Back',
                           onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.arrow_back, color: inkA),
+                          icon: Icon(Icons.arrow_back, color: context.palette.inkA),
                         ),
-                        Semantics(header: true, child: Text('Profile', style: hand(34, color: inkA))),
+                        Semantics(header: true, child: Text('Profile', style: hand(34, color: context.palette.inkA))),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -235,10 +235,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Awatar, sześć emotek, kartka i styl rysowania. Widać tylko darmowe i posiadane; resztę pokazuje sklep.
+  /// Awatar, sześć emotek, kartka, styl rysowania i motyw. Widać tylko darmowe i posiadane; resztę pokazuje sklep.
   Widget _look() {
     final c = gameSettings.cosmetics;
-    Widget title(String text) => Semantics(header: true, child: Text(text, style: hand(26, color: inkA)));
+    Widget title(String text) => Semantics(header: true, child: Text(text, style: hand(26, color: context.palette.inkA)));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -264,10 +264,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         const SizedBox(height: 28),
         title('Your emotes'),
-        Text('Six for a match, one of each kind.', style: hand(20, color: pencil)),
+        Text('Six for a match, one of each kind.', style: hand(20, color: context.palette.pencil)),
         for (final category in EmoteCategory.values) ...[
           const SizedBox(height: 12),
-          Text(category.label, style: hand(20, color: inkB)),
+          Text(category.label, style: hand(20, color: context.palette.inkB)),
           const SizedBox(height: 4),
           Wrap(
             spacing: 12,
@@ -286,6 +286,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
         const SizedBox(height: 28),
         title('Your board'),
+        if (c.theme != GameTheme.notebook) Text(boardThemeNote, style: hand(20, color: context.palette.pencil)),
         const SizedBox(height: 12),
         Wrap(
           spacing: 12,
@@ -297,7 +298,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   label: 'Board: ${b.label}',
                   selected: c.board == b,
                   onTap: () => chooseBoard(widget.cosmetics, b),
-                  child: BoardSample(paper: b),
+                  child: BoardSample(theme: GameTheme.notebook, paper: b),
                 ),
           ],
         ),
@@ -318,19 +319,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
           ],
         ),
+        const SizedBox(height: 28),
+        title('Your theme'),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 14,
+          children: [
+            for (final t in GameTheme.values)
+              if (c.hasTheme(t))
+                PickTile(
+                  label: 'Theme: ${t.label}',
+                  selected: c.theme == t,
+                  onTap: () => chooseTheme(widget.cosmetics, t),
+                  child: BoardSample(theme: t),
+                ),
+          ],
+        ),
       ],
     );
   }
 
   List<Widget> _googleSection(Profile p) => [
         const SizedBox(height: 28),
-        Text('Google', style: hand(26, color: inkA)),
+        Text('Google', style: hand(26, color: context.palette.inkA)),
         const SizedBox(height: 6),
         Text(
           p.google
               ? 'Connected. Sign in with the same Google account on a new phone to get this profile back.'
               : 'Connect Google to keep your nick and points if you change or lose your phone.',
-          style: hand(20, color: pencil),
+          style: hand(20, color: context.palette.pencil),
         ),
         if (!p.google) ...[
           const SizedBox(height: 10),
@@ -342,14 +360,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
         if (_googleError != null) ...[
           const SizedBox(height: 8),
-          Semantics(liveRegion: true, child: Text(_googleError!, style: hand(20, color: inkB))),
+          Semantics(liveRegion: true, child: Text(_googleError!, style: hand(20, color: context.palette.inkB))),
         ],
       ];
 
   List<Widget> _nickSection() {
     final p = _profile;
     if (p == null) {
-      return [Text(_offline ? 'No connection. Your nick will show up here online.' : 'Loading…', style: hand(22, color: pencil))];
+      return [Text(_offline ? 'No connection. Your nick will show up here online.' : 'Loading…', style: hand(22, color: context.palette.pencil))];
     }
     final next = DateTime.fromMillisecondsSinceEpoch(p.nextNickAt);
     final locked = next.isAfter(DateTime.now());
@@ -359,17 +377,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         enabled: !locked,
         maxLength: 16,
         autocorrect: false,
-        style: hand(28, color: inkA),
+        style: hand(28, color: context.palette.inkA),
         onSubmitted: (_) => _saveNick(),
         decoration: InputDecoration(
           labelText: 'Your nick',
-          labelStyle: hand(20, color: pencil),
+          labelStyle: hand(20, color: context.palette.pencil),
           helperText: locked ? 'You can change it again on ${_months[next.month - 1]} ${next.day}.' : _nickRules,
           helperMaxLines: 3,
-          helperStyle: hand(18, color: pencil),
+          helperStyle: hand(18, color: context.palette.pencil),
           errorText: _error,
           errorMaxLines: 3,
-          errorStyle: hand(18, color: inkB),
+          errorStyle: hand(18, color: context.palette.inkB),
         ),
       ),
       if (!locked) ...[

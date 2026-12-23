@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../net/energy.dart';
 import 'notebook.dart';
-import 'painters.dart';
+import 'palette.dart';
 
 /// Znacznik „⚡25/25 +” w pasku menu. [energy] null = brak połączenia.
 class EnergyBadge extends StatelessWidget {
@@ -19,7 +19,7 @@ class EnergyBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = energy;
-    final color = e != null && e.empty ? inkB : inkA;
+    final color = e != null && e.empty ? context.palette.inkB : context.palette.inkA;
     return Semantics(
       button: true,
       label: e == null ? 'Energy: unknown. Open energy' : 'Energy: ${e.value} of ${e.max}. Open energy',
@@ -35,7 +35,7 @@ class EnergyBadge extends StatelessWidget {
               Icon(Icons.bolt, color: color, size: 20),
               Text('${e?.value ?? '—'}/${e?.max ?? energyMax}', style: hand(20, color: color)),
               const SizedBox(width: 3),
-              const Icon(Icons.add_circle_outline, color: inkB, size: 16),
+              Icon(Icons.add_circle_outline, color: context.palette.inkB, size: 16),
             ],
           ),
         ),
@@ -117,7 +117,7 @@ class _EnergyNoteState extends State<_EnergyNote> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(empty ? 'Out of energy' : 'Energy', style: hand(30, color: inkB)),
+        Text(empty ? 'Out of energy' : 'Energy', style: hand(30, color: context.palette.inkB)),
         const SizedBox(height: 8),
         // Przy dużym tekście stan zmniejsza się, zamiast wychodzić poza kartkę.
         FittedBox(
@@ -125,14 +125,14 @@ class _EnergyNoteState extends State<_EnergyNote> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.bolt, color: empty ? inkB : inkA, size: 34),
-              Text('${e?.value ?? '—'}/${e?.max ?? energyMax}', style: hand(38, color: empty ? inkB : inkA)),
+              Icon(Icons.bolt, color: empty ? context.palette.inkB : context.palette.inkA, size: 34),
+              Text('${e?.value ?? '—'}/${e?.max ?? energyMax}', style: hand(38, color: empty ? context.palette.inkB : context.palette.inkA)),
             ],
           ),
         ),
-        Text(_status, style: hand(22, color: inkA)),
+        Text(_status, style: hand(22, color: context.palette.inkA)),
         const SizedBox(height: 10),
-        Text('A quick match with a player costs 1. Bots, groups and tournaments are free.', style: hand(19, color: pencil)),
+        Text('A quick match with a player costs 1. Bots, groups and tournaments are free.', style: hand(19, color: context.palette.pencil)),
       ],
     );
   }

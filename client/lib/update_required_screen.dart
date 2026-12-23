@@ -3,7 +3,7 @@
 import 'package:flutter/material.dart';
 
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 
 class UpdateRequiredScreen extends StatelessWidget {
   const UpdateRequiredScreen({super.key, required this.onUpdate});
@@ -22,16 +22,16 @@ class UpdateRequiredScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(marginX + 12, 24, 16, 24),
                   child: Column(
                     children: [
-                      Text('Update required', textAlign: TextAlign.center, style: hand(40, color: inkA)),
+                      Text('Update required', textAlign: TextAlign.center, style: hand(40, color: context.palette.inkA)),
                       const ScribbleUnderline(width: 220),
                       const SizedBox(height: 20),
                       Text('A new version of the game is out. Update it to keep playing.',
-                          textAlign: TextAlign.center, style: hand(24, color: inkA)),
+                          textAlign: TextAlign.center, style: hand(24, color: context.palette.inkA)),
                       const SizedBox(height: 28),
                       InkButton(label: 'Update', primary: true, seed: 31, onPressed: onUpdate),
                       const SizedBox(height: 20),
                       Text('Nothing opens? Check your connection and try again.',
-                          textAlign: TextAlign.center, style: hand(20, color: pencil)),
+                          textAlign: TextAlign.center, style: hand(20, color: context.palette.pencil)),
                     ],
                   ),
                 ),

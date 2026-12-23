@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../net/tournament.dart';
 import 'notebook.dart';
-import 'painters.dart';
+import 'palette.dart';
 
 /// Pole drabinki: para albo miejsce na przyszły mecz ([pair] == null).
 class _Slot {
@@ -132,7 +132,7 @@ class _BracketViewState extends State<BracketView> {
             width: columns.length * _step - gap,
             height: height,
             child: CustomPaint(
-              painter: _LinesPainter(columns, unit: unit, head: head, width: width, gap: gap),
+              painter: _LinesPainter(columns, color: context.palette.pencil, unit: unit, head: head, width: width, gap: gap),
               child: Stack(
                 children: [
                   for (final (i, column) in columns.indexed) ...[
@@ -144,7 +144,7 @@ class _BracketViewState extends State<BracketView> {
                       child: Semantics(
                         header: true,
                         child: Text(_roundTitle(column.length),
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(20, color: inkA)),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(20, color: context.palette.inkA)),
                       ),
                     ),
                     for (final s in column)
@@ -163,9 +163,9 @@ class _BracketViewState extends State<BracketView> {
           ),
         ),
         if (all.any((p) => p.end == PairEnd.noShow))
-          Text('w/o: the opponent did not come', style: hand(16, color: pencil)),
+          Text('w/o: the opponent did not come', style: hand(16, color: context.palette.pencil)),
         if (all.any((p) => p.end == PairEnd.lots))
-          Text('lot: two draws, decided by lot', style: hand(16, color: pencil)),
+          Text('lot: two draws, decided by lot', style: hand(16, color: context.palette.pencil)),
       ],
     );
   }
@@ -173,9 +173,11 @@ class _BracketViewState extends State<BracketView> {
 
 /// Linie od pary do meczu, w którym gra jej zwycięzca.
 class _LinesPainter extends CustomPainter {
-  _LinesPainter(this.columns, {required this.unit, required this.head, required this.width, required this.gap});
+  _LinesPainter(this.columns,
+      {required this.color, required this.unit, required this.head, required this.width, required this.gap});
 
   final List<List<_Slot>> columns;
+  final Color color;
   final double unit;
   final double head;
   final double width;
@@ -184,7 +186,7 @@ class _LinesPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final pen = Paint()
-      ..color = pencil
+      ..color = color
       ..strokeWidth = 1.6
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -238,7 +240,7 @@ class _PairBox extends StatelessWidget {
         '${p.end == PairEnd.noShow && winner != null ? ', the opponent did not come' : ''}';
   }
 
-  Widget _player(String? id, int? score) {
+  Widget _player(BuildContext context, String? id, int? score) {
     final p = pair;
     final won = p?.end != null && id != null && p!.winner == id;
     final out = p?.end != null && id != null && !won;
@@ -247,10 +249,10 @@ class _PairBox extends StatelessWidget {
       if (won && p.end == PairEnd.noShow) 'w/o',
       if (won && p.end == PairEnd.lots) 'lot',
     ].join(' ');
-    final ink = out ? pencil : (id == me ? inkA : Colors.black87);
+    final ink = out ? context.palette.pencil : (id == me ? context.palette.inkA : context.palette.text);
     return Expanded(
       child: Container(
-        color: id != null && id == me ? marker.withValues(alpha: 0.8) : null,
+        color: id != null && id == me ? context.palette.highlight : null,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Row(
           children: [
@@ -278,15 +280,15 @@ class _PairBox extends StatelessWidget {
       child: Container(
         // Mecz w toku ma czerwoną, grubszą ramkę; przyszły bladą.
         foregroundDecoration: BoxDecoration(
-          border: Border.all(color: live ? inkB : (p == null ? gridLine : inkA), width: live ? 2.4 : 1.4),
+          border: Border.all(color: live ? context.palette.inkB : (p == null ? context.palette.gridLine : context.palette.inkA), width: live ? 2.4 : 1.4),
           borderRadius: BorderRadius.circular(3),
         ),
-        color: paper,
+        color: context.palette.paper,
         child: Column(
           children: [
-            _player(players.$1, p?.score?.$1),
-            Container(height: 1, color: gridLine),
-            _player(players.$2, p?.score?.$2),
+            _player(context, players.$1, p?.score?.$1),
+            Container(height: 1, color: context.palette.gridLine),
+            _player(context, players.$2, p?.score?.$2),
           ],
         ),
       ),

@@ -8,7 +8,7 @@ import 'net/ranking.dart';
 import 'ui/holo_card.dart';
 import 'ui/mode_choice.dart';
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 
 class HallOfFameScreen extends StatefulWidget {
   const HallOfFameScreen({super.key, required this.source, this.mode = GameMode.moment});
@@ -77,7 +77,7 @@ class _HallOfFameScreenState extends State<HallOfFameScreen> with SingleTickerPr
                       IconButton(
                         tooltip: 'Back',
                         onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back, color: inkA),
+                        icon: Icon(Icons.arrow_back, color: context.palette.inkA),
                       ),
                       Expanded(
                         child: Semantics(
@@ -85,7 +85,7 @@ class _HallOfFameScreenState extends State<HallOfFameScreen> with SingleTickerPr
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
-                            child: Text('Hall of Fame', style: hand(34, color: inkA)),
+                            child: Text('Hall of Fame', style: hand(34, color: context.palette.inkA)),
                           ),
                         ),
                       ),
@@ -102,7 +102,7 @@ class _HallOfFameScreenState extends State<HallOfFameScreen> with SingleTickerPr
 
   Widget _body() {
     final hall = _hall;
-    if (hall == null) return Center(child: Text('Loading…', style: hand(22, color: pencil)));
+    if (hall == null) return Center(child: Text('Loading…', style: hand(22, color: context.palette.pencil)));
     final champions = hall[_mode] ?? const <Champion>[];
     final animate = !MediaQuery.disableAnimationsOf(context);
     return ListView.builder(
@@ -117,7 +117,7 @@ class _HallOfFameScreenState extends State<HallOfFameScreen> with SingleTickerPr
                 champions.isEmpty
                     ? 'No champions yet. The first one gets the cup on January 1.'
                     : 'Number 1 of each year',
-                style: hand(20, color: pencil)),
+                style: hand(20, color: context.palette.pencil)),
           );
         }
         final champion = champions[i - 1];

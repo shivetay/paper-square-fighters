@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../net/groups.dart';
 import '../net/tournament.dart' show tournamentMinPlayers;
 import 'notebook.dart';
-import 'painters.dart';
+import 'palette.dart';
 
 String groupErrorText(GroupError e) => switch (e) {
       GroupError.invalid => 'Use 3–20 letters, digits, spaces, - or _.',
@@ -43,7 +43,7 @@ Future<GroupDetails?> askAndSend(
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: hand(30, color: inkB)),
+          Text(title, style: hand(30, color: context.palette.inkB)),
           const SizedBox(height: 8),
           TextFormField(
             initialValue: text,
@@ -51,15 +51,15 @@ Future<GroupDetails?> askAndSend(
             autocorrect: false,
             maxLength: maxLength,
             textCapitalization: capitals ? TextCapitalization.characters : TextCapitalization.sentences,
-            style: hand(26, color: inkA),
+            style: hand(26, color: context.palette.inkA),
             onChanged: (value) => text = value,
             decoration: InputDecoration(
               labelText: label,
-              labelStyle: hand(20, color: pencil),
-              counterStyle: hand(16, color: pencil),
+              labelStyle: hand(20, color: context.palette.pencil),
+              counterStyle: hand(16, color: context.palette.pencil),
               errorText: error,
               errorMaxLines: 3,
-              errorStyle: hand(18, color: inkB),
+              errorStyle: hand(18, color: context.palette.inkB),
             ),
           ),
         ],
@@ -95,9 +95,9 @@ Future<bool> confirmNote(BuildContext context,
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: hand(30, color: inkB)),
+          Text(title, style: hand(30, color: context.palette.inkB)),
           const SizedBox(height: 8),
-          Text(message, style: hand(22, color: inkA)),
+          Text(message, style: hand(22, color: context.palette.inkA)),
         ],
       ),
       buttons: [

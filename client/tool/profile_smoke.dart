@@ -44,6 +44,7 @@ Future<void> main(List<String> args) async {
   _check(await _refused(() => looks.save(fresh.withEmote(Emote.wave))), 'płatna emotka bez zakupu odrzucona');
   _check(await _refused(() => looks.save(fresh.withBoard(BoardPaper.lined))), 'płatna kartka bez zakupu odrzucona');
   _check(await _refused(() => looks.save(fresh.withPen(CellPen.splat))), 'płatny styl rysowania bez zakupu odrzucony');
+  _check(await _refused(() => looks.save(fresh.withTheme(GameTheme.chalkboard))), 'płatny motyw bez zakupu odrzucony');
 
   // Wbudowane API Nakamy omija filtr i czyszczenie danych, więc serwer musi je odrzucać.
   final token = 'Bearer ${(await apiA.session()).token}';

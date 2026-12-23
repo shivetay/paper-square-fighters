@@ -18,7 +18,7 @@ import 'ui/board_view.dart';
 import 'ui/countdown.dart';
 import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
-import 'ui/painters.dart';
+import 'ui/palette.dart';
 import 'ui/tap_button.dart';
 
 enum Phase { countdown, fight, finale, end }
@@ -62,7 +62,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   final Map<int, int> _playerTap = {};
   final Map<int, int> _botTap = {};
   String? lastResult; // np. "Bot +4\nTy: PERFEKT! (22 ms). Bot: PERFEKT! (9 ms)"
-  Color lastResultColor = inkA;
+  Color? lastResultColor; // null = kolor gracza
   MatchOutcome? _outcome;
   Timer? _resultCard;
 
@@ -159,7 +159,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       board.claimMany(playerB, out.bonus[1]);
       lastResult = describeMoment(
           mine: a, theirs: b, iWon: out.winner == null ? null : out.winner == 0, cells: gained, who: 'Bot');
-      lastResultColor = out.winner == 1 ? inkB : inkA;
+      lastResultColor = out.winner == 1 ? context.palette.inkB : context.palette.inkA;
       if (phase == Phase.finale) {
         _finish(
             out.winner == null
@@ -259,52 +259,54 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       Phase.finale => 'FINAL',
       Phase.end => 'END',
     };
-    final end = _outcome == null ? null : matchOutcomeTitle[_outcome]!;
+    final end = _outcome == null ? null : matchOutcomeTitle(_outcome!, context.palette);
     return Scaffold(
-      backgroundColor: paperColor(gameSettings.cosmetics.board),
-      body: SafeArea(
-        child: MatchLayout(
-          top: MatchTopBar(
-            myScore: board.score(playerA),
-            theirScore: board.score(playerB),
-            label: label,
-            rivalAvatar: BotAvatar(face: widget.botFace, size: 52),
-            rivalName: 'Bot',
-            rivalChat: _botChat,
-            rivalCombo: comboNext(_streaks.$2),
-          ),
-          board: (field) => BoardView(
-            board: board,
-            field: field,
-            paper: gameSettings.cosmetics.board,
-            myPen: gameSettings.cosmetics.pen,
-            dim: ring != null ? 0.7 : 1, // plansza przygasa w trakcie Momentu
-          ),
-          overlay: Stack(fit: StackFit.expand, children: [
-            DoodleCountdown(
-              leftMs: phase == Phase.countdown ? -_t : null,
-              sinceStartMs: phase == Phase.fight ? _t : null,
+      body: BoardBackground(
+        paper: gameSettings.cosmetics.board,
+        child: SafeArea(
+          child: MatchLayout(
+            top: MatchTopBar(
+              myScore: board.score(playerA),
+              theirScore: board.score(playerB),
+              label: label,
+              rivalAvatar: BotAvatar(face: widget.botFace, size: 52),
+              rivalName: 'Bot',
+              rivalChat: _botChat,
+              rivalCombo: comboNext(_streaks.$2),
             ),
-            ComboFlash(multiplier: _combo, sinceMs: _comboAt == null ? null : _t - _comboAt!),
-          ]),
-          bottomHeight: 150 + 8 + resultSlotHeight,
-          bottom: MatchBottomBar(
-            result: MatchResultText(end?.$1 ?? lastResult ?? '',
-                style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
-            avatar: widget.avatar,
-            chat: _myChat,
-            emotes: gameSettings.cosmetics.emotes,
-            onSend: _onSend,
-            combo: _combo,
-            nextCombo: comboNext(_streaks.$1),
-            actionSize: 150,
-            action: DoodleTapButton(
-              size: 150,
-              onTap: _onTap,
-              active: phase != Phase.end && m != null && !_playerTap.containsKey(m.id),
-              ring: phase == Phase.end ? null : ring,
-              power: m?.multiplier ?? 1,
-              combo: comboNext(_streaks.$1),
+            board: (field) => BoardView(
+              board: board,
+              field: field,
+              paper: gameSettings.cosmetics.board,
+              myPen: gameSettings.cosmetics.pen,
+              dim: ring != null ? 0.7 : 1, // plansza przygasa w trakcie Momentu
+            ),
+            overlay: Stack(fit: StackFit.expand, children: [
+              DoodleCountdown(
+                leftMs: phase == Phase.countdown ? -_t : null,
+                sinceStartMs: phase == Phase.fight ? _t : null,
+              ),
+              ComboFlash(multiplier: _combo, sinceMs: _comboAt == null ? null : _t - _comboAt!),
+            ]),
+            bottomHeight: 150 + 8 + resultSlotHeight,
+            bottom: MatchBottomBar(
+              result: MatchResultText(end?.$1 ?? lastResult ?? '',
+                  style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor ?? context.palette.inkA)),
+              avatar: widget.avatar,
+              chat: _myChat,
+              emotes: gameSettings.cosmetics.emotes,
+              onSend: _onSend,
+              combo: _combo,
+              nextCombo: comboNext(_streaks.$1),
+              actionSize: 150,
+              action: DoodleTapButton(
+                size: 150,
+                onTap: _onTap,
+                active: phase != Phase.end && m != null && !_playerTap.containsKey(m.id),
+                ring: phase == Phase.end ? null : ring,
+                power: m?.multiplier ?? 1,
+                combo: comboNext(_streaks.$1),
+              ),
             ),
           ),
         ),
