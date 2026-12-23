@@ -75,8 +75,11 @@ Future<void> main(List<String> args) async {
     ('POST', 'friend?ids=$idC'),
     ('DELETE', 'friend?ids=$idB'),
     ('POST', 'friend/block?ids=$idB'),
+    ('POST', 'friend/facebook'),
+    ('POST', 'friend/steam'),
   ]) {
-    _check(await a.status(method, path) >= 400, 'wbudowane $method /${path.split('?').first} zamknięte');
+    // 404 daje hook serwera; bez niego błędne żądanie importu miałoby inny kod.
+    _check(await a.status(method, path) == 404, 'wbudowane $method /${path.split('?').first} zamknięte');
   }
   _check((await a.friends.load()).friends.length == 1 && (await c.friends.load()).received.isEmpty, 'próby ominięcia nic nie zmieniły');
 
@@ -86,6 +89,20 @@ Future<void> main(List<String> args) async {
   await Future.wait([for (final p in crowd) _refusal(a.friends.invite(p.nick))]);
   final sent = (await a.friends.load()).sent.length;
   _check(sent <= 20, 'limit wysłanych zaproszeń przy 24 naraz ($sent)');
+
+  // Limity 50 otrzymanych zaproszeń i 50 znajomych przy żądaniach naraz.
+  final fans = [for (var i = 0; i < 57; i++) _Player(host)];
+  await Future.wait([for (final p in fans) p.start()]);
+  for (final p in fans.take(3)) {
+    await p.friends.invite(c.nick);
+    await c.friends.accept(p.api.userId!);
+  }
+  await Future.wait([for (final p in fans.skip(3)) _refusal(p.friends.invite(c.nick))]);
+  final received = (await c.friends.load()).received;
+  _check(received.length <= friendsMax && received.length > 40, 'limit otrzymanych przy 54 naraz (${received.length})');
+  await Future.wait([for (final f in received) _refusal(c.friends.accept(f.userId))]);
+  final befriended = (await c.friends.load()).friends.length;
+  _check(befriended <= friendsMax && befriended > 40, 'limit znajomych przy przyjęciach naraz ($befriended)');
 
   // Pełna grupa odmawia, choć dodających jest wielu naraz.
   for (final p in crowd.take(12)) {
@@ -98,7 +115,7 @@ Future<void> main(List<String> args) async {
 
   await b.profile.deleteAccount();
   _check((await a.friends.load()).friends.isEmpty, 'usunięte konto znika z listy znajomych');
-  for (final p in [a, c, ...crowd]) {
+  for (final p in [a, c, ...crowd, ...fans]) {
     await p.profile.deleteAccount();
   }
   stdout.writeln('OK');

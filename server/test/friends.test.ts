@@ -18,6 +18,7 @@ function fake() {
     friendsList: (id: string, limit: number, state: number) => ({
       friends: Object.keys(of(id)).filter((o) => of(id)[o] === state).slice(0, limit).map((o) => ({ user: user(o), state })),
     }),
+    usersGetFriendStatus: (id: string, [o]: string[]) => (of(id)[o] === undefined ? [] : [{ user: user(o), state: of(id)[o] }]),
     friendsAdd(id: string, _u: string, [o]: string[]) {
       hooks.beforeAdd?.();
       if (of(id)[o] === 3 || of(o)[id] === 3) return;
@@ -141,6 +142,36 @@ test('równoległe zaproszenia nie przebijają limitu', () => {
   f.hooks.afterAdd = () => f.link(1, 999, 1, 2);
   assert.deepEqual(f.update(1, { action: 'invite', nick: 'Gracz2' }), { error: 'sent_limit' });
   assert.deepEqual(f.list(2), none);
+});
+
+test('równoległe zaproszenia od wielu graczy nie przebijają limitu otrzymanych', () => {
+  const f = fake();
+  for (let i = 0; i < INVITES_RECEIVED_MAX - 1; i++) f.link(3, 200 + i, 2, 1);
+  f.hooks.afterAdd = () => f.link(3, 999, 2, 1);
+  assert.deepEqual(f.update(4, { action: 'invite', nick: 'Gracz3' }), { error: 'unavailable' });
+  assert.equal(f.list(3).received.length, INVITES_RECEIVED_MAX);
+  assert.deepEqual(f.list(4), none);
+});
+
+test('równoległe przyjęcia nie przebijają limitu znajomych po żadnej stronie', () => {
+  for (const [full, error] of [[5, 'limit'], [6, 'unavailable']] as const) {
+    for (const body of [{ action: 'accept', userId: uuid(6) }, { action: 'invite', nick: 'Gracz6' }]) {
+      const f = fake();
+      for (let i = 0; i < FRIENDS_MAX - 1; i++) f.link(full, 300 + i, 0, 0);
+      f.link(5, 6, 2, 1);
+      f.hooks.afterAdd = () => f.link(full, 999, 0, 0);
+      assert.deepEqual(f.update(5, body), { error });
+      assert.equal(f.list(full).friends.length, FRIENDS_MAX);
+      assert.deepEqual(f.list(full === 5 ? 6 : 5), none);
+    }
+  }
+});
+
+test('blokadę zdejmuje zaproszenie także przy ponad 100 blokadach', () => {
+  const f = fake();
+  for (let i = 0; i < 120; i++) f.link(1, 400 + i, 3, 1);
+  f.update(1, { action: 'invite', nick: 'Gracz519' });
+  assert.equal(f.list(519).received.length, 1);
 });
 
 test('dwie zmiany w tej samej chwili: zapis jest ponawiany', () => {

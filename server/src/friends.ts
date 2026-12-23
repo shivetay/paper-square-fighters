@@ -25,14 +25,14 @@ function edges(nk: nkruntime.Nakama, userId: string, state: number): nkruntime.U
   return (nk.friendsList(userId, 100, state).friends ?? []).map((f) => f.user!);
 }
 
-/** Stan relacji [userId] z [otherId]; null = żadnej. */
+/** Stan relacji [userId] z [otherId]; null = żadnej. Pyta o jednego gracza, więc długa lista blokad nie przeszkadza. */
 function relation(nk: nkruntime.Nakama, userId: string, otherId: string): number | null {
-  const state = [FRIEND, SENT, RECEIVED, BLOCKED].find((s) => edges(nk, userId, s).some((u) => u.userId === otherId));
-  return state === undefined ? null : state;
+  const found = nk.usersGetFriendStatus(userId, [otherId])[0];
+  return found ? Number(found.state ?? FRIEND) : null;
 }
 
 export function areFriends(nk: nkruntime.Nakama, userId: string, otherId: string): boolean {
-  return edges(nk, userId, FRIEND).some((u) => u.userId === otherId);
+  return UUID_PATTERN.test(otherId) && relation(nk, userId, otherId) === FRIEND;
 }
 
 /** Tylko to, co widać na ekranie: identyfikator konta Google zostaje na serwerze. */
@@ -74,11 +74,25 @@ function remove(nk: nkruntime.Nakama, userId: string, username: string, otherId:
   forgetNotifications(nk, userId, otherId);
 }
 
+/**
+ * Równoległe żądania mogły przejść przez sprawdzenie limitów razem, więc liczymy jeszcze raz po zapisie
+ * i cofamy to, co limit przekroczyło.
+ */
+function undoOverLimit(
+  nk: nkruntime.Nakama, userId: string, username: string, otherId: string, state: number, max: number, otherState: number, otherMax: number,
+): 'mine' | 'theirs' | null {
+  const over = edges(nk, userId, state).length > max ? 'mine'
+    : edges(nk, otherId, otherState).length > otherMax ? 'theirs' : null;
+  if (over) remove(nk, userId, username, otherId);
+  return over;
+}
+
 function accept(nk: nkruntime.Nakama, userId: string, username: string, otherId: string): FriendError | null {
   if (edges(nk, userId, FRIEND).length >= FRIENDS_MAX) return 'limit';
   if (edges(nk, otherId, FRIEND).length >= FRIENDS_MAX) return 'unavailable';
   add(nk, userId, username, otherId);
-  return null;
+  const over = undoOverLimit(nk, userId, username, otherId, FRIEND, FRIENDS_MAX, FRIEND, FRIENDS_MAX);
+  return over === 'mine' ? 'limit' : over && 'unavailable';
 }
 
 function invite(nk: nkruntime.Nakama, userId: string, username: string, nick: unknown): FriendError | null {
@@ -97,12 +111,8 @@ function invite(nk: nkruntime.Nakama, userId: string, username: string, nick: un
   // Zaproszenie kogoś, kogo gracz sam zablokował, zdejmuje blokadę.
   if (state === BLOCKED) remove(nk, userId, username, otherId);
   add(nk, userId, username, otherId);
-  // Równoległe żądania mogły przejść przez sprawdzenie limitu razem, więc liczymy jeszcze raz po zapisie.
-  if (edges(nk, userId, SENT).length > INVITES_SENT_MAX) {
-    remove(nk, userId, username, otherId);
-    return 'sent_limit';
-  }
-  return null;
+  const over = undoOverLimit(nk, userId, username, otherId, SENT, INVITES_SENT_MAX, RECEIVED, INVITES_RECEIVED_MAX);
+  return over === 'mine' ? 'sent_limit' : over && 'unavailable';
 }
 
 /** Znajomi i zaproszenia gracza: {friends, received, sent}. */

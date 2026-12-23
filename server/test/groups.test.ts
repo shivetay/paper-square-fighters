@@ -90,9 +90,8 @@ function fake() {
       groupUsers: [...byId(id).edges].sort((a, b) => a.state - b.state || a.at - b.at)
         .map((e) => ({ user: user(e.userId), state: e.state })),
     }),
-    friendsList: (userId: string, _limit: number, state: number) => ({
-      friends: state === 0 ? (friends[userId] ?? []).map((id) => ({ user: user(id), state })) : [],
-    }),
+    usersGetFriendStatus: (userId: string, [id]: string[]) =>
+      ((friends[userId] ?? []).includes(id) ? [{ user: user(id), state: 0 }] : []),
     userGroupsList: (userId: string) => ({
       userGroups: groups.flatMap((g) => g.edges.filter((e) => e.userId === userId).map((e) => ({ group: view(g), state: e.state }))),
     }),
@@ -451,14 +450,17 @@ test('ranking grupy: błąd bazy nie przerywa meczu', () => {
   assert.equal(f.lines.length, 1);
 });
 
+const C = randomUUID();
+const D = randomUUID();
+
 test('dodanie znajomego: każdy członek, od razu i tylko znajomego', () => {
   const f = fake();
   const g = f.withMembers('b');
-  f.friends.b = ['c'];
-  assert.deepEqual(f.call(rpcAddGroupFriend, 'a', { id: g.id, userId: 'c' }), { error: 'not_friend' });
-  assert.deepEqual(ids(f.call(rpcAddGroupFriend, 'b', { id: g.id, userId: 'c' })), ['a', 'b', 'c']);
-  assert.deepEqual(ids(f.call(rpcAddGroupFriend, 'b', { id: g.id, userId: 'c' })), ['a', 'b', 'c'], 'drugi raz bez zmian');
-  for (const userId of [undefined, 5, '', {}]) {
+  f.friends.b = [C];
+  assert.deepEqual(f.call(rpcAddGroupFriend, 'a', { id: g.id, userId: C }), { error: 'not_friend' });
+  assert.deepEqual(ids(f.call(rpcAddGroupFriend, 'b', { id: g.id, userId: C })), ['a', 'b', C]);
+  assert.deepEqual(ids(f.call(rpcAddGroupFriend, 'b', { id: g.id, userId: C })), ['a', 'b', C], 'drugi raz bez zmian');
+  for (const userId of [undefined, 5, '', 'c', {}]) {
     assert.deepEqual(f.call(rpcAddGroupFriend, 'b', { id: g.id, userId }), { error: 'not_friend' });
   }
 });
@@ -466,17 +468,17 @@ test('dodanie znajomego: każdy członek, od razu i tylko znajomego', () => {
 test('dodanie znajomego: obcy nie dopisze nikogo do cudzej grupy', () => {
   const f = fake();
   const g = f.withMembers();
-  f.friends.obcy = ['c'];
-  assert.deepEqual(f.call(rpcAddGroupFriend, 'obcy', { id: g.id, userId: 'c' }), { error: 'not_found' });
+  f.friends.obcy = [C];
+  assert.deepEqual(f.call(rpcAddGroupFriend, 'obcy', { id: g.id, userId: C }), { error: 'not_found' });
   assert.deepEqual(ids(f.call(rpcGetGroup, 'a', { id: g.id })), ['a']);
 });
 
 test('dodanie znajomego: limit grup znajomego i pełna grupa', () => {
   const f = fake();
   const g = f.withMembers();
-  f.friends.a = ['c', 'd'];
-  for (let i = 0; i < GROUPS_PER_PLAYER; i++) f.call(rpcCreateGroup, 'c', { name: `Grupa ${i}` });
-  assert.deepEqual(f.call(rpcAddGroupFriend, 'a', { id: g.id, userId: 'c' }), { error: 'friend_limit' });
+  f.friends.a = [C, D];
+  for (let i = 0; i < GROUPS_PER_PLAYER; i++) f.call(rpcCreateGroup, C, { name: `Grupa ${i}` });
+  assert.deepEqual(f.call(rpcAddGroupFriend, 'a', { id: g.id, userId: C }), { error: 'friend_limit' });
   for (let i = 1; i < GROUP_MEMBERS_MAX; i++) f.call(rpcJoinGroup, `m${i}`, { code: g.code });
-  assert.deepEqual(f.call(rpcAddGroupFriend, 'a', { id: g.id, userId: 'd' }), { error: 'full' });
+  assert.deepEqual(f.call(rpcAddGroupFriend, 'a', { id: g.id, userId: D }), { error: 'full' });
 });
