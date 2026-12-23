@@ -27,6 +27,7 @@ Dlatego w tym trybie plansza rośnie do A3. Moment i Szał zostają na 13×18 (A
 5. **Plansza i tempo.** W Combo plansza to **A3: 19×26** kratek. Moment i Szał zostają na 13×18.
    Wzrost automatyczny to **1 kratka co 0,3 s** dla każdego gracza, zamiast 0,6 s. Rytm jest wspólny dla obu graczy.
 6. **HUD.** Przy przycisku TAP widać mnożnik następnego PERFECT gracza. Przy awatarze rywala widać mnożnik rywala.
+   Od drugiego PERFECT w serii nad planszą błyska „COMBO ×2!”, a nad awatarem gracza stoi kartonik z mnożnikiem, dopóki seria trwa.
 7. **Gdzie działa:** szybki mecz (z człowiekiem i z botem), trening offline, grupy, turnieje i prototyp.
    Osobna tablica `combo_points` (3/1/0 punktów, limit pary na dobę, roczne zerowanie jak w [ADR 0011](0011-ranking-punktowy-roczny.md)).
    Mecze z botem nie wpływają na ranking. Energia jak w innych trybach ([ADR 0017](0017-energia.md)).
