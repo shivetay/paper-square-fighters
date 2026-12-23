@@ -65,6 +65,24 @@ cd client; flutter build appbundle --release
 AAB podpisze się kluczem wysyłania z `client/android/key.properties` (poza gitem), a bez tego pliku
 kluczem debug, którego Google Play nie przyjmie.
 
+## Wymuszona aktualizacja
+
+Aplikacja ze sklepu blokuje grę, gdy Google Play ma dla gracza nowszą wersję na jego ścieżce
+([ADR 0021](adr/0021-wymuszona-aktualizacja.md)). W wydaniu nic się nie ustawia: gracz z produkcji zobaczy blokadę
+dopiero po promocji wersji na produkcję.
+
+- Działa od pierwszego wydania z tym kodem. Wersja 0.1.0 go nie ma, więc testerzy aktualizują ją ręcznie w sklepie.
+- Działa tylko w aplikacji zainstalowanej z Google Play. Debug APK i AAB zainstalowany ręcznie nie są blokowane.
+
+Sprawdzenie na teście wewnętrznym (potrzebne dwa kolejne wydania z tym kodem):
+
+1. Wyłącz w Sklepie Play automatyczne aktualizacje gry i zainstaluj z niego starsze z dwóch wydań.
+2. Opublikuj nowsze i poczekaj, aż strona gry w Sklepie Play pokaże „Aktualizuj”. Sklep odświeża to z opóźnieniem.
+3. Otwórz grę: ma się pokazać pełnoekranowa aktualizacja Google. Anuluj ją: zostaje „Update required”, cofnięcie
+   nie wraca do gry, a „Update” otwiera aktualizację znowu.
+4. Zaktualizuj i sprawdź, że gra startuje bez blokady.
+5. Przy kolejnym wydaniu wróć do gry z tła w trakcie treningu: blokada ma się pokazać dopiero w menu.
+
 ## Jednorazowa konfiguracja
 
 Robi ją właściciel. Nic z tego nie trafia do repozytorium.
