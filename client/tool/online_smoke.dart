@@ -319,6 +319,8 @@ class _Player {
           if (b['phase'] == 'ready' && confirm) net.ready();
           avatars = b['avatars'] as Map<String, dynamic>? ?? {};
           pens = b['pens'] as Map<String, dynamic>? ?? {};
+          // Motyw to ustawienie własnego ekranu: rywal nie może się o nim dowiedzieć (ADR 0025).
+          if (b.keys.any((k) => k.startsWith('theme'))) _fail('motyw gracza w PHASE: ${b.keys}');
           if (b['phase'] == 'fight') {
             sawFight = true;
             emotes.forEach(net.emote);

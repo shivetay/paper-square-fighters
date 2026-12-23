@@ -22,7 +22,7 @@ posiada. Płatności opisuje [ADR 0004](0004-platnosci-sklepy-i-reklamy-ssv.md).
 - **Antyspam emotek** (zmiana 2): najwyżej 3 emotki w 10 s, potem przycisk się blokuje, aż zwolni się miejsce. Limit pilnuje
   też serwer.
 - **Kartki:** kratka darmowa; linia, milimetrowa i karton płatne. Zmienia się tylko papier i linie. Kolory graczy, rozmiar
-  pola i okrąg zostają. Kartkę widzi tylko jej właściciel.
+  pola i okrąg zostają. Kartkę widzi tylko jej właściciel. Od [ADR 0025](0025-motywy-gry.md) kartki działają tylko w motywie Notebook.
 - **Sprzedaż** w zestawach kupowanych raz na zawsze, bez waluty w grze. Ceny emotek i kartek ustalimy przy zmianie 3.
 - **Wejście:** przycisk „Shop” w menu pod „Groups”.
 

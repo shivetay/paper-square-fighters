@@ -1,4 +1,4 @@
-// Kartki planszy (ADR 0022, 0023): papier i linie pod kratkami. Kolory graczy i rozmiar pola są zawsze te same.
+// Kartki planszy (ADR 0022, 0023, 0025): papier i linie pod kratkami. Kolory graczy i rozmiar pola są zawsze te same.
 
 import 'dart:math';
 import 'dart:ui' show PointMode;

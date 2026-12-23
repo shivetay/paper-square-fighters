@@ -1,4 +1,4 @@
-// Kosmetyki (ADR 0022, 0023): co jest w sklepie, co gracz ma i co wybrał. Posiadanie zapisuje tylko serwer.
+// Kosmetyki (ADR 0022, 0023, 0025): co jest w sklepie, co gracz ma i co wybrał. Posiadanie zapisuje tylko serwer.
 // Te same listy są w server/src/cosmetics.ts. Bez Fluttera, bo używa go też tool/profile_smoke.dart.
 
 import 'account.dart';
