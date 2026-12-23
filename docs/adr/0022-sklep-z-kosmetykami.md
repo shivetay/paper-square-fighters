@@ -19,7 +19,8 @@ posiada. Płatności opisuje [ADR 0004](0004-platnosci-sklepy-i-reklamy-ssv.md).
   darmowego awatara w chwili zmiany, zachowuje go na zawsze.
 - **Emotki:** 6 kategorii: powitanie, smutek, wyzwanie, śmieszna, pożegnanie, uznanie. Gracz ma 6 aktywnych, po jednej
   z każdej kategorii, i wybiera je w profilu. Darmowych jest 7 (dotychczasowe 6 i „Bring it on!”), płatnych 6.
-- **Antyspam emotek** (zmiana 2): po 3 emotkach w krótkim czasie przycisk się blokuje. Limit pilnuje też serwer.
+- **Antyspam emotek** (zmiana 2): najwyżej 3 emotki w 10 s, potem przycisk się blokuje, aż zwolni się miejsce. Limit pilnuje
+  też serwer.
 - **Kartki:** kratka darmowa; linia, milimetrowa i karton płatne. Zmienia się tylko papier i linie. Kolory graczy, rozmiar
   pola i okrąg zostają. Kartkę widzi tylko jej właściciel.
 - **Sprzedaż** w zestawach kupowanych raz na zawsze, bez waluty w grze. Ceny emotek i kartek ustalimy przy zmianie 3.
@@ -39,13 +40,15 @@ posiada. Płatności opisuje [ADR 0004](0004-platnosci-sklepy-i-reklamy-ssv.md).
 - Klient wybiera tylko z darmowych i posiadanych, a posiadanie zapisuje wyłącznie serwer. Zmodyfikowany klient może
   pokazać sobie płatną rzecz na własnym ekranie, ale serwer jej nie zapisze ani nie przekaże rywalowi.
 - Wybór leży też na urządzeniu, więc działa offline. Przy otwarciu profilu albo sklepu trafia na serwer.
+- W meczu serwer sam czyta awatar i posiadane rzeczy przy wejściu gracza. Awatary idą w `PHASE`, a emotki opcode'em
+  12 `EMOTE`, tylko do rywala. Awatar widzi więc każdy, z kim gracz trafi do meczu. Emotek serwer nie zapisuje.
 - Nowe dane gracza: posiadane rzeczy, 6 emotek i kartka. Widzi je tylko serwer i sam gracz. Znikają razem z kontem.
 - Do rozstrzygnięcia przy zakupach: co z kupionymi rzeczami przy przejściu na profil z Google, które usuwa dotychczasowe
   konto ([ADR 0013](0013-powiazanie-konta-z-google.md)).
 
 ## Dotknięte dokumenty
 
-- `docs/02-architektura.md`: RPC kosmetyków.
+- `docs/02-architektura.md`: RPC kosmetyków, opcode `EMOTE` i awatary w `PHASE`.
 - `docs/03-monetyzacja.md`: tabela kosmetyków.
 - `docs/04-roadmapa.md`: etap 6.
 - `AGENTS.md`, `README.md`: mapa plików, status.

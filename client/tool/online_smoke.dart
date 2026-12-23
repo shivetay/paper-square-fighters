@@ -8,6 +8,7 @@
 // na sekundę) i musi wygrać, ale serwer przyjmuje od niego najwyżej 12 tapów/s. Potem mecz Szału z botem.
 // Combo (ADR 0019): precyzyjny gracz zbiera mnożniki 2, 4, 8, plansza ma 19×26, a zwycięzca dostaje 3 punkty.
 // Potem mecz Combo z botem, bez punktów.
+// Emotki (ADR 0022): rywal widzi awatar z profilu i najwyżej 3 emotki z serii, bez płatnej, a nadawca nie dostaje swoich.
 // Gracze Momentu, Szału i Combo w kolejce w tej samej chwili nie trafiają do jednego meczu.
 // Ranking (ADR 0011): mecz z matchmakera daje zwycięzcy 3 punkty w RESULT, mecz z botem nie daje punktów.
 // Energia (ADR 0017): rozegrany mecz z człowiekiem kosztuje 1, mecz przepadnięty przed startem nic.
@@ -21,6 +22,7 @@ import 'dart:math' show max;
 
 import 'package:nakama/nakama.dart' show StorageObjectWrite;
 import 'package:paper_square_fighters/net/account.dart';
+import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/net/energy.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart';
 import 'package:paper_square_fighters/net/ranking.dart';
@@ -195,7 +197,10 @@ Future<void> _frenzyBotScenario(String host) async {
 
 /// Combo: gracz tapuje idealnie, rywal za każdym razem 90 ms za późno (GOOD).
 Future<void> _comboScenario(String host) async {
-  final ace = _Player('seryjny', NakamaService(host), 0);
+  final device = NakamaService.newDeviceId();
+  await NakamaProfile(NakamaApi(host, () async => device)).setAvatar(3);
+  final ace = _Player('seryjny', NakamaService(host, deviceId: () async => device), 0,
+      emotes: [Emote.wave, for (var i = 0; i < 5; i++) Emote.gg]);
   final good = _Player('dobry', NakamaService(host), 90);
   final players = [ace, good];
   for (final p in players) {
@@ -214,6 +219,11 @@ Future<void> _comboScenario(String host) async {
   if (ace.combo.length < 3) _fail('za mało Momentów z mnożnikiem: ${ace.combo}');
   if (ace.maxX != 18 || ace.maxY < 18 || ace.maxY > 25) _fail('plansza Combo to nie 19×26: x ${ace.maxX}, y ${ace.maxY}');
   _expectPoints(result, ace.net.userId, good.net.userId, 'Combo');
+  if (good.avatars[ace.net.userId] != 3 || good.avatars[good.net.userId] != 0) _fail('złe awatary w PHASE: ${good.avatars}');
+  if (good.received.join(',') != 'gg,gg,gg' || ace.received.isNotEmpty) {
+    _fail('emotki: rywal dostał ${good.received}, nadawca ${ace.received}');
+  }
+  stdout.writeln('awatar rywala, 3 emotki z 5 i odrzucona płatna: OK');
   for (final p in players) {
     await p.net.close();
   }
@@ -278,13 +288,16 @@ class _FrenzyPlayer {
 }
 
 class _Player {
-  _Player(this.name, this.net, this.lateMs, {this.backdate = false, this.confirm = true});
+  _Player(this.name, this.net, this.lateMs, {this.backdate = false, this.confirm = true, this.emotes = const []});
 
   final String name;
   final NakamaService net;
   final int lateMs;
   final bool backdate; // wysyła tap później, ale z czasem idealnej chwili
   final bool confirm; // klika „Gotowy!” w fazie potwierdzania
+  final List<Emote> emotes; // wysyłane naraz na starcie walki
+  final received = <String>[]; // emotki od rywala
+  Map<String, dynamic> avatars = {};
   bool sawFight = false;
   final dropped = Completer<Map<String, dynamic>>();
   int side = 0;
@@ -302,8 +315,14 @@ class _Player {
           final sides = b['sides'] as Map<String, dynamic>? ?? {};
           if (sides[net.userId] != null) side = (sides[net.userId] as num).toInt();
           if (b['phase'] == 'ready' && confirm) net.ready();
-          if (b['phase'] == 'fight') sawFight = true;
+          avatars = b['avatars'] as Map<String, dynamic>? ?? {};
+          if (b['phase'] == 'fight') {
+            sawFight = true;
+            emotes.forEach(net.emote);
+          }
           if (b['phase'] == 'dropped' && !dropped.isCompleted) dropped.complete(b);
+        case Op.emote:
+          received.add(b['emote'] as String);
         case Op.moment:
           // Tap w zegarze serwera dokładnie w idealnej chwili (+ spóźnienie), przeliczony na czas lokalny.
           final perfectAt = (b['perfectAt'] as num).toInt();

@@ -243,7 +243,7 @@ void main() {
       await leave(tester);
     });
 
-    testWidgets('wiadomość z listy pokazuje dymek nad awatarem i blokuje kolejną na chwilę', (tester) async {
+    testWidgets('wiadomość z listy pokazuje dymek nad awatarem, a po trzech przycisk się blokuje', (tester) async {
       await openMatch(tester);
       await tester.tap(find.bySemanticsLabel('Quick messages'));
       await tester.pump();
@@ -258,13 +258,21 @@ void main() {
       expect(bubble, findsOneWidget);
       expect(tester.getRect(bubble).bottom <= tester.getRect(find.bySemanticsLabel('You')).top, isTrue);
 
-      // W czasie odstępu przycisk nie otwiera listy.
+      // Trzy wiadomości w 10 s: przy czwartej próbie przycisk nie otwiera listy.
+      // „Oops!”, bo tej emotki bot nie wysyła w odpowiedzi.
+      for (var i = 0; i < 2; i++) {
+        await tester.pump(const Duration(milliseconds: 2600)); // poprzedni dymek znika
+        await tester.tap(find.bySemanticsLabel('Quick messages'));
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel('Oops!'));
+        await tester.pump();
+      }
       await tester.tap(find.bySemanticsLabel('Quick messages'));
       await tester.pump();
       expect(find.text('Bring it on!'), findsNothing);
 
-      // Po odstępie (2 s) można wysłać kolejną, a dymek znika po 2,5 s.
-      await tester.pump(const Duration(milliseconds: 2100));
+      // Po 10 s można wysłać kolejną, a dymek dawno zniknął.
+      await tester.pump(const Duration(milliseconds: 10100));
       await tester.tap(find.bySemanticsLabel('Quick messages'));
       await tester.pump();
       expect(find.text('Bring it on!'), findsOneWidget);
@@ -282,6 +290,26 @@ void main() {
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await leave(tester);
     });
+  });
+
+  testWidgets('emotka rywala pokazuje się przy jego awatarze i nie zużywa limitu', (tester) async {
+    final chat = ChatController();
+    addTearDown(chat.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MatchTopBar(
+            myScore: 1, theirScore: 1, label: '', rivalAvatar: const SizedBox.square(dimension: 52), rivalName: 'Opponent', rivalChat: chat),
+      ),
+    ));
+    for (var i = 0; i < 4; i++) {
+      chat.show(Emote.gg);
+    }
+    chat.show(Emote.superstar);
+    await tester.pump();
+    expect(find.descendant(of: find.byType(SpeechBubble), matching: find.text('Superstar!')), findsOneWidget);
+    expect(chat.canSend, isTrue);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byType(SpeechBubble), findsNothing);
   });
 
   // Z review #57: na niskim i wąskim ekranie lista wiadomości wychodziła poza ekran albo wchodziła na pole TAP.

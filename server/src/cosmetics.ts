@@ -90,6 +90,23 @@ function readCosmetics(nk: nkruntime.Nakama, userId: string): Cosmetics {
   };
 }
 
+/** Co rywal zobaczy w meczu: awatar i emotki, które gracz może wysłać (darmowe i posiadane). */
+export interface MatchLook {
+  avatar: number;
+  emotes: string[];
+}
+
+export const DEFAULT_LOOK: MatchLook = { avatar: 0, emotes: EMOTES.reduce<string[]>((all, c) => all.concat(c.free), []) };
+
+export function readMatchLook(nk: nkruntime.Nakama, userId: string): MatchLook {
+  const { items } = readOwned(nk, userId);
+  return {
+    avatar: readAvatar(nk.usersGetId([userId])[0]?.avatarUrl) ?? DEFAULT_LOOK.avatar,
+    emotes: EMOTES.reduce<string[]>(
+      (all, c) => all.concat(c.free, c.paid.filter((e) => items.indexOf(`emote:${e}`) >= 0)), []),
+  };
+}
+
 /** Własne kosmetyki: {owned, emotes, board}. */
 export function rpcGetCosmetics(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, _p: string): string {
   return JSON.stringify(readCosmetics(nk, requireUser(ctx)));
