@@ -12,6 +12,7 @@ import 'net/cosmetics.dart';
 import 'net/google_token.dart';
 import 'ui/avatars.dart';
 import 'ui/cosmetic_tiles.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
 
@@ -170,12 +171,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       });
 
   Future<bool> _confirmSwitch(String saved) async =>
-      await showTornPage<bool>(
+      await showPanel<bool>(
         context,
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Switch profile?', style: hand(30, color: context.palette.inkB)),
+            Text('Switch profile?', style: bigHand(context.palette, 30, color: context.palette.inkB)),
             const SizedBox(height: 8),
             Text(
               'This Google account already has the profile $saved. If you switch to it, ${_profile!.nick} '
@@ -213,9 +214,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         IconButton(
                           tooltip: 'Back',
                           onPressed: () => Navigator.pop(context),
-                          icon: Icon(Icons.arrow_back, color: context.palette.inkA),
+                          icon: InkIcon(Icons.arrow_back, color: context.palette.inkA),
                         ),
-                        Semantics(header: true, child: Text('Profile', style: hand(34, color: context.palette.inkA))),
+                        Semantics(header: true, child: Text('Profile', style: bigHand(context.palette, 34, color: context.palette.inkA))),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -238,7 +239,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// Awatar, sześć emotek, kartka, styl rysowania i motyw. Widać tylko darmowe i posiadane; resztę pokazuje sklep.
   Widget _look() {
     final c = gameSettings.cosmetics;
-    Widget title(String text) => Semantics(header: true, child: Text(text, style: hand(26, color: context.palette.inkA)));
+    Widget title(String text) => Semantics(header: true, child: Text(text, style: bigHand(context.palette, 26, color: context.palette.inkA)));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -342,7 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   List<Widget> _googleSection(Profile p) => [
         const SizedBox(height: 28),
-        Text('Google', style: hand(26, color: context.palette.inkA)),
+        Text('Google', style: bigHand(context.palette, 26, color: context.palette.inkA)),
         const SizedBox(height: 6),
         Text(
           p.google
@@ -377,7 +378,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         enabled: !locked,
         maxLength: 16,
         autocorrect: false,
-        style: hand(28, color: context.palette.inkA),
+        style: bigHand(context.palette, 28, color: context.palette.inkA),
         onSubmitted: (_) => _saveNick(),
         decoration: InputDecoration(
           labelText: 'Your nick',

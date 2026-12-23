@@ -82,7 +82,7 @@ test('każda płatna plansza, każdy płatny styl i motyw: bez zakupu odmowa, po
   const paid = {
     board: ['lined', 'millimeter', 'cardboard', 'cream', 'mint', 'sky', 'lavender', 'bristolWhite', 'bristolPink'],
     pen: ['splat', 'highlighter', 'crayon', 'dots', 'crosses', 'spiral'],
-    theme: ['chalkboard'],
+    theme: ['chalkboard', 'wood', 'brick'],
   };
   for (const kind of ['board', 'pen', 'theme'] as const) {
     for (const name of paid[kind]) {

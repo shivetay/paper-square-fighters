@@ -7,6 +7,7 @@ import 'net/nakama_service.dart' show GameMode;
 import 'net/ranking.dart';
 import 'ui/holo_card.dart';
 import 'ui/mode_choice.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
 
@@ -57,7 +58,7 @@ class _HallOfFameScreenState extends State<HallOfFameScreen> with SingleTickerPr
       // Graczowi bez adresu serwera i treści wyjątku; szczegóły tylko w konsoli buildu debug.
       if (kDebugMode) debugPrint('Nakama: $e');
       if (!mounted) return;
-      await showTornNote(context,
+      await showNote(context,
           title: 'No connection', message: 'Could not load the Hall of Fame. Try again in a moment.');
       if (mounted) Navigator.pop(context);
     }
@@ -77,7 +78,7 @@ class _HallOfFameScreenState extends State<HallOfFameScreen> with SingleTickerPr
                       IconButton(
                         tooltip: 'Back',
                         onPressed: () => Navigator.pop(context),
-                        icon: Icon(Icons.arrow_back, color: context.palette.inkA),
+                        icon: InkIcon(Icons.arrow_back, color: context.palette.inkA),
                       ),
                       Expanded(
                         child: Semantics(
@@ -85,7 +86,7 @@ class _HallOfFameScreenState extends State<HallOfFameScreen> with SingleTickerPr
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
-                            child: Text('Hall of Fame', style: hand(34, color: context.palette.inkA)),
+                            child: Text('Hall of Fame', style: bigHand(context.palette, 34, color: context.palette.inkA)),
                           ),
                         ),
                       ),

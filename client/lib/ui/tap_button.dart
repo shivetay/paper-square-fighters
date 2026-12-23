@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import 'combo_badge.dart';
+import 'materials.dart';
 import 'notebook.dart';
 import 'palette.dart';
 
@@ -121,6 +122,7 @@ class _TapPainter extends CustomPainter {
       canvas.drawPath(wave, Paint()..color = fill.top);
       canvas.restore();
     }
+    palette.material.texture(canvas, Path()..addOval(Rect.fromCircle(center: c, radius: r)));
     canvas.drawArc(
         Rect.fromCircle(center: c, radius: tapButtonRadius - 10),
         3.5,
@@ -131,31 +133,20 @@ class _TapPainter extends CustomPainter {
           ..strokeWidth = 5
           ..strokeCap = StrokeCap.round
           ..color = Colors.white.withValues(alpha: 0.4));
-    final pen = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawPath(
-        wobblyOval(Rect.fromCircle(center: c, radius: tapButtonRadius), 11),
-        pen
-          ..strokeWidth = 2.8
-          ..color = palette.text);
-    canvas.drawPath(
-        wobblyOval(Rect.fromCircle(center: c, radius: tapButtonRadius + 3), 12),
-        pen
-          ..strokeWidth = 1.4
-          ..color = palette.text.withValues(alpha: 0x73 / 255));
+    final edge = wobblyOval(Rect.fromCircle(center: c, radius: r), 11);
+    final edge2 = wobblyOval(Rect.fromCircle(center: c, radius: r + 3), 12);
+    palette.material
+      ..sketch(canvas, palette.text, (pen) => canvas.drawPath(edge, pen.line..strokeWidth = 2.8))
+      ..sketch(canvas, palette.text.withValues(alpha: 0x73 / 255),
+          (pen) => canvas.drawPath(edge2, pen.line..strokeWidth = 1.4));
 
     // Okrąg Momentu „ołówkiem”. Idealny tap: gdy dotknie obwódki przycisku.
     final p = ring;
     if (p == null) return;
     final maxR = size.width / 2 - 2;
-    final ringR = maxR - (maxR - r) * p;
-    canvas.drawPath(
-        wobblyOval(Rect.fromCircle(center: c, radius: ringR), 3),
-        pen
-          ..strokeWidth = power > 1 ? 5 : 3
-          ..color = (power > 1 ? palette.gold : palette.text).withValues(alpha: faint ? 0.3 : 1));
+    final closing = wobblyOval(Rect.fromCircle(center: c, radius: maxR - (maxR - r) * p), 3);
+    palette.material.sketch(canvas, (power > 1 ? palette.gold : palette.text).withValues(alpha: faint ? 0.3 : 1),
+        (pen) => canvas.drawPath(closing, pen.line..strokeWidth = power > 1 ? 5 : 3));
   }
 
   @override

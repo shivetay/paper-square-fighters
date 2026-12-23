@@ -1,14 +1,15 @@
-// Karty przed meczem online na wydartej kartce: szukanie rywala i potwierdzenie gotowości.
+// Karty przed meczem online w oknie z materiału motywu: szukanie rywala i potwierdzenie gotowości.
 // O gotowości decyduje serwer (faza `ready`, opcode READY); karta tylko pokazuje stan. ADR 0006.
 
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'materials.dart';
 import 'notebook.dart';
 import 'palette.dart';
 
-/// Wydarta kartka na środku, nad przygaszonym meczem. Przy niskim ekranie treść się przewija.
+/// Okno na środku, nad przygaszonym meczem. Przy niskim ekranie treść się przewija.
 class _CardOverlay extends StatelessWidget {
   const _CardOverlay({required this.seed, required this.child, this.footer});
 
@@ -33,7 +34,7 @@ class _CardOverlay extends StatelessWidget {
                         constraints:
                             BoxConstraints(maxWidth: min(330, box.maxWidth - 24), maxHeight: box.maxHeight - 24),
                         child: CustomPaint(
-                          painter: TornPagePainter(seed: seed, palette: context.palette),
+                          painter: PanelPainter(seed: seed, palette: context.palette),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(marginX + 12, 30, 20, 16),
                             child: SingleChildScrollView(child: child),
@@ -78,7 +79,7 @@ class SearchCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(title, style: hand(30, color: context.palette.inkA)),
+            Text(title, style: bigHand(context.palette, 30, color: context.palette.inkA)),
             const SizedBox(height: 8),
             ExcludeSemantics(
               child: CustomPaint(size: const Size(220, 70), painter: SearchDoodlePainter(timeMs, context.palette)),
@@ -122,14 +123,8 @@ class SearchDoodlePainter extends CustomPainter {
         1 => wobblyOval(r, seed),
         _ => _triangle(r, seed),
       };
-      canvas.drawPath(
-          partialPath(path, p),
-          Paint()
-            ..color = colors[i]
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.6
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round);
+      final drawn = partialPath(path, p);
+      palette.material.sketch(canvas, colors[i], (pen) => canvas.drawPath(drawn, pen.line..strokeWidth = 2.6));
     }
   }
 
@@ -147,7 +142,7 @@ class SearchDoodlePainter extends CustomPainter {
   bool shouldRepaint(SearchDoodlePainter old) => old.timeMs != timeMs || old.palette != palette;
 }
 
-/// Pełnoekranowa karta na wydartej kartce nad przygaszonym meczem.
+/// Pełnoekranowa karta nad przygaszonym meczem.
 class ReadyCard extends StatelessWidget {
   const ReadyCard({
     super.key,
@@ -184,7 +179,7 @@ class ReadyCard extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Opponent found!', style: hand(30, color: context.palette.inkB)),
+          Text('Opponent found!', style: bigHand(context.palette, 30, color: context.palette.inkB)),
           Text('Ready to fight?', style: hand(22, color: context.palette.pencil)),
           const SizedBox(height: 12),
           Wrap(
@@ -193,7 +188,7 @@ class ReadyCard extends StatelessWidget {
             spacing: 14,
             children: [
               _Checked(ready: meReady, label: 'You', child: myAvatar),
-              Text('vs', style: hand(26, color: context.palette.pencil)),
+              Text('vs', style: bigHand(context.palette, 26, color: context.palette.pencil)),
               _Checked(ready: rivalReady, label: 'Opponent', child: rivalAvatar),
             ],
           ),
@@ -237,17 +232,17 @@ class _Checked extends StatelessWidget {
               Positioned(
                   right: -14,
                   bottom: -6,
-                  child: CustomPaint(size: const Size(30, 30), painter: CheckPainter(context.palette.tapGreen))),
+                  child: CustomPaint(size: const Size(30, 30), painter: _CheckPainter(context.palette))),
           ],
         ),
       );
 }
 
 /// Ptaszek narysowany długopisem.
-class CheckPainter extends CustomPainter {
-  const CheckPainter(this.color);
+class _CheckPainter extends CustomPainter {
+  const _CheckPainter(this.palette);
 
-  final Color color;
+  final GamePalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -256,18 +251,11 @@ class CheckPainter extends CustomPainter {
       ..moveTo(w * 0.08, h * 0.55)
       ..quadraticBezierTo(w * 0.25, h * 0.68, w * 0.38, h * 0.9)
       ..quadraticBezierTo(w * 0.6, h * 0.4, w * 0.95, h * 0.08);
-    canvas.drawPath(
-        path,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round);
+    palette.material.sketch(canvas, palette.tapGreen, (pen) => canvas.drawPath(path, pen.line..strokeWidth = 4));
   }
 
   @override
-  bool shouldRepaint(CheckPainter old) => old.color != color;
+  bool shouldRepaint(_CheckPainter old) => old.palette != palette;
 }
 
 /// Pasek 5 s zakreskowany ołówkiem; z prawej strony „wymazywany” gumką, gdy czas mija.
@@ -280,25 +268,23 @@ class _ErasedBarPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final full = Offset.zero & size;
-    canvas.drawPath(
-        wobblyRect(full.deflate(1), 61),
-        Paint()
-          ..color = palette.pencil.withValues(alpha: 0.5)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5);
+    final frame = wobblyRect(full.deflate(1), 61);
+    palette.material.sketch(
+        canvas, palette.pencil.withValues(alpha: 0.5), (pen) => canvas.drawPath(frame, pen.line
+      ..strokeWidth = 1.5
+      ..strokeJoin = StrokeJoin.miter));
     final w = (size.width - 4) * left;
     if (w <= 0) return;
-    // Kreskowanie ukośne w pozostałej części; ostatnie sekundy na czerwono.
+    // Kreskowanie ukośne w pozostałej części; ostatnie sekundy w drugim kolorze.
     final ink = left < 0.4 ? palette.inkB : palette.inkA;
     canvas.save();
     canvas.clipRect(Rect.fromLTWH(2, 2, w, size.height - 4));
-    final p = Paint()
-      ..color = ink
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round;
-    for (var x = -size.height; x < w + size.height; x += 5) {
-      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), p);
-    }
+    palette.material.sketch(canvas, ink, (pen) {
+      pen.line.strokeWidth = 2.2;
+      for (var x = -size.height; x < w + size.height; x += 5) {
+        canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), pen.line);
+      }
+    });
     canvas.restore();
     // Smuga gumki na krawędzi wymazywania.
     canvas.drawRect(Rect.fromLTWH(2 + w, 2, min(10, size.width - 4 - w), size.height - 4),

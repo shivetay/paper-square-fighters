@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../net/tournament.dart';
+import 'materials.dart';
 import 'notebook.dart';
 import 'palette.dart';
 
@@ -278,18 +279,20 @@ class _PairBox extends StatelessWidget {
       label: _label,
       excludeSemantics: true,
       child: Container(
-        // Mecz w toku ma czerwoną, grubszą ramkę; przyszły bladą.
+        // Mecz w toku ma grubszą ramkę w drugim kolorze; przyszły bladą.
         foregroundDecoration: BoxDecoration(
           border: Border.all(color: live ? context.palette.inkB : (p == null ? context.palette.gridLine : context.palette.inkA), width: live ? 2.4 : 1.4),
           borderRadius: BorderRadius.circular(3),
         ),
-        color: context.palette.paper,
-        child: Column(
-          children: [
-            _player(context, players.$1, p?.score?.$1),
-            Container(height: 1, color: context.palette.gridLine),
-            _player(context, players.$2, p?.score?.$2),
-          ],
+        child: CustomPaint(
+          painter: FillPainter(seed: players.$1.hashCode & 0xff, palette: context.palette),
+          child: Column(
+            children: [
+              _player(context, players.$1, p?.score?.$1),
+              Container(height: 1, color: context.palette.gridLine),
+              _player(context, players.$2, p?.score?.$2),
+            ],
+          ),
         ),
       ),
     );

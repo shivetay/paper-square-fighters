@@ -38,7 +38,7 @@ To jest naturalne miejsce na pomysł „płatnego edytora kolorów”. Proponuj�
 | **Awatar** ([ADR 0022](adr/0022-sklep-z-kosmetykami.md)) | Bazgroły: ludzik, kot, rakieta, potwór | 4 | 14 na start |
 | **Emotki** ([ADR 0022](adr/0022-sklep-z-kosmetykami.md)) | Reakcje w meczu w 6 kategoriach: powitanie, smutek, wyzwanie, śmieszna, pożegnanie, uznanie | 7 | 6 na start |
 | **Kartka** ([ADR 0022](adr/0022-sklep-z-kosmetykami.md), [ADR 0023](adr/0023-plansze-i-style-rysowania.md)) | Kratka, linia, papier milimetrowy, karton, 4 jednokolorowe, 2 brystole; widzi ją tylko właściciel; tylko w motywie Notebook | Kratka | Pozostałe |
-| **Motyw gry** ([ADR 0025](adr/0025-motywy-gry.md)) | Tło i kolory całej gry: Notebook (zeszyt), Chalkboard (tablica), Wood (drewno, następny); widzi go tylko właściciel. Zestaw z motywem: 6 awatarów i 6 emotek w jego stylu | Notebook | Pozostałe |
+| **Motyw gry** ([ADR 0025](adr/0025-motywy-gry.md)) | Materiał całej gry: Notebook (zeszyt), Chalkboard (tablica), Wood (deski), Brick wall (cegła); widzi go tylko właściciel. Zestaw z motywem: 6 awatarów i 6 emotek w jego stylu | Notebook | Pozostałe |
 
 Uwagi projektowe:
 

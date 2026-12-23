@@ -1,10 +1,11 @@
-// Krótkie napisy nad planszą: odliczanie 3, 2, 1 „pisane” długopisem na oczach gracza, czerwone „START!”
+// Krótkie napisy nad planszą: odliczanie 3, 2, 1 „pisane” długopisem na oczach gracza, „START!” w drugim kolorze
 // i „COMBO ×4!” po udanym combo.
 
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'materials.dart';
 import 'notebook.dart';
 import 'palette.dart';
 
@@ -101,32 +102,23 @@ class _DigitPainter extends CustomPainter {
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     canvas.rotate(-0.05 + digit * 0.03);
-    // Wydarta kartka pod cyfrą, jak inne komunikaty; cyfrę widać też na zamalowanych kratkach.
+    // Okno pod cyfrą, jak inne komunikaty; cyfrę widać też na zamalowanych kratkach.
     final page = Size(190 * s, 200 * s);
     canvas.save();
     canvas.translate(-page.width / 2 - 14 * s, -page.height / 2 - 6 * s);
-    TornPagePainter(seed: 30 + digit, palette: palette).paint(canvas, page);
+    PanelPainter(seed: 30 + digit, palette: palette).paint(canvas, page);
     canvas.restore();
     canvas.scale(s);
     canvas.translate(-50, -70);
 
-    final pen = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 11
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = palette.inkA;
-    // Cyfra pisze się w pierwszych 40% sekundy, potem zakreśla ją czerwony owal.
-    canvas.drawPath(partialPath(_digitPath(digit), t / 0.4), pen);
+    // Cyfra pisze się w pierwszych 40% sekundy, potem zakreśla ją owal.
+    final line = partialPath(_digitPath(digit), t / 0.4);
+    palette.material.sketch(canvas, palette.inkA, (pen) => canvas.drawPath(line, pen.line..strokeWidth = 11), scale: s);
     if (t > 0.4) {
-      final oval = wobblyOval(const Rect.fromLTWH(-14, -2, 128, 144), 20 + digit);
-      canvas.drawPath(
-          partialPath(oval, (t - 0.4) / 0.3),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
-            ..strokeCap = StrokeCap.round
-            ..color = palette.inkB);
+      final oval = partialPath(wobblyOval(const Rect.fromLTWH(-14, -2, 128, 144), 20 + digit), (t - 0.4) / 0.3);
+      palette.material.sketch(canvas, palette.inkB, (pen) => canvas.drawPath(oval, pen.line
+        ..strokeWidth = 4
+        ..strokeJoin = StrokeJoin.miter), scale: s);
     }
     canvas.restore();
   }
@@ -135,7 +127,7 @@ class _DigitPainter extends CustomPainter {
   bool shouldRepaint(_DigitPainter old) => old.digit != digit || old.t != t || old.palette != palette;
 }
 
-/// Napis na wydartej kartce, który wskakuje, dostaje falistą kreskę i znika.
+/// Napis w oknie z materiału motywu, który wskakuje, dostaje falistą kreskę i znika.
 class _FlashPainter extends CustomPainter {
   const _FlashPainter(this.label, this.t, {required this.ink, required this.palette, required this.maxFont});
 
@@ -155,7 +147,7 @@ class _FlashPainter extends CustomPainter {
       text: TextSpan(
         text: label,
         // Szerokość napisu rośnie z liczbą znaków, więc dłuższy ma mniejsze pismo.
-        style: hand(min(size.width * 1.32 / label.length, maxFont), color: ink),
+        style: bigHand(palette, min(size.width * 1.32 / label.length, maxFont), color: ink),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -164,11 +156,11 @@ class _FlashPainter extends CustomPainter {
     canvas.translate(size.width / 2, size.height / 2);
     canvas.rotate(-0.07);
     canvas.scale(pop);
-    // Wydarta kartka pod napisem, jak pod cyframi: margines z lewej, rozdarcie u góry.
+    // Okno pod napisem, jak pod cyframi.
     final page = Size(text.width + marginX + 34, text.height + 56);
     canvas.save();
     canvas.translate(-text.width / 2 - marginX - 14, -text.height / 2 - 30);
-    TornPagePainter(seed: 34, palette: palette).paint(canvas, page);
+    PanelPainter(seed: 34, palette: palette).paint(canvas, page);
     canvas.restore();
     text.paint(canvas, Offset(-text.width / 2, -text.height / 2));
     // Falista kreska pod napisem, dopisywana w pierwszej połowie.
@@ -177,13 +169,10 @@ class _FlashPainter extends CustomPainter {
       final x = -text.width / 2 + text.width * i / 8;
       wave.quadraticBezierTo(x - text.width / 16, text.height / 2 + (i.isEven ? 10 : -4), x, text.height / 2 + 3);
     }
-    canvas.drawPath(
-        partialPath(wave, t / 0.5),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4
-          ..strokeCap = StrokeCap.round
-          ..color = ink);
+    final written = partialPath(wave, t / 0.5);
+    palette.material.sketch(canvas, ink, (pen) => canvas.drawPath(written, pen.line
+      ..strokeWidth = 4
+      ..strokeJoin = StrokeJoin.miter));
     canvas.restore();
   }
 

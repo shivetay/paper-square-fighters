@@ -24,6 +24,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/hall_of_fame.ts` | **Hall of Fame** (ADR 0024): zapis top 10 roku przy zerowaniu tablic, RPC `get_hall_of_fame` |
 | `server/src/profile.ts` | **Profil** (ADR 0012): zasady nicku, awatar, usuwanie konta, hooki logowania |
 | `server/src/groups.ts` | **Grupy** (ADR 0014): nazwa, kod, członkowie, następca właściciela, RPC |
+| `server/src/friends.ts` | **Znajomi** (ADR 0026): zaproszenia po nicku, przyjęcie, odmowa, blokada, limity, RPC |
 | `server/src/group_ranking.ts` | **Ranking grupy** (ADR 0014): punkty z meczów w grupie, limit pary, tabela, kasowanie po wyjściu |
 | `server/src/tournament.ts` | **Turniej w grupie** (ADR 0015): poczekalnia, drabinka, remisy, nieobecni, awans, sprzątanie po graczu |
 | `server/src/energy.ts` | **Energia** (ADR 0017): odnawianie, opłata za szybki mecz, sprawdzenie przy wejściu do kolejki |
@@ -53,9 +54,10 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/theme_preview_screen.dart` | Podgląd motywu ze sklepu: menu i plansza, bez zapisu ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
 | `client/lib/ui/pens.dart`, `ui/board_paper.dart` | Style rysowania kratek i kartki planszy |
 | `client/lib/ui/palette.dart` | Paleta motywu (`context.palette`): kolory interfejsu, gracza i rywala ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
-| `client/lib/ui/surface.dart` | Tło ekranu zależne od motywu (zeszyt, tablica) ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
-| `client/lib/net/groups.dart` | RPC grup |
-| `client/lib/groups_screen.dart`, `group_screen.dart` | Lista grup i ekran grupy; kartki z pytaniami w `ui/group_notes.dart` |
+| `client/lib/ui/materials.dart` | Materiał motywu (`palette.material`): okna, podkłady awatarów, wypełnienia, kreska, duży napis, ikony; deski, tabliczka i kreda ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
+| `client/lib/ui/surface.dart` | Tło ekranu zależne od motywu (zeszyt, tablica, deski, mur) ([ADR 0025](docs/adr/0025-motywy-gry.md)) |
+| `client/lib/net/groups.dart`, `friends.dart` | RPC grup i znajomych |
+| `client/lib/groups_screen.dart`, `group_screen.dart` | Lista grup ze znajomymi i ekran grupy; kartki z pytaniami w `ui/group_notes.dart` i `ui/friend_notes.dart` |
 | `client/lib/tournament_screen.dart`, `net/tournament.dart` | Turniej: poczekalnia, drabinka odświeżana co 2 s, samo wejście do swojego meczu; rysunek drabinki w `ui/bracket.dart` |
 | `client/lib/online_screen.dart` | Ekran meczu online (stan tylko z serwera) |
 | `client/lib/training_screen.dart` | Trening offline z botem w telefonie |
@@ -64,6 +66,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/ui/tap_button.dart` | Okrąg Momentu (przycisk TAP) |
 | `client/tool/online_smoke.dart` | Dwóch klientów bez ekranu gra przez serwer |
 | `client/tool/profile_smoke.dart` | Profil na żywym serwerze: nick, próby ominięcia RPC, usunięcie konta |
+| `client/tool/friends_smoke.dart` | Znajomi na żywym serwerze: zaproszenia, blokada, limity przy żądaniach naraz, dodanie do grupy, próby ominięcia RPC |
 | `client/tool/groups_smoke.dart` | Grupy na żywym serwerze: role, limity przy równoległych wejściach, próby ominięcia RPC |
 | `client/tool/tournament_smoke.dart` | Turnieje na żywym serwerze: 10 graczy oraz remisy i nieobecny (do 2,5 min) |
 | `prototype/` | Prototyp w przeglądarce (`match.js`, `frenzy.js`, `template.html`, `build.mjs`) |

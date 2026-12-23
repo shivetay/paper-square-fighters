@@ -130,7 +130,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       // Spóźniony do meczu turnieju: drabinka pokaże, co dalej, i zgłosi brak sieci.
       if (widget.tournamentMatch != null) return Navigator.pop(context);
       setState(() => status = '');
-      await showTornNote(context, title: 'No connection', message: 'Could not connect to the server. Try again in a moment.');
+      await showNote(context, title: 'No connection', message: 'Could not connect to the server. Try again in a moment.');
       if (mounted) Navigator.pop(context); // bez serwera nie ma meczu: wracamy do menu
     }
   }
@@ -178,7 +178,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       }
       return;
     }
-    await showTornNote(context, title: 'Match cancelled', message: 'Readiness was not confirmed in time.');
+    await showNote(context, title: 'Match cancelled', message: 'Readiness was not confirmed in time.');
     if (mounted) Navigator.pop(context);
   }
 
