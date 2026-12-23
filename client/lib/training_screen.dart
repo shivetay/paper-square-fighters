@@ -277,6 +277,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
             board: board,
             field: field,
             paper: gameSettings.cosmetics.board,
+            myPen: gameSettings.cosmetics.pen,
             dim: ring != null ? 0.7 : 1, // plansza przygasa w trakcie Momentu
           ),
           overlay: Stack(fit: StackFit.expand, children: [

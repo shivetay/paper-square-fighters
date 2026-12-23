@@ -14,12 +14,8 @@ int get currentAvatar => gameSettings.avatar ?? 0;
 Future<void> syncCosmetics(CosmeticsSource source) async {
   final server = await source.load();
   final local = gameSettings.cosmetics;
-  final keep = gameSettings.cosmeticsChosen && local.emotes.every(server.hasEmote) && server.hasBoard(local.board);
-  final merged = Cosmetics(
-    owned: server.owned,
-    emotes: keep ? local.emotes : server.emotes,
-    board: keep ? local.board : server.board,
-  );
+  final keep = gameSettings.cosmeticsChosen && server.allows(local);
+  final merged = keep ? local.withOwned(server.owned) : server;
   await gameSettings.setCosmetics(merged);
   if (!merged.sameChoice(server)) await source.save(merged);
 }
@@ -27,6 +23,8 @@ Future<void> syncCosmetics(CosmeticsSource source) async {
 Future<void> chooseEmote(CosmeticsSource source, Emote e) => _choose(source, gameSettings.cosmetics.withEmote(e));
 
 Future<void> chooseBoard(CosmeticsSource source, BoardPaper b) => _choose(source, gameSettings.cosmetics.withBoard(b));
+
+Future<void> choosePen(CosmeticsSource source, CellPen p) => _choose(source, gameSettings.cosmetics.withPen(p));
 
 Future<void> _choose(CosmeticsSource source, Cosmetics next) async {
   await gameSettings.setCosmetics(next);

@@ -675,10 +675,12 @@ test('przy wyłączonym limicie mecz startuje bez energii', () => {
 // ---------- Awatar i emotki rywala (ADR 0022) ----------
 
 /** Konta z awatarami i posiadanymi rzeczami. */
-const looksNk = (looks: { [userId: string]: { avatar?: number; owned?: string[] } }) => ({
+const looksNk = (looks: { [userId: string]: { avatar?: number; owned?: string[]; pen?: string } }) => ({
   binaryToString: (b: ArrayBuffer) => Buffer.from(b).toString(),
   usersGetId: (ids: string[]) => ids.map((userId) => ({ userId, avatarUrl: looks[userId]?.avatar === undefined ? '' : `avatar:${looks[userId].avatar}` })),
-  storageRead: (keys: any[]) => keys.filter((k) => looks[k.userId]?.owned).map((k) => ({ value: { items: looks[k.userId].owned }, version: '1' })),
+  storageRead: (keys: any[]) => keys.filter((k) => looks[k.userId]).map((k) => ({
+    value: k.key === 'owned' ? { items: looks[k.userId].owned ?? [] } : { pen: looks[k.userId].pen }, version: '1',
+  })),
 }) as unknown as nkruntime.Nakama;
 
 const challenge = { private: 'true', mode: 'moment' };
@@ -691,6 +693,15 @@ test('PHASE podaje awatary obu graczy, bez wyboru pierwszy, bez bota', () => {
   const bot = setup({ ...challenge, botSigmaMs: '70' }, looksNk({ a: { avatar: 2 } }));
   bot.join(A);
   assert.deepEqual(bot.lastPhase().avatars, { a: 2 });
+});
+
+test('PHASE podaje style rysowania obu graczy; nieposiadany i nieznany to kreskowanie, bez bota', () => {
+  const m = setup(challenge, looksNk({ a: { pen: 'splat', owned: ['pen:splat'] }, b: { pen: 'splat' } }));
+  m.join(A, B);
+  assert.deepEqual(m.lastPhase().pens, { a: 'splat', b: 'hatch' });
+  const bot = setup({ ...challenge, botSigmaMs: '70' }, looksNk({ a: { pen: 'nope' } }));
+  bot.join(A);
+  assert.deepEqual(bot.lastPhase().pens, { a: 'hatch' });
 });
 
 test('emotka trafia tylko do rywala', () => {
@@ -736,6 +747,7 @@ test('błąd odczytu kosmetyków nie zatrzymuje meczu', () => {
   const m = setup(challenge, down);
   m.join(A, B);
   assert.deepEqual(m.lastPhase().avatars, { a: 0, b: 0 });
+  assert.deepEqual(m.lastPhase().pens, { a: 'hatch', b: 'hatch' });
   m.loop([msg(A, OP.EMOTE, { emote: 'gg' })]);
   assert.equal(emotes(m).length, 1);
 });

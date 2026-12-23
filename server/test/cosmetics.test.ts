@@ -39,9 +39,9 @@ function fake(avatarUrl = '') {
 
 const FREE = ['hello', 'oops', 'bringItOn', 'haha', 'gg', 'niceMove'];
 
-test('nowy gracz: nic kupionego, szóstka darmowych emotek po jednej z kategorii, zwykła kratka', () => {
+test('nowy gracz: nic kupionego, szóstka darmowych emotek po jednej z kategorii, zwykła kratka i kreskowanie', () => {
   assert.deepEqual(DEFAULT_EMOTES, FREE);
-  assert.deepEqual(fake().get(), { owned: [], emotes: FREE, board: 'grid' });
+  assert.deepEqual(fake().get(), { owned: [], emotes: FREE, board: 'grid', pen: 'hatch' });
 });
 
 test('wybór darmowych emotek zapisuje się, a zapis widzi tylko serwer', () => {
@@ -67,7 +67,7 @@ test('posiadane płatne rzeczy można włączyć, a zmiana jednej nie rusza drug
   f.own('emote:wave', 'board:lined');
   const mine = ['wave', ...FREE.slice(1)];
   f.update({ emotes: mine });
-  assert.deepEqual(f.update({ board: 'lined' }), { owned: ['emote:wave', 'board:lined'], emotes: mine, board: 'lined' });
+  assert.deepEqual(f.update({ board: 'lined' }), { owned: ['emote:wave', 'board:lined'], emotes: mine, board: 'lined', pen: 'hatch' });
 });
 
 test('rzecz cofnięta po zwrocie zakupu wraca do darmowej', () => {
@@ -75,7 +75,20 @@ test('rzecz cofnięta po zwrocie zakupu wraca do darmowej', () => {
   f.own('emote:wave', 'board:lined');
   f.update({ emotes: ['wave', ...FREE.slice(1)], board: 'lined' });
   f.own();
-  assert.deepEqual(f.get(), { owned: [], emotes: FREE, board: 'grid' });
+  assert.deepEqual(f.get(), { owned: [], emotes: FREE, board: 'grid', pen: 'hatch' });
+});
+
+test('styl rysowania: płatny tylko po zakupie, po zwrocie wraca kreskowanie', () => {
+  const f = fake();
+  assert.deepEqual(f.update({ pen: 'splat' }), { error: 'not_owned' });
+  assert.deepEqual(f.update({ board: 'grid', pen: 'splat' }), { error: 'not_owned' });
+  assert.deepEqual(f.storage, {});
+  f.own('pen:splat', 'board:mint');
+  assert.equal(f.update({ pen: 'splat' }).pen, 'splat');
+  assert.deepEqual(f.update({ board: 'mint' }), { owned: ['pen:splat', 'board:mint'], emotes: FREE, board: 'mint', pen: 'splat' });
+  f.own();
+  assert.equal(f.get().pen, 'hatch');
+  assert.equal(f.update({ pen: 'hatch' }).pen, 'hatch');
 });
 
 test('złe dane: błąd invalid, bez zapisu', () => {
@@ -87,6 +100,7 @@ test('złe dane: błąd invalid, bez zapisu', () => {
     { emotes: ['hello', 'hello', ...FREE.slice(2)] },
     { emotes: ['nope', ...FREE.slice(1)] }, { emotes: ['toString', ...FREE.slice(1)] }, { emotes: [1, ...FREE.slice(1)] },
     { board: 'nope' }, { board: 'constructor' }, { board: 3 }, { board: null },
+    { pen: 'nope' }, { pen: 'constructor' }, { pen: 3 }, { pen: null }, { pen: ['hatch'] },
   ];
   for (const b of bad) assert.deepEqual(f.update(b), { error: 'invalid' }, JSON.stringify(b));
   assert.deepEqual(JSON.parse(rpcUpdateCosmetics(f.ctx('a'), f.log, f.nk, '{')), { error: 'invalid' });

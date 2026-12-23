@@ -17,8 +17,8 @@ class FakeCosmetics implements CosmeticsSource {
   @override
   Future<void> save(Cosmetics choice) async {
     if (fail) throw Exception('brak serwera');
-    if (!choice.emotes.every(stored.hasEmote) || !stored.hasBoard(choice.board)) throw const CosmeticsRefused();
+    if (!stored.allows(choice)) throw const CosmeticsRefused();
     saves++;
-    stored = Cosmetics(owned: stored.owned, emotes: choice.emotes, board: choice.board);
+    stored = choice.withOwned(stored.owned);
   }
 }

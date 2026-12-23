@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../net/cosmetics.dart';
 import 'board_paper.dart';
-import 'board_view.dart';
 import 'emotes.dart';
 import 'notebook.dart';
 import 'painters.dart';
+import 'pens.dart';
 
 /// Rysunek w ramce z podpisem [note]. Wybrany ma czerwoną ramkę i ptaszek, więc nie tylko kolor go wyróżnia.
 class PickTile extends StatelessWidget {
@@ -114,43 +114,37 @@ class EmoteSample extends StatelessWidget {
       );
 }
 
-/// Kawałek kartki z kilkoma zamalowanymi kratkami obu graczy.
+/// Kawałek kartki z kilkoma kratkami obu graczy, narysowanymi stylem [pen].
 class BoardSample extends StatelessWidget {
-  const BoardSample(this.paper, {super.key, this.size = 96});
+  const BoardSample({super.key, this.paper = BoardPaper.grid, this.pen = CellPen.hatch, this.size = 96});
 
   final BoardPaper paper;
+  final CellPen pen;
   final double size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _BoardSamplePainter(paper));
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _BoardSamplePainter(paper, pen));
 }
 
 class _BoardSamplePainter extends CustomPainter {
-  const _BoardSamplePainter(this.kind);
+  const _BoardSamplePainter(this.kind, this.pen);
 
   final BoardPaper kind;
+  final CellPen pen;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
     final cell = size.width / 5;
     paintBoardPaper(canvas, size, kind, Offset.zero, cell, field: Offset.zero & size);
-    final hatches = HatchCache();
     for (final (x, y, ink) in const [
       (1, 0, inkB), (2, 0, inkB), (3, 0, inkB), (2, 1, inkB), //
       (1, 4, inkA), (2, 4, inkA), (3, 4, inkA), (2, 3, inkA), (3, 3, inkA),
     ]) {
-      canvas.drawPath(
-          hatches.hatch(Offset.zero & size, cell, x, y, 5),
-          Paint()
-            ..color = ink.withValues(alpha: 0.85)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.6
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round);
+      cellDoodle(pen, Rect.fromLTWH(x * cell, y * cell, cell, cell), x * 131 + y * 17).paint(canvas, ink);
     }
   }
 
   @override
-  bool shouldRepaint(_BoardSamplePainter old) => old.kind != kind;
+  bool shouldRepaint(_BoardSamplePainter old) => old.kind != kind || old.pen != pen;
 }

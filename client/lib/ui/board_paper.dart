@@ -1,6 +1,7 @@
-// Kartki planszy (ADR 0022): papier i linie pod kratkami. Kolory graczy i rozmiar pola są zawsze te same.
+// Kartki planszy (ADR 0022, 0023): papier i linie pod kratkami. Kolory graczy i rozmiar pola są zawsze te same.
 
 import 'dart:math';
+import 'dart:ui' show PointMode;
 
 import 'package:flutter/material.dart';
 
@@ -9,7 +10,16 @@ import 'notebook.dart';
 import 'painters.dart';
 
 /// Kolor papieru. Zawsze jasny, żeby czerwony i niebieski długopis były czytelne.
-Color paperColor(BoardPaper p) => p == BoardPaper.cardboard ? const Color(0xFFF5ECDA) : paper;
+Color paperColor(BoardPaper p) => switch (p) {
+      BoardPaper.grid || BoardPaper.lined || BoardPaper.millimeter => paper,
+      BoardPaper.cardboard => const Color(0xFFF5ECDA),
+      BoardPaper.cream => const Color(0xFFFFF3CF),
+      BoardPaper.mint => const Color(0xFFDDF5E6),
+      BoardPaper.sky => const Color(0xFFDDF0FB),
+      BoardPaper.lavender => const Color(0xFFECE4FA),
+      BoardPaper.bristolWhite => const Color(0xFFFFFFFF),
+      BoardPaper.bristolPink => const Color(0xFFFCE3EA),
+    };
 
 /// Rysuje kartkę na całym [size]. Linie o kroku [step] (> 0) przechodzą przez [origin], czyli róg pola gry [field].
 void paintBoardPaper(Canvas canvas, Size size, BoardPaper kind, Offset origin, double step, {Rect? field}) {
@@ -31,7 +41,31 @@ void paintBoardPaper(Canvas canvas, Size size, BoardPaper kind, Offset origin, d
     }
   }
 
+  // Gładka kartka: blade kratki tylko w polu gry, żeby było widać, ile jeszcze zostało do zdobycia.
+  void faintField() {
+    if (field != null) lines(field, step, Color.lerp(paperColor(kind), pencil, 0.2)!);
+  }
+
   switch (kind) {
+    case BoardPaper.cream || BoardPaper.mint || BoardPaper.sky || BoardPaper.lavender:
+      faintField();
+    case BoardPaper.bristolWhite || BoardPaper.bristolPink:
+      // Ziarno brystolu: drobne punkty w dwóch odcieniach, zawsze w tych samych miejscach.
+      final rnd = Random(5);
+      for (final tone in [Color.lerp(paperColor(kind), pencil, 0.13)!, Color.lerp(paperColor(kind), pencil, 0.07)!]) {
+        final grain = [
+          for (var k = 0; k < size.width * size.height / 90; k++)
+            Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height),
+        ];
+        canvas.drawPoints(
+            PointMode.points,
+            grain,
+            Paint()
+              ..color = tone
+              ..strokeCap = StrokeCap.round
+              ..strokeWidth = 1.5);
+      }
+      faintField();
     case BoardPaper.grid:
       lines(all, step, gridLine);
     case BoardPaper.lined:

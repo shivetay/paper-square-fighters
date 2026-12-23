@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show PictureRecorder;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -10,12 +11,14 @@ import 'package:paper_square_fighters/menu_screen.dart';
 import 'package:paper_square_fighters/training_screen.dart';
 import 'package:paper_square_fighters/game/board.dart';
 import 'package:paper_square_fighters/ui/avatars.dart';
+import 'package:paper_square_fighters/ui/board_paper.dart';
 import 'package:paper_square_fighters/ui/board_view.dart';
 import 'package:paper_square_fighters/ui/countdown.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
 import 'package:paper_square_fighters/ui/lobby_cards.dart';
 import 'package:paper_square_fighters/ui/painters.dart';
+import 'package:paper_square_fighters/ui/pens.dart';
 import 'package:paper_square_fighters/ui/tap_button.dart';
 
 void main() {
@@ -663,6 +666,53 @@ void main() {
       expect(r.inflate(2).contains(a.topLeft) && r.inflate(2).contains(a.bottomRight), isTrue, reason: '$a');
     });
 
+    test('każdy styl jest stały i nie wychodzi poza kratkę, także z grubością kreski', () {
+      const r = Rect.fromLTWH(10, 10, 20, 20);
+      for (final pen in CellPen.values) {
+        for (var seed = 0; seed < 300; seed++) {
+          Rect bounds() {
+            final d = cellDoodle(pen, r, seed);
+            final parts = [
+              if (d.stroke case final p?) p.getBounds().inflate(d.cap == StrokeCap.butt ? 0 : d.width / 2),
+              if (d.fill case final p?) p.getBounds(),
+            ];
+            return parts.reduce((a, b) => a.expandToInclude(b));
+          }
+
+          final b = bounds();
+          expect(bounds(), b);
+          expect(r.inflate(1).expandToInclude(b), r.inflate(1), reason: '$pen $seed: $b');
+        }
+      }
+    });
+
+    testWidgets('zajęta kratka każdego stylu jest wyraźna na każdej kartce', (tester) async {
+      await tester.runAsync(() async {
+        const cell = 20.0;
+        for (final paper in BoardPaper.values) {
+          for (final pen in CellPen.values) {
+            for (final ink in [inkA, inkB]) {
+              final rec = PictureRecorder();
+              final canvas = Canvas(rec)..drawRect(const Rect.fromLTWH(0, 0, cell, cell), Paint()..color = paperColor(paper));
+              cellDoodle(pen, const Rect.fromLTWH(0, 0, cell, cell), 3).paint(canvas, ink);
+              final image = await rec.endRecording().toImage(cell.toInt(), cell.toInt());
+              final px = (await image.toByteData())!;
+              var r = 0.0, b = 0.0;
+              for (var i = 0; i < px.lengthInBytes; i += 4) {
+                r += px.getUint8(i);
+                b += px.getUint8(i + 2);
+              }
+              const n = cell * cell * 255;
+              final bg = paperColor(paper);
+              // O ile średni kolor kratki przesuwa się w stronę tuszu względem pustej kartki.
+              final shift = ((b - r) / n - (bg.b - bg.r)) * (ink == inkA ? 1 : -1);
+              expect(shift, greaterThan(0.12), reason: '$paper $pen $ink');
+            }
+          }
+        }
+      });
+    });
+
     // Prawdziwe paski meczu: trening (TAP 150) i online (TAP 170), wynik resultSlotHeight. Na 812×300 online paski
     // zajmują więcej niż ekran i pole gry ma ujemną wysokość: malowanie musi się skończyć.
     for (final tap in [150.0, 170.0]) {
@@ -695,7 +745,12 @@ void main() {
       addTearDown(tester.view.reset);
       final board = Board();
       Widget view() =>
-          MaterialApp(home: BoardView(board: board, field: const EdgeInsets.only(top: 76, bottom: 226), me: playerB));
+          MaterialApp(home: BoardView(
+              board: board,
+              field: const EdgeInsets.only(top: 76, bottom: 226),
+              me: playerB,
+              myPen: CellPen.splat,
+              rivalPen: CellPen.dots));
       await tester.pumpWidget(view());
       board.cells[3] = playerA;
       board.cells[board.cells.length - 3] = playerB;
