@@ -234,7 +234,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
           action: IconButton(
             tooltip: 'Remove ${f.nick}',
             onPressed: () => _remove(f),
-            icon: InkIcon(Icons.close, color: palette.inkB),
+            icon: InkIcon(Icons.close, color: palette.danger),
           ),
         ),
       for (final f in all.sent)

@@ -21,6 +21,7 @@ import 'package:paper_square_fighters/ui/pens.dart';
 import 'package:paper_square_fighters/ui/surface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_friends.dart';
 import 'groups_test.dart' show FakeGroups;
 
 double _contrast(Color a, Color b) {
@@ -270,7 +271,7 @@ void main() {
     await open(SettingsScreen(host: TextEditingController(), profile: () => throw UnimplementedError()));
     expect(_inkOf(tester, find.text('Delete account', skipOffstage: false)), p.danger);
 
-    await open(GroupScreen(source: FakeGroups(), id: 'g1', match: (id, mode) => const SizedBox()));
+    await open(GroupScreen(source: FakeGroups(), friends: FakeFriends(), id: 'g1', match: (id, mode) => const SizedBox()));
     final kick = find.descendant(of: find.byTooltip('Remove Nick_ala'), matching: find.byType(InkIcon));
     await tester.scrollUntilVisible(kick, 100, scrollable: find.byType(Scrollable).first);
     expect(tester.widget<InkIcon>(kick).color, p.danger);
