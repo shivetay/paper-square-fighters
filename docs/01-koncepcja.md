@@ -169,7 +169,7 @@ Trzeci tryb, oparty na Momencie: te same progi ocen, siły, harmonogram, 30 s wa
 - **Mnożnik:** działa na siłę zwycięzcy, czyli na to, jak daleko idzie czubek; piramida pod nim jak w Momencie. Przy tej samej ocenie najpierw −1 siły, potem mnożnik. Bonus za falstart bez mnożnika.
 - **Moment Finałowy:** bez własnego x2.
 - **Plansza:** A3, 19 × 26 kratek. Wzrost co 0,3 s zamiast 0,6 s.
-- **Ekran:** przy przycisku TAP mnożnik następnego PERFECT gracza, przy awatarze rywala jego mnożnik.
+- **Ekran:** przy przycisku TAP mnożnik następnego PERFECT gracza, przy awatarze rywala jego mnożnik. Od drugiego PERFECT w serii nad planszą błyska „COMBO ×2!”, a kartonik z mnożnikiem zostaje na ekranie do końca serii.
 - **Ranking:** tablica `combo_points` (3/1/0 punktów, osobna od Momentu i Szału). Mecze z botem nie wpływają na ranking.
 
 ## Czego świadomie nie robimy

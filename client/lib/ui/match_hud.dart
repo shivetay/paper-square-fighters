@@ -475,6 +475,8 @@ class MatchBottomBar extends StatefulWidget {
     required this.chat,
     this.emotes = defaultEmotes,
     this.onSend,
+    this.combo = 1,
+    this.nextCombo = 1,
     required this.action,
     required this.actionSize,
   });
@@ -484,6 +486,10 @@ class MatchBottomBar extends StatefulWidget {
   final ChatController chat;
   final List<Emote> emotes;
   final ValueChanged<Emote>? onSend;
+
+  /// Combo: mnożnik ostatniego PERFECTA gracza (1 = combo nie trwa) i mnożnik następnego.
+  final int combo;
+  final int nextCombo;
   final Widget action;
   final double actionSize;
 
@@ -496,31 +502,51 @@ class _MatchBottomBarState extends State<MatchBottomBar> {
 
   @override
   Widget build(BuildContext context) {
-    final MatchBottomBar(:result, :avatar, :chat, :emotes, :onSend, :action, :actionSize) = widget;
+    final MatchBottomBar(:result, :avatar, :chat, :emotes, :onSend, :combo, :nextCombo, :action, :actionSize) = widget;
     return Column(
       children: [
         Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: result)),
         SizedBox(
           key: _row,
           height: actionSize + 8,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 4, 18),
-                child: PlayerBadge(avatar: DoodleAvatar(index: avatar, size: 52), ink: inkA, label: 'You', chat: chat),
+          child: Stack(clipBehavior: Clip.none, children: [
+            // Wolne miejsce nad awatarem, obok pola TAP. Pod wierszem, więc dymek wiadomości go zasłania.
+            if (combo > 1)
+              Positioned(
+                left: 16,
+                right: actionSize + 16,
+                top: 0,
+                bottom: 18 + 52 + 4,
+                child: IgnorePointer(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: ComboCard(multiplier: combo, next: nextCombo),
+                  ),
+                ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 20),
-                child: QuickChatButton(chat: chat, emotes: emotes, above: _row, onSend: onSend),
+            Positioned.fill(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 4, 18),
+                    child:
+                        PlayerBadge(avatar: DoodleAvatar(index: avatar, size: 52), ink: inkA, label: 'You', chat: chat),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 20),
+                    child: QuickChatButton(chat: chat, emotes: emotes, above: _row, onSend: onSend),
+                  ),
+                  const Spacer(),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12, bottom: 8),
+                    child: SizedBox(width: actionSize, height: actionSize, child: Center(child: action)),
+                  ),
+                ],
               ),
-              const Spacer(),
-              Padding(
-                padding: const EdgeInsets.only(right: 12, bottom: 8),
-                child: SizedBox(width: actionSize, height: actionSize, child: Center(child: action)),
-              ),
-            ],
-          ),
+            ),
+          ]),
         ),
       ],
     );

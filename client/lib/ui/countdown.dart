@@ -1,4 +1,5 @@
-// Odliczanie przed walką: cyfry 3, 2, 1 „pisane” długopisem na oczach gracza, potem czerwone „START!”.
+// Krótkie napisy nad planszą: odliczanie 3, 2, 1 „pisane” długopisem na oczach gracza, czerwone „START!”
+// i „COMBO ×4!” po udanym combo.
 
 import 'dart:math';
 
@@ -9,6 +10,9 @@ import 'painters.dart';
 
 /// Jak długo „START!” zostaje na planszy po starcie walki.
 const startShowMs = 700;
+
+/// Jak długo „COMBO ×4!” zostaje na planszy.
+const comboShowMs = 900;
 
 /// Odliczanie nad planszą. Nie przechwytuje dotyku.
 /// [leftMs]: ile ms zostało do startu walki (w trakcie odliczania).
@@ -30,20 +34,37 @@ class DoodleCountdown extends StatelessWidget {
       return _overlay('$digit', _DigitPainter(digit, t));
     }
     if (since != null && since >= 0 && since < startShowMs) {
-      return _overlay('Start', _StartPainter(since / startShowMs));
+      return _overlay('Start', _FlashPainter('START!', since / startShowMs, ink: inkB, maxFont: 96));
     }
     return const SizedBox.shrink();
   }
-
-  Widget _overlay(String label, CustomPainter painter) => IgnorePointer(
-        child: Semantics(
-          liveRegion: true,
-          label: label,
-          excludeSemantics: true,
-          child: CustomPaint(painter: painter, size: Size.infinite),
-        ),
-      );
 }
+
+/// Błysk „COMBO ×4!” nad planszą po PERFEKCIE z mnożnikiem. Nie przechwytuje dotyku.
+/// [sinceMs]: ile ms minęło od rozstrzygnięcia Momentu; null = nie było combo.
+class ComboFlash extends StatelessWidget {
+  const ComboFlash({super.key, required this.multiplier, required this.sinceMs});
+
+  final int multiplier;
+  final int? sinceMs;
+
+  @override
+  Widget build(BuildContext context) {
+    final since = sinceMs;
+    if (multiplier <= 1 || since == null || since < 0 || since >= comboShowMs) return const SizedBox.shrink();
+    return _overlay('Combo ×$multiplier',
+        _FlashPainter('COMBO ×$multiplier!', since / comboShowMs, ink: inkA, maxFont: 72));
+  }
+}
+
+Widget _overlay(String label, CustomPainter painter) => IgnorePointer(
+      child: Semantics(
+        liveRegion: true,
+        label: label,
+        excludeSemantics: true,
+        child: CustomPaint(painter: painter, size: Size.infinite),
+      ),
+    );
 
 /// Cyfry w układzie 100×140: pojedyncze pociągnięcia jak pisane ręką.
 Path _digitPath(int digit) => switch (digit) {
@@ -113,11 +134,16 @@ class _DigitPainter extends CustomPainter {
   bool shouldRepaint(_DigitPainter old) => old.digit != digit || old.t != t;
 }
 
-class _StartPainter extends CustomPainter {
-  const _StartPainter(this.t);
+/// Napis na wydartej kartce, który wskakuje, dostaje falistą kreskę i znika.
+class _FlashPainter extends CustomPainter {
+  const _FlashPainter(this.label, this.t, {required this.ink, required this.maxFont});
 
-  /// 0 = start walki, 1 = koniec pokazywania „START!”.
+  final String label;
+
+  /// 0 = napis się pojawia, 1 = koniec pokazywania.
   final double t;
+  final Color ink;
+  final double maxFont;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -125,8 +151,9 @@ class _StartPainter extends CustomPainter {
     final pop = 1.35 - 0.35 * (t / 0.2).clamp(0.0, 1.0); // wskakuje lekko powiększone
     final text = TextPainter(
       text: TextSpan(
-        text: 'START!',
-        style: hand(min(size.width * 0.22, 96), color: inkB),
+        text: label,
+        // Szerokość napisu rośnie z liczbą znaków, więc dłuższy ma mniejsze pismo.
+        style: hand(min(size.width * 1.32 / label.length, maxFont), color: ink),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -154,10 +181,10 @@ class _StartPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 4
           ..strokeCap = StrokeCap.round
-          ..color = inkB);
+          ..color = ink);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_StartPainter old) => old.t != t;
+  bool shouldRepaint(_FlashPainter old) => old.t != t || old.label != label;
 }
