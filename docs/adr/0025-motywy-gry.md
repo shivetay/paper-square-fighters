@@ -27,7 +27,8 @@ kolory graczy, ale tylko w ramach motywu, który wybiera gracz.
   awatara, wypełnienie, kreska, duży napis i ikona. Widgety nie pytają o motyw. Faktury powstają raz, ze stałego
   ziarna, i są w pamięci.
 - **Kolory graczy:** gracz jest zawsze niebieski. Rywal jest czerwony w Notebook, Chalkboard i Wood, a w Brick wall
-  żółty, bo czerwień zlewała się z cegłą. Na tablicy to błękitna i koralowa kreda.
+  żółty, bo czerwień zlewała się z cegłą. Na tablicy to błękitna i koralowa kreda. Na cegle akcje usuwania (konto, gracz
+  z grupy) są pomarańczowe, żeby nie myliły się z żółtym rywalem.
 - **Plansza na cegle:** pole gry ma ciemniejszą łatę, żeby fugi nie myliły się z kratką.
 - **Kontrast:** tekst ma co najmniej 4,5:1 do tła w każdym motywie. Test pilnuje tego w każdym motywie.
 - **Kartki:** działają tylko w motywie Notebook. Wybrana kartka jest pamiętana, więc po powrocie do Notebooka wraca.
