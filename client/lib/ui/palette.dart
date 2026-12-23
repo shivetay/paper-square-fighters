@@ -123,9 +123,31 @@ const _chalkboard = GamePalette(
   frame: 5,
 );
 
+const _wood = GamePalette(
+  theme: GameTheme.wood,
+  paper: Color(0xFFF6E3BF), // jaśniejsze niż deski, żeby ramki i kartki się od nich odcinały
+  inkA: Color(0xFF0C389B),
+  inkB: Color(0xFF8A0F0F),
+  text: Color(0xFF2B1808),
+  pencil: Color(0xFF553417),
+  marker: Color(0xFFF4CE55),
+  onMarker: Color(0xFF0C389B),
+  highlight: Color(0x99F4CE55),
+  gridLine: Color(0x52693C14),
+  marginLine: Color(0x668A3A1E),
+  tornEdge: Color(0x59553417),
+  tapYellow: Color(0xFFF9D548),
+  tapGreen: Color(0xFF2B8A3E),
+  tapIdle: Color(0xFF8B7355),
+  gold: Color(0xFFA84300),
+  combo4: (ink: Color(0xFF5B1A93), fill: Color(0xFFF6E3BF)),
+  combo8: (ink: Color(0xFF7A3600), fill: Color(0xFFF4CE55)),
+);
+
 GamePalette paletteOf(GameTheme theme) => switch (theme) {
       GameTheme.notebook => _notebook,
       GameTheme.chalkboard => _chalkboard,
+      GameTheme.wood => _wood,
     };
 
 final _themes = {

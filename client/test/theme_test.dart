@@ -13,12 +13,41 @@ import 'package:paper_square_fighters/settings_screen.dart';
 import 'package:paper_square_fighters/ui/avatars.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
 import 'package:paper_square_fighters/ui/palette.dart';
+import 'package:paper_square_fighters/ui/pens.dart';
 import 'package:paper_square_fighters/ui/surface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 double _contrast(Color a, Color b) {
   final (x, y) = (a.computeLuminance(), b.computeLuminance());
   return (max(x, y) + 0.05) / (min(x, y) + 0.05);
+}
+
+/// Obraz jako RGBA.
+Future<Uint8List> _pixels(int w, int h, void Function(Canvas) paint) async {
+  final rec = PictureRecorder();
+  paint(Canvas(rec));
+  final image = await rec.endRecording().toImage(w, h);
+  return (await image.toByteData())!.buffer.asUint8List();
+}
+
+/// Tło motywu na ekranie 390×844 bez ramy: osobno kolory powierzchni i szczelin między deskami.
+Future<({List<Color> surface, List<Color> seams})> _background(GamePalette p) async {
+  const size = Size(390, 844);
+  final px = await _pixels(390, 844, (c) => paintSurface(c, size, p));
+  final seamRows = p.theme == GameTheme.wood
+      ? {for (final y in plankSeams(size.height)) ...[y.floor(), (y + seamWidth).ceil() - 1]}
+      : const <int>{};
+  List<Color> sorted(bool Function(int y) row) {
+    final colors = <Color>{
+      for (var y = 8; y < 836; y++)
+        if (row(y))
+          for (var x = 8; x < 382; x++)
+            Color.fromARGB(255, px[(y * 390 + x) * 4], px[(y * 390 + x) * 4 + 1], px[(y * 390 + x) * 4 + 2]),
+    };
+    return colors.toList()..sort((a, b) => a.computeLuminance().compareTo(b.computeLuminance()));
+  }
+
+  return (surface: sorted((y) => !seamRows.contains(y)), seams: sorted(seamRows.contains));
 }
 
 void main() {
@@ -32,26 +61,16 @@ void main() {
 
     testWidgets('${theme.label}: tekst ma kontrast 4,5:1 także na najjaśniejszej i najciemniejszej smudze tła',
         (tester) async {
-      final backgrounds = await tester.runAsync(() async {
-        const size = Size(390, 844);
-        final rec = PictureRecorder();
-        paintSurface(Canvas(rec), size, p);
-        final image = await rec.endRecording().toImage(390, 844);
-        final px = (await image.toByteData())!;
-        final colors = <Color>{};
-        for (var y = 8; y < 836; y++) {
-          for (var x = 8; x < 382; x++) {
-            final i = (y * 390 + x) * 4;
-            colors.add(Color.fromARGB(255, px.getUint8(i), px.getUint8(i + 1), px.getUint8(i + 2)));
-          }
-        }
-        final sorted = colors.toList()
-          ..sort((a, b) => a.computeLuminance().compareTo(b.computeLuminance()));
-        return [sorted.first, sorted.last, p.paper];
-      });
-      for (final bg in backgrounds!) {
+      final bg = (await tester.runAsync(() => _background(p)))!;
+      // Szczelina między deskami jest cieńsza niż kreska litery, więc wystarcza na niej 3:1 (próg grafiki w WCAG).
+      for (final (bg, min) in [
+        (bg.surface.first, 4.5),
+        (bg.surface.last, 4.5),
+        (p.paper, 4.5),
+        if (bg.seams.isNotEmpty) (bg.seams.first, 3.0),
+      ]) {
         for (final (name, color) in [('inkA', p.inkA), ('inkB', p.inkB), ('pencil', p.pencil), ('text', p.text)]) {
-          expect(_contrast(Color.alphaBlend(color, bg), bg), greaterThanOrEqualTo(4.5), reason: '$name na $bg');
+          expect(_contrast(Color.alphaBlend(color, bg), bg), greaterThanOrEqualTo(min), reason: '$name na $bg');
         }
       }
     });
@@ -75,6 +94,40 @@ void main() {
       expect(p.inkB.r - p.inkB.b, greaterThan(0.3));
     });
   }
+
+  test('szczeliny między deskami są cienkie i rzadkie', () {
+    expect(seamWidth, lessThanOrEqualTo(1.5));
+    final seams = plankSeams(844);
+    expect(seams.length, inInclusiveRange(7, 9));
+  });
+
+  testWidgets('deski: każdy styl kratki obu graczy odcina się od najjaśniejszego i najciemniejszego miejsca', (tester) async {
+    await tester.runAsync(() async {
+      final p = paletteOf(GameTheme.wood);
+      final surface = (await _background(p)).surface;
+      for (final bg in [surface.first, surface.last]) {
+        for (final pen in CellPen.values) {
+          // Średni kolor kratki: tak widać ją z daleka, przy szybkiej grze.
+          Future<(double, double, double)> cell(Color ink) async {
+            const r = Rect.fromLTWH(0, 0, 20, 20);
+            final px = await _pixels(20, 20, (c) {
+              c.drawRect(r, Paint()..color = bg);
+              cellDoodle(pen, r, 3).paint(c, ink);
+            });
+            double avg(int channel) => [for (var i = channel; i < px.length; i += 4) px[i]].reduce((a, b) => a + b) / 400 / 255;
+            return (avg(0), avg(1), avg(2));
+          }
+
+          final (mine, rival) = (await cell(p.inkA), await cell(p.inkB));
+          for (final (name, c) in [('gracz', mine), ('rywal', rival)]) {
+            final far = sqrt(pow(c.$1 - bg.r, 2) + pow(c.$2 - bg.g, 2) + pow(c.$3 - bg.b, 2));
+            expect(far, greaterThan(0.2), reason: '$pen $name na $bg');
+          }
+          expect((mine.$3 - mine.$1) - (rival.$3 - rival.$1), greaterThan(0.2), reason: '$pen: gracz i rywal na $bg');
+        }
+      }
+    });
+  });
 
   testWidgets('zmiana motywu przerysowuje otwarty ekran i menu pod nim, a powrót przywraca zeszyt', (tester) async {
     await tester.pumpWidget(const PaperSquareFightersApp());

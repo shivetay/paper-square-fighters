@@ -8,6 +8,7 @@ import 'emotes.dart';
 import 'notebook.dart';
 import 'palette.dart';
 import 'pens.dart';
+import 'surface.dart';
 
 /// Przy „Boards” w sklepie i profilu, gdy gracz ma inny motyw niż zeszyt.
 const boardThemeNote = 'Boards show in the Notebook theme only. Your pick is saved.';
@@ -146,7 +147,7 @@ class _BoardSamplePainter extends CustomPainter {
     final all = Offset.zero & size;
     canvas.clipRect(all);
     final cell = size.width / 5;
-    canvas.drawRect(all, Paint()..color = palette.paper);
+    paintSwatch(canvas, size, palette);
     paintBoardPaper(canvas, size, kind, Offset.zero, cell, palette: palette, field: all);
     for (final (x, y, mine) in const [
       (1, 0, false), (2, 0, false), (3, 0, false), (2, 1, false), //

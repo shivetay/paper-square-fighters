@@ -86,7 +86,8 @@ enum CellPen {
 /// Motyw całej gry: tło i kolory wszystkich ekranów. Widzi go tylko jego właściciel.
 enum GameTheme {
   notebook('Notebook', free: true),
-  chalkboard('Chalkboard');
+  chalkboard('Chalkboard'),
+  wood('Wood');
 
   const GameTheme(this.label, {this.free = false});
 

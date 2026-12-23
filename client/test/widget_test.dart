@@ -693,7 +693,9 @@ void main() {
         const cell = 20.0;
         final boards = [
           for (final b in BoardPaper.values) ('$b', paperColor(b), _notebook),
-          for (final t in GameTheme.values) ('$t', paletteOf(t).paper, paletteOf(t)),
+          // Deski mają własny test w theme_test.dart: na żółtym drewnie czerwień widać po jasności, nie po odcieniu.
+          for (final t in GameTheme.values)
+            if (t != GameTheme.wood) ('$t', paletteOf(t).paper, paletteOf(t)),
         ];
         for (final (name, bg, palette) in boards) {
           for (final pen in CellPen.values) {

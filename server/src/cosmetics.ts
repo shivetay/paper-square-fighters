@@ -27,7 +27,7 @@ const PAID_PENS = ['splat', 'highlighter', 'crayon', 'dots', 'crosses', 'spiral'
 
 /** Motyw całej gry. Tak jak kartkę widzi go tylko właściciel, więc nie trafia do MatchLook. */
 const FREE_THEME = 'notebook';
-const PAID_THEMES = ['chalkboard'];
+const PAID_THEMES = ['chalkboard', 'wood'];
 
 /** Storage gracza (znika razem z kontem), bez odczytu i zapisu dla klienta. */
 const COLLECTION = 'cosmetics';
