@@ -12,6 +12,7 @@ import 'feedback/settings.dart';
 import 'game/frenzy.dart';
 import 'groups_screen.dart';
 import 'net/account.dart';
+import 'net/cosmetics.dart';
 import 'net/device_id.dart';
 import 'net/energy.dart';
 import 'net/google_token.dart';
@@ -22,6 +23,7 @@ import 'online_screen.dart';
 import 'profile_screen.dart';
 import 'ranking_screen.dart';
 import 'settings_screen.dart';
+import 'shop_screen.dart';
 import 'training_screen.dart';
 import 'ui/avatars.dart';
 import 'ui/energy.dart';
@@ -43,12 +45,12 @@ String defaultHost() {
 const botSigmaMs = {'easy': 140.0, 'normal': 70.0, 'hard': 35.0};
 
 /// Źródła danych z serwera dla menu i ekranów, które z niego się otwierają.
-typedef MenuSources = (RankingSource, ProfileSource, GroupsSource, EnergySource);
+typedef MenuSources = (RankingSource, ProfileSource, GroupsSource, EnergySource, CosmeticsSource);
 
-/// Ranking, profil, grupy i energia z serwera [host], na jednej sesji konta urządzenia.
+/// Ranking, profil, grupy, energia i kosmetyki z serwera [host], na jednej sesji konta urządzenia.
 MenuSources nakamaSources(String host) {
   final api = NakamaApi(host, appDeviceId.get);
-  return (NakamaRanking(api), NakamaProfile(api), NakamaGroups(api), NakamaEnergy(api));
+  return (NakamaRanking(api), NakamaProfile(api), NakamaGroups(api), NakamaEnergy(api), NakamaCosmetics(api));
 }
 
 class MenuScreen extends StatefulWidget {
@@ -176,7 +178,8 @@ class _MenuScreenState extends State<MenuScreen> {
                   mode: _mode,
                   onRanking: () => _open(RankingScreen(source: _current().$1, mode: _mode)),
                   avatar: _avatar,
-                  onAvatar: () => _open(ProfileScreen(source: _current().$2, googleToken: appGoogleToken)),
+                  onAvatar: () => _open(ProfileScreen(
+                      source: _current().$2, cosmetics: _current().$5, googleToken: appGoogleToken)),
                   energy: _showEnergy ? EnergyBadge(energy: _energy, onTap: _openEnergy) : null,
                   onSettings: () => _open(SettingsScreen(host: _host, profile: () => _current().$2)),
                 ),
@@ -229,6 +232,12 @@ class _MenuScreenState extends State<MenuScreen> {
                             label: 'Groups',
                             seed: 29,
                             onPressed: () => _open(GroupsScreen(source: _current().$3, mode: _mode, match: _tournamentMatch)),
+                          ),
+                          const SizedBox(height: 14),
+                          InkButton(
+                            label: 'Shop',
+                            seed: 31,
+                            onPressed: () => _open(ShopScreen(profile: _current().$2, cosmetics: _current().$5)),
                           ),
                         ],
                       ),

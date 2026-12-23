@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   afterAuthenticateDevice,
-  AVATAR_COUNT,
   beforeAuthenticateDevice,
   NICK_COOLDOWN_MS,
   nickProblem,
@@ -14,6 +13,7 @@ import {
   rpcGetProfile,
   rpcUpdateProfile,
 } from '../src/profile';
+import { AVATAR_COUNT } from '../src/cosmetics';
 import { PAIR_COLLECTION } from '../src/ranking';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -142,11 +142,11 @@ test('historia zmiany nicku jest ukryta przed klientami', () => {
 
 test('awatar: tylko numer z listy', () => {
   const f = fake([user('a', 'Anna')]);
-  assert.equal(f.update('a', { avatar: AVATAR_COUNT - 1 }).avatar, AVATAR_COUNT - 1);
+  assert.equal(f.update('a', { avatar: 3 }).avatar, 3);
   for (const bad of [-1, AVATAR_COUNT, 1.5, '1', null, 'http://x']) {
     assert.deepEqual(f.update('a', { avatar: bad }), { error: 'invalid' }, String(bad));
   }
-  assert.equal(f.users[0].avatarUrl, `avatar:${AVATAR_COUNT - 1}`);
+  assert.equal(f.users[0].avatarUrl, 'avatar:3');
 });
 
 test('profil: awatar null, dopóki gracz go nie wybrał; zły JSON to błąd invalid', () => {

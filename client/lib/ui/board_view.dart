@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../game/board.dart';
+import '../net/cosmetics.dart';
+import 'board_paper.dart';
 import 'notebook.dart';
 import 'painters.dart';
 
@@ -80,7 +82,14 @@ class BoardAnimations {
 /// Plansza na całym dostępnym miejscu. [field]: odstępy pola gry od krawędzi (paski u góry i u dołu);
 /// kratka zeszytu ciągnie się także pod paskami. [dim] przygasza kratki w trakcie Momentu.
 class BoardView extends StatefulWidget {
-  const BoardView({super.key, required this.board, this.me = playerA, this.field = EdgeInsets.zero, this.dim = 1});
+  const BoardView({
+    super.key,
+    required this.board,
+    this.me = playerA,
+    this.field = EdgeInsets.zero,
+    this.dim = 1,
+    this.paper = BoardPaper.grid,
+  });
 
   final Board board;
 
@@ -88,6 +97,7 @@ class BoardView extends StatefulWidget {
   final int me;
   final EdgeInsets field;
   final double dim;
+  final BoardPaper paper;
 
   @override
   State<BoardView> createState() => _BoardViewState();
@@ -116,7 +126,7 @@ class _BoardViewState extends State<BoardView> with SingleTickerProviderStateMix
     final now = _now();
     _anims.sync(widget.board, now);
     if (_anims.anims.isNotEmpty && !_ticker.isActive) _ticker.start();
-    return CustomPaint(
+    final doodles = CustomPaint(
       size: Size.infinite,
       painter: BoardDoodlePainter(
         board: widget.board,
@@ -128,7 +138,43 @@ class _BoardViewState extends State<BoardView> with SingleTickerProviderStateMix
         hatches: _hatches,
       ),
     );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Kartka się nie zmienia, więc nie rysuje się co klatkę razem z kratkami.
+        RepaintBoundary(
+          child: CustomPaint(painter: _PaperPainter(widget.paper, widget.board.w, widget.board.h, widget.field)),
+        ),
+        doodles,
+      ],
+    );
   }
+}
+
+/// Kartka pod planszą, zgrana z jej kratkami.
+class _PaperPainter extends CustomPainter {
+  const _PaperPainter(this.paper, this.w, this.h, this.field);
+
+  final BoardPaper paper;
+  final int w;
+  final int h;
+  final EdgeInsets field;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = boardGeometry(field.deflateRect(Offset.zero & size), w, h);
+    canvas.clipRect(Offset.zero & size);
+    // Paski zajmują cały ekran (np. telefon w poziomie): sama kartka, bez pola gry. Krok 0 zapętliłby linie.
+    if (g.cell < 1) {
+      paintBoardPaper(canvas, size, paper, Offset.zero, gridStep);
+    } else {
+      paintBoardPaper(canvas, size, paper, g.field.topLeft, g.cell, field: g.field);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PaperPainter old) =>
+      old.paper != paper || old.w != w || old.h != h || old.field != field;
 }
 
 /// Obrys i kreskowanie kratek liczone raz dla danego rozmiaru pola, a nie co klatkę.
@@ -199,14 +245,8 @@ class BoardDoodlePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final g = boardGeometry(field.deflateRect(Offset.zero & size), board.w, board.h);
     final f = g.field, cell = g.cell;
-    if (cell < 1) {
-      // Paski zajmują cały ekran (np. telefon w poziomie): sama kartka, bez pola gry. Krok 0 zapętliłby kratkę.
-      _notebook(canvas, size, Offset.zero, gridStep);
-      return;
-    }
+    if (cell < 1) return; // nie ma miejsca na pole gry
 
-    // Kratka zeszytu przez cały ekran, zgrana z kratkami planszy.
-    _notebook(canvas, size, f.topLeft, cell);
     // Pole gry obwiedzione ołówkiem.
     canvas.drawPath(
         wobblyRect(f.inflate(2), 77, amp: 1.6),
@@ -289,19 +329,6 @@ class BoardDoodlePainter extends CustomPainter {
       k == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
     }
     return path..close();
-  }
-
-  /// Kratka zeszytu o kroku [step] (> 0) przez cały ekran, przechodząca przez punkt [origin].
-  static void _notebook(Canvas canvas, Size size, Offset origin, double step) {
-    final grid = Paint()
-      ..color = gridLine
-      ..strokeWidth = 1;
-    for (var x = origin.dx - (origin.dx / step).floor() * step; x <= size.width; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-    }
-    for (var y = origin.dy - (origin.dy / step).floor() * step; y <= size.height; y += step) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
   }
 
   @override

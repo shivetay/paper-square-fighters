@@ -8,15 +8,18 @@ import 'package:flutter/scheduler.dart';
 
 import 'ads/ad_banner.dart';
 import 'feedback/game_feedback.dart';
+import 'feedback/settings.dart';
 import 'game/board.dart';
 import 'game/combo.dart' show comboBoard;
 import 'game/moment.dart' show Grade, TapResult, describeMoment;
 import 'net/account.dart';
+import 'net/cosmetics.dart';
 import 'net/device_id.dart';
 import 'net/energy.dart';
 import 'net/nakama_service.dart';
 import 'net/ranking.dart';
 import 'ui/avatars.dart';
+import 'ui/board_paper.dart';
 import 'ui/board_view.dart';
 import 'ui/countdown.dart';
 import 'ui/energy.dart';
@@ -95,8 +98,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   bool get _frenzy => widget.mode == GameMode.frenzy;
   bool get _fighting => phase == 'fight' || phase == 'overtime';
 
-  // Wiadomości widzi na razie tylko gracz: wysyłanie do rywala wymaga opcode'u na serwerze (osobna zmiana).
   final _myChat = ChatController();
+  final _rivalChat = ChatController();
+  int _rivalAvatarIndex = 0; // z PHASE; numer spoza listy (nowsza wersja gry) to domyślny
 
   @override
   void initState() {
@@ -202,12 +206,19 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
           final sides = (b['sides'] as Map?)?.cast<String, dynamic>() ?? {};
           if (sides.containsKey(net.userId)) me = (sides[net.userId] as num).toInt();
           vsBot = sides.containsKey('bot');
+          for (final MapEntry(:key, :value) in ((b['avatars'] as Map?) ?? const {}).entries) {
+            final index = (value as num).toInt();
+            if (key != net.userId) _rivalAvatarIndex = index >= 0 && index < avatarCount ? index : 0;
+          }
           status = '';
         case Op.stateDelta:
           for (final c in (b['changes'] as List).cast<List<dynamic>>()) {
             board.setCell((c[0] as num).toInt(), (c[1] as num).toInt(), (c[2] as num).toInt());
           }
           scores = (b['scores'] as List).map((e) => (e as num).toInt()).toList();
+        case Op.emote:
+          final e = Emote.values.asNameMap()[b['emote']]; // nieznana: rywal ma nowszą wersję gry
+          if (e != null) _rivalChat.show(e);
         case Op.moment:
           moment = _Moment((b['id'] as num).toInt(), (b['startAt'] as num).toInt(), (b['perfectAt'] as num).toInt(),
               (b['power'] as num?)?.toInt() ?? 1);
@@ -237,10 +248,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     });
   }
 
-  /// Awatar rywala. Etap 2: awatar z jego profilu w Nakamie. Do tego czasu rywal ma domyślny,
-  /// a bot z serwera neutralną twarz (serwer nie podaje poziomu bota).
+  /// Awatar rywala z jego profilu; bot z serwera ma neutralną twarz (serwer nie podaje poziomu bota).
   Widget _rivalAvatar(double size) =>
-      vsBot ? BotAvatar(face: BotFace.neutral, size: size) : DoodleAvatar(index: 0, size: size, ink: inkB);
+      vsBot ? BotAvatar(face: BotFace.neutral, size: size) : DoodleAvatar(index: _rivalAvatarIndex, size: size, ink: inkB);
 
   Future<void> _showResult(MatchOutcome result, String reason, String? points) async {
     if (!mounted) return;
@@ -330,6 +340,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     _ticker.dispose();
     _resultCard?.cancel();
     _myChat.dispose();
+    _rivalChat.dispose();
     _sub?.cancel();
     net.leave().whenComplete(net.close).ignore();
     super.dispose();
@@ -358,7 +369,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     final theirs = scores[me == playerA ? 1 : 0];
     final end = outcome == null ? null : matchOutcomeTitle[outcome]!;
     return Scaffold(
-      backgroundColor: paper,
+      backgroundColor: paperColor(gameSettings.cosmetics.board),
       body: Stack(children: [
         SafeArea(
           child: MatchLayout(
@@ -368,12 +379,14 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               label: label,
               rivalAvatar: _rivalAvatar(52),
               rivalName: vsBot ? 'Bot' : 'Opponent',
+              rivalChat: _rivalChat,
               rivalCombo: _rivalCombo,
             ),
             board: (field) => BoardView(
               board: board,
               me: me,
               field: field,
+              paper: gameSettings.cosmetics.board,
               dim: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
             ),
             overlay: Stack(fit: StackFit.expand, children: [
@@ -389,6 +402,8 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
                   style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
               avatar: widget.avatar,
               chat: _myChat,
+              emotes: gameSettings.cosmetics.emotes,
+              onSend: net.emote,
               combo: _combo,
               nextCombo: _myCombo,
               actionSize: 170,

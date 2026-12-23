@@ -30,3 +30,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0019 | [Tryb Combo: serie PERFECT z mnożnikiem, plansza A3 tylko w tym trybie](0019-tryb-combo.md) | przyjęty | 2026-12-22 |
 | 0020 | [Szał wypełnia kartkę, potem przepycha szpicę](0020-szal-wypelnianie-i-szpica.md) | przyjęty | 2026-12-22 |
 | 0021 | [Wymuszona aktualizacja z Google Play](0021-wymuszona-aktualizacja.md) | przyjęty | 2026-12-23 |
+| 0022 | [Sklep z kosmetykami: awatary, emotki i kartki](0022-sklep-z-kosmetykami.md) | przyjęty | 2026-12-23 |

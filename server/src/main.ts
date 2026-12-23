@@ -1,5 +1,6 @@
 // Punkt wejścia modułu Nakamy.
 // Nakama (JS) wymaga, by każdy rejestrowany handler był nazwaną funkcją najwyższego poziomu.
+import { rpcGetCosmetics, rpcUpdateCosmetics } from './cosmetics';
 import { beforeMatchmakerAdd, rpcGetEnergy } from './energy';
 import { FRENZY_BOT_TAPS_PER_S } from './frenzy';
 import { rpcLinkGoogle, rpcSwitchToGoogle } from './google';
@@ -113,6 +114,8 @@ function InitModule(
   initializer.registerRpc('update_profile', rpcUpdateProfile);
   initializer.registerRpc('delete_account', rpcDeleteAccount);
   initializer.registerRpc('get_nicks', rpcGetNicks);
+  initializer.registerRpc('get_cosmetics', rpcGetCosmetics);
+  initializer.registerRpc('update_cosmetics', rpcUpdateCosmetics);
   initializer.registerRpc('link_google', rpcLinkGoogle);
   initializer.registerRpc('switch_to_google', rpcSwitchToGoogle);
   initializer.registerRpc('list_groups', rpcListGroups);

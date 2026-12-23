@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:paper_square_fighters/net/account.dart';
+import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart';
 import 'package:paper_square_fighters/net/ranking.dart';
 import 'package:paper_square_fighters/net/server_endpoint.dart';
@@ -30,8 +31,18 @@ Future<void> main(List<String> args) async {
   _check(await _refusal(b, 'kurwa_1') == NickError.profanity, 'filtr wulgaryzmów');
   _check(await _refusal(b, 'a b') == NickError.invalid, 'niedozwolone znaki');
   _check(await _refusal(a, 'InnyNick') == NickError.cooldown, 'druga zmiana przed upływem 7 dni');
-  await a.setAvatar(5);
-  _check((await a.load()).avatar == 5, 'zapis awatara');
+  await a.setAvatar(3);
+  _check((await a.load()).avatar == 3, 'zapis awatara');
+
+  // Kosmetyki (ADR 0022): wybór tylko z darmowych i posiadanych, a posiadania klient sobie nie dopisze.
+  final looks = NakamaCosmetics(apiA);
+  final fresh = await looks.load();
+  _check(fresh.owned.isEmpty && fresh.sameChoice(const Cosmetics()), 'nowy gracz ma darmowe kosmetyki');
+  await looks.save(fresh.withEmote(Emote.fast));
+  _check((await looks.load()).emotes.last == Emote.fast, 'zapis wyboru emotek');
+  _check(await _refused(() => a.setAvatar(8)), 'płatny awatar bez zakupu odrzucony');
+  _check(await _refused(() => looks.save(fresh.withEmote(Emote.wave))), 'płatna emotka bez zakupu odrzucona');
+  _check(await _refused(() => looks.save(fresh.withBoard(BoardPaper.lined))), 'płatna kartka bez zakupu odrzucona');
 
   // Wbudowane API Nakamy omija filtr i czyszczenie danych, więc serwer musi je odrzucać.
   final token = 'Bearer ${(await apiA.session()).token}';
@@ -40,6 +51,15 @@ Future<void> main(List<String> args) async {
       'zapis konta z pominięciem RPC odrzucony');
   _check(await _status(host, 'DELETE', '/v2/account', token) >= 400, 'usunięcie konta z pominięciem RPC odrzucone');
   _check((await a.load()).nick == nick, 'nick i konto bez zmian');
+  _check(
+      await _status(host, 'PUT', '/v2/storage', token, {
+            'objects': [
+              {'collection': 'cosmetics', 'key': 'owned', 'value': '{"items":["avatar:8"]}'}
+            ]
+          }) >=
+          400,
+      'dopisanie sobie kosmetyku w storage odrzucone');
+  _check((await looks.load()).owned.isEmpty, 'posiadane rzeczy bez zmian');
   for (final (path, body) in [
     ('email', {'email': 'a@example.com', 'password': 'haslo12345'}),
     ('custom', {'id': 'custom-1234567890'}),
@@ -86,6 +106,17 @@ Future<void> main(List<String> args) async {
   await _deleteDuringMatch(host);
   stdout.writeln('OK');
   exit(0);
+}
+
+Future<bool> _refused(Future<void> Function() send) async {
+  try {
+    await send();
+    return false;
+  } on AvatarRefused {
+    return true;
+  } on CosmeticsRefused {
+    return true;
+  }
 }
 
 Future<GoogleError?> _googleRefusal(Future<Profile> Function(String) send) async {

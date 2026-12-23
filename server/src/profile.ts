@@ -1,10 +1,9 @@
 // Profil gracza (ADR 0003, ADR 0012): nick, awatar i usuwanie konta. Zmienia je tylko serwer, przez RPC.
 // Nick małymi literami to nazwa konta Nakamy (unikalność pilnuje baza), pisownia gracza to displayName.
+import { avatarChange } from './cosmetics';
 import { leaveAllGroups } from './groups';
 import { deleteRankingData } from './ranking';
 
-/** Liczba awatarów do wyboru; ta sama co avatarNames w client/lib/ui/avatars.dart. */
-export const AVATAR_COUNT = 8;
 export const NICK_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 const NICK_PATTERN = /^[A-Za-z0-9_]{3,16}$/;
@@ -75,13 +74,17 @@ function readNickChange(nk: nkruntime.Nakama, userId: string): { nextNickAt: num
   };
 }
 
+/** Numer awatara z pola avatarUrl konta; null = gracz jeszcze nie wybrał. */
+export function readAvatar(url: string | undefined): number | null {
+  return url && url.indexOf(AVATAR_PREFIX) === 0 && url !== NO_AVATAR ? Number(url.slice(AVATAR_PREFIX.length)) : null;
+}
+
 export function readProfile(nk: nkruntime.Nakama, userId: string): Profile {
   const user = nk.usersGetId([userId])[0];
   if (!user) throw Error('konto nie istnieje');
-  const url = user.avatarUrl || '';
   return {
     nick: user.displayName || user.username,
-    avatar: url.indexOf(AVATAR_PREFIX) === 0 && url !== NO_AVATAR ? Number(url.slice(AVATAR_PREFIX.length)) : null,
+    avatar: readAvatar(user.avatarUrl),
     nextNickAt: readNickChange(nk, userId).nextNickAt,
     google: !!user.googleId,
   };
@@ -121,7 +124,7 @@ export function rpcGetProfile(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: 
   return JSON.stringify(readProfile(nk, requireUser(ctx)));
 }
 
-/** Zmiana własnego profilu. payload: {"nick"?: string, "avatar"?: number}. Zwraca profil albo {error, nextNickAt?}. */
+/** Zmiana własnego profilu. payload: {"nick"?: string, "avatar"?: number}. Płatny awatar musi być posiadany (cosmetics.ts). Zwraca profil albo {error, nextNickAt?}. */
 export function rpcUpdateProfile(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
   const userId = requireUser(ctx);
   let body: { nick?: unknown; avatar?: unknown } | null = null;
@@ -133,9 +136,8 @@ export function rpcUpdateProfile(ctx: nkruntime.Context, _l: nkruntime.Logger, n
   if (!body || typeof body !== 'object') return JSON.stringify({ error: 'invalid' });
   const avatar = body.avatar;
   if (avatar !== undefined) {
-    if (typeof avatar !== 'number' || Math.floor(avatar) !== avatar || avatar < 0 || avatar >= AVATAR_COUNT) {
-      return JSON.stringify({ error: 'invalid' });
-    }
+    const error = avatarChange(nk, userId, readProfile(nk, userId).avatar, avatar);
+    if (error) return JSON.stringify({ error });
   }
   if (body.nick !== undefined) {
     const refused = changeNick(nk, userId, body.nick);

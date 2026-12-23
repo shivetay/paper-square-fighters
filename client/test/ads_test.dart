@@ -20,6 +20,7 @@ import 'package:paper_square_fighters/ui/match_hud.dart';
 import 'package:paper_square_fighters/ui/notebook.dart' show TornPagePainter;
 
 import 'fake_ads_sdk.dart';
+import 'fake_cosmetics.dart';
 
 class OfflineProfile implements ProfileSource {
   @override
@@ -53,7 +54,7 @@ void main() {
       phone(tester);
       for (final screen in [
         const PaperSquareFightersApp(),
-        MaterialApp(home: ProfileScreen(source: OfflineProfile())),
+        MaterialApp(home: ProfileScreen(source: OfflineProfile(), cosmetics: FakeCosmetics(fail: true))),
         const MaterialApp(home: OnlineScreen(host: '127.0.0.1')),
       ]) {
         await tester.pumpWidget(screen);
@@ -136,7 +137,7 @@ void main() {
     testWidgets('w profilu znika przy otwartej klawiaturze i wraca bez ponownego ładowania', (tester) async {
       phone(tester);
       await gameAds.init();
-      await tester.pumpWidget(MaterialApp(home: ProfileScreen(source: OfflineProfile())));
+      await tester.pumpWidget(MaterialApp(home: ProfileScreen(source: OfflineProfile(), cosmetics: FakeCosmetics(fail: true))));
       await tester.pump();
       expect(find.byType(AdBanner), findsOneWidget);
       expect(tester.getRect(find.byType(AdBanner)).bottom, 812);

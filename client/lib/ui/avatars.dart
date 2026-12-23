@@ -5,11 +5,12 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'avatar_extras.dart';
 import 'notebook.dart';
 import 'painters.dart';
 
-/// Nazwy awatarów do czytników ekranu, w kolejności indeksów.
-const avatarNames = ['smile', 'glasses', 'headband', 'cap', 'cat', 'robot', 'mop of hair', 'ninja'];
+/// Nazwy awatarów do czytników ekranu, w kolejności indeksów. Liczba ta sama co AVATAR_COUNT w server/src/cosmetics.ts.
+const avatarNames = ['smile', 'glasses', 'headband', 'cap', 'cat', 'robot', 'mop of hair', 'ninja', ...extraAvatarNames];
 
 int get avatarCount => avatarNames.length;
 
@@ -59,7 +60,9 @@ class _AvatarPainter extends CustomPainter {
     canvas.drawPath(wobblyOval(const Rect.fromLTWH(3, 3, 94, 94), 31), ink..color = selected ? inkB : inkColor);
     ink.color = inkColor;
 
-    if (index == 5) {
+    if (index >= 8) {
+      paintExtraAvatar(canvas, index - 8, ink, fillInk);
+    } else if (index == 5) {
       _robot(canvas, ink, fillInk);
     } else {
       canvas.drawPath(wobblyOval(const Rect.fromLTWH(24, 26, 52, 54), 40 + index), ink);

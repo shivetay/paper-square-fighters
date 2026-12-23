@@ -6,9 +6,14 @@ import { LOBBY_TIMEOUT_S, matchInit, matchJoin, matchLeave, matchLoop, OP, READY
 interface Sent {
   op: number;
   body: any;
+  to: string[] | null; // null = wszyscy
 }
 
-const nk = { binaryToString: (b: ArrayBuffer) => Buffer.from(b).toString() } as unknown as nkruntime.Nakama;
+const nk = {
+  binaryToString: (b: ArrayBuffer) => Buffer.from(b).toString(),
+  usersGetId: (ids: string[]) => ids.map((userId) => ({ userId })),
+  storageRead: () => [],
+} as unknown as nkruntime.Nakama;
 const ctx = {} as nkruntime.Context;
 const warnings: string[] = [];
 const log = { warn: (m: string) => warnings.push(m) } as unknown as nkruntime.Logger;
@@ -23,7 +28,8 @@ function setup(params: { [k: string]: string }, nkImpl: nkruntime.Nakama = nk, l
   const log = logImpl;
   const sent: Sent[] = [];
   const d = {
-    broadcastMessage: (op: number, data: string) => sent.push({ op, body: JSON.parse(data) }),
+    broadcastMessage: (op: number, data: string, to: nkruntime.Presence[] | null) =>
+      sent.push({ op, body: JSON.parse(data), to: to && to.map((p) => p.userId) }),
   } as unknown as nkruntime.MatchDispatcher;
   let state: any = matchInit(ctx, log, nk, params).state;
   let tick = 1;
@@ -664,4 +670,72 @@ test('przy wyłączonym limicie mecz startuje bez energii', () => {
   m.loop([msg(A, OP.READY), msg(B, OP.READY)]);
   assert.deepEqual(m.phases(), ['ready', 'countdown']);
   assert.deepEqual(energy, { a: 0, b: 0 });
+});
+
+// ---------- Awatar i emotki rywala (ADR 0022) ----------
+
+/** Konta z awatarami i posiadanymi rzeczami. */
+const looksNk = (looks: { [userId: string]: { avatar?: number; owned?: string[] } }) => ({
+  binaryToString: (b: ArrayBuffer) => Buffer.from(b).toString(),
+  usersGetId: (ids: string[]) => ids.map((userId) => ({ userId, avatarUrl: looks[userId]?.avatar === undefined ? '' : `avatar:${looks[userId].avatar}` })),
+  storageRead: (keys: any[]) => keys.filter((k) => looks[k.userId]?.owned).map((k) => ({ value: { items: looks[k.userId].owned }, version: '1' })),
+}) as unknown as nkruntime.Nakama;
+
+const challenge = { private: 'true', mode: 'moment' };
+const emotes = (m: ReturnType<typeof setup>) => m.sent.filter((s) => s.op === OP.EMOTE);
+
+test('PHASE podaje awatary obu graczy, bez wyboru pierwszy, bez bota', () => {
+  const m = setup(challenge, looksNk({ a: { avatar: 3 } }));
+  m.join(A, B);
+  assert.deepEqual(m.lastPhase().avatars, { a: 3, b: 0 });
+  const bot = setup({ ...challenge, botSigmaMs: '70' }, looksNk({ a: { avatar: 2 } }));
+  bot.join(A);
+  assert.deepEqual(bot.lastPhase().avatars, { a: 2 });
+});
+
+test('emotka trafia tylko do rywala', () => {
+  const m = setup(challenge, looksNk({}));
+  m.join(A, B);
+  m.loop([msg(A, OP.EMOTE, { emote: 'gg', winner: 'a' })]);
+  assert.deepEqual(emotes(m), [{ op: OP.EMOTE, body: { emote: 'gg' }, to: ['b'] }]);
+});
+
+test('płatna emotka przechodzi tylko od gracza, który ją ma; zła treść jest odrzucana', () => {
+  const m = setup(challenge, looksNk({ a: { owned: ['emote:wave'] } }));
+  m.join(A, B);
+  m.loop([msg(A, OP.EMOTE, { emote: 'wave' }), msg(B, OP.EMOTE, { emote: 'wave' })]);
+  assert.deepEqual(emotes(m).map((s) => s.to), [['b']]);
+  m.loop([null, 'gg', { emote: 1 }, { emote: 'constructor' }, { emote: '<b>' }].map((b) => msg(B, OP.EMOTE, b)));
+  assert.equal(emotes(m).length, 1);
+});
+
+test('limit emotek: trzy na okno, osobno dla gracza, także po ponownym wejściu', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const m = setup(challenge, looksNk({}));
+  m.join(A, B);
+  for (let i = 0; i < 5; i++) m.loop([msg(A, OP.EMOTE, { emote: 'gg' })]);
+  assert.equal(emotes(m).length, 3);
+  m.leave(A);
+  m.join(A);
+  m.loop([msg(A, OP.EMOTE, { emote: 'gg' }), msg(B, OP.EMOTE, { emote: 'gg' })]);
+  assert.deepEqual(emotes(m).slice(3).map((s) => s.to), [['a']]);
+  t.mock.timers.tick(10_000);
+  m.loop([msg(A, OP.EMOTE, { emote: 'gg' })]);
+  assert.equal(emotes(m).length, 5);
+});
+
+test('emotka przed odliczaniem i od obcego gracza przepada', () => {
+  const m = setup(ranked, looksNk({}));
+  m.join(A, B);
+  m.loop([msg(A, OP.EMOTE, { emote: 'gg' }), msg(pres('obcy'), OP.EMOTE, { emote: 'gg' })]);
+  assert.equal(emotes(m).length, 0);
+});
+
+test('błąd odczytu kosmetyków nie zatrzymuje meczu', () => {
+  const down = { ...nk, storageRead: () => { throw new Error('db down'); } } as unknown as nkruntime.Nakama;
+  const m = setup(challenge, down);
+  m.join(A, B);
+  assert.deepEqual(m.lastPhase().avatars, { a: 0, b: 0 });
+  m.loop([msg(A, OP.EMOTE, { emote: 'gg' })]);
+  assert.equal(emotes(m).length, 1);
 });

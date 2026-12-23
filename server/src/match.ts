@@ -17,11 +17,13 @@ import {
   score,
 } from './board';
 import { COMBO_GROWTH_EVERY_MS, comboBoard, comboNext, comboSchedule, resolveCombo } from './combo';
+import { DEFAULT_LOOK, MatchLook, readMatchLook } from './cosmetics';
 import { chargeMatch, energyEnabled } from './energy';
 import { Clash, FRENZY_OVERTIME_MS, frenzyBotTaps, frenzyFirst, frenzyTick, frenzyVerdict } from './frenzy';
 import { GRADE_WINDOWS, gradeTap, MomentSpec, resolveMoment, schedule } from './moment';
 import { awardRankedPoints, MatchKind, matchKind, Mode, parseMode, PointsResult } from './ranking';
 import {
+  allowEmote,
   allowFrenzyTaps,
   allowMessage,
   evenPacing,
@@ -60,6 +62,7 @@ export const OP = {
   PING: 9, // serwer → klient {s}: pomiar RTT po stronie serwera
   PONG: 10, // klient → serwer {s}: odpowiedź od razu po PING
   READY: 11, // klient → serwer bez treści: „Gotowy!”; serwer → klienci {ready: userId[]}
+  EMOTE: 12, // klient → serwer {emote}; serwer → tylko rywal {emote}
 } as const;
 
 type Phase = 'lobby' | 'ready' | 'countdown' | 'fight' | 'final' | 'overtime' | 'end' | 'dropped';
@@ -83,6 +86,9 @@ interface PlayerSlot {
   msgTimes: number[];
   rttSamples: number[];
   pingSentAt: number | null;
+  // Kosmetyki (ADR 0022): odczytane raz przy wejściu do meczu
+  look: MatchLook;
+  emoteTimes: number[];
 }
 
 interface State {
@@ -130,12 +136,22 @@ interface Env {
 const send = (d: Disp, op: number, data: unknown, to?: Pres[]) =>
   d.broadcastMessage(op, JSON.stringify(data), to ?? null);
 
-const newSlot = (presence: Pres | null, side: Owner): PlayerSlot =>
+const newSlot = (presence: Pres | null, side: Owner, look: MatchLook = DEFAULT_LOOK): PlayerSlot =>
   ({
     presence, side, disconnectedAtTick: null, ready: false, tapAt: {},
     tapTimes: [], tapMsgTimes: [], pending: 0, paceAt: [], paceN: [], flagged: false, botCarry: 0,
-    msgTimes: [], rttSamples: [], pingSentAt: null,
+    msgTimes: [], rttSamples: [], pingSentAt: null, look, emoteTimes: [],
   });
+
+/** Kosmetyki nie mogą zatrzymać meczu: przy błędzie odczytu gracz ma darmowe. */
+function lookOf(nk: Nk, logger: Log, userId: string): MatchLook {
+  try {
+    return readMatchLook(nk, userId);
+  } catch (e) {
+    logger.warn('Kosmetyki: błąd odczytu, w meczu darmowe');
+    return DEFAULT_LOOK;
+  }
+}
 
 // Nakama (JS) wymaga, by handlery były nazwanymi funkcjami najwyższego poziomu.
 export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: string]: string }) {
@@ -197,7 +213,7 @@ export function matchJoinAttempt(_ctx: Ctx, _logger: Log, _nk: Nk, _d: Disp, _ti
   return { state, accept: !full };
 }
 
-export function matchJoin(_ctx: Ctx, _logger: Log, _nk: Nk, d: Disp, tick: number, state: State, presences: Pres[]) {
+export function matchJoin(_ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, state: State, presences: Pres[]) {
   for (const p of presences) {
     const existing = state.players[p.userId];
     if (existing) {
@@ -206,7 +222,7 @@ export function matchJoin(_ctx: Ctx, _logger: Log, _nk: Nk, d: Disp, tick: numbe
       continue;
     }
     const taken = Object.values(state.players).map((s) => s.side);
-    state.players[p.userId] = newSlot(p, taken.indexOf(PLAYER_A) < 0 ? PLAYER_A : PLAYER_B);
+    state.players[p.userId] = newSlot(p, taken.indexOf(PLAYER_A) < 0 ? PLAYER_A : PLAYER_B, lookOf(nk, logger, p.userId));
   }
   if (state.phase === 'lobby' && Object.keys(state.players).length === 2) {
     setPhase(d, tick, state, state.readyCheck ? 'ready' : 'countdown');
@@ -294,6 +310,8 @@ export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, 
           setPhase(d, tick, state, 'countdown');
         }
       }
+    } else if (m.opCode === OP.EMOTE) {
+      acceptEmote(d, state, m.sender.userId, parse(nk, m.data), now);
     } else if (m.opCode === OP.TAP) {
       acceptMomentTap(state, s, parse(nk, m.data), now);
     }
@@ -473,6 +491,21 @@ function loopFrenzy(env: Env, d: nkruntime.MatchDispatcher, tick: number, state:
 
 // ---------- Wspólne ----------
 
+/** Emotka trafia tylko do rywala i tylko od startu odliczania. Nadmiar i nieposiadane są po cichu odrzucane. */
+function acceptEmote(d: Disp, state: State, userId: string, body: unknown, now: number) {
+  if (state.phase === 'lobby' || state.phase === 'ready') return;
+  const s = state.players[userId];
+  const { emote, times } = allowEmote(body, s.look.emotes, s.emoteTimes, now);
+  s.emoteTimes = times;
+  if (!emote) return;
+  const to: Pres[] = [];
+  for (const id of Object.keys(state.players)) {
+    const p = state.players[id];
+    if (id !== userId && p.presence && p.disconnectedAtTick === null) to.push(p.presence);
+  }
+  if (to.length) send(d, OP.EMOTE, { emote }, to);
+}
+
 function parse(nk: nkruntime.Nakama, data: ArrayBuffer): any {
   try {
     return JSON.parse(nk.binaryToString(data));
@@ -496,8 +529,12 @@ function setPhase(d: nkruntime.MatchDispatcher, tick: number, state: State, phas
   const durations: { [k in Phase]?: number } = { ready: READY_S, countdown: COUNTDOWN_S, fight: FIGHT_S, overtime: FRENZY_OVERTIME_MS / 1000 };
   // sides: kto gra którą stroną (1 = A, baza na dole; 2 = B), żeby klient obrócił planszę.
   const sides: { [userId: string]: Owner } = {};
-  for (const id of Object.keys(state.players)) sides[id] = state.players[id].side;
-  send(d, OP.PHASE, { phase, seconds: durations[phase] ?? 0, sides, now: Date.now(), ...extra });
+  const avatars: { [userId: string]: number } = {};
+  for (const id of Object.keys(state.players)) {
+    sides[id] = state.players[id].side;
+    if (id !== BOT_ID) avatars[id] = state.players[id].look.avatar;
+  }
+  send(d, OP.PHASE, { phase, seconds: durations[phase] ?? 0, sides, avatars, now: Date.now(), ...extra });
 }
 
 function readyIds(state: State): string[] {
