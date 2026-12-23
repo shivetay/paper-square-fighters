@@ -11,6 +11,7 @@ import 'package:paper_square_fighters/net/energy.dart';
 import 'package:paper_square_fighters/net/groups.dart';
 import 'package:paper_square_fighters/net/ranking.dart';
 import 'package:paper_square_fighters/ranking_screen.dart';
+import 'package:paper_square_fighters/ui/holo_card.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
 
 import 'fake_cosmetics.dart';
@@ -297,7 +298,25 @@ void main() {
     expect(find.textContaining('No champions yet'), findsOneWidget);
   });
 
-  testWidgets('Hall of Fame: przy wyłączonych animacjach karty stoją', (tester) async {
+  /// Obrót pierwszej karty: 0, gdy karta leży płasko.
+  double tilt(WidgetTester tester) => tester
+      .widget<Transform>(find.descendant(of: find.byType(HoloCard).first, matching: find.byType(Transform)).first)
+      .transform
+      .entry(0, 2)
+      .abs();
+
+  testWidgets('Hall of Fame: karta przechyla się pod palcem i wraca', (tester) async {
+    await tester.pumpWidget(app(HallOfFameScreen(source: FakeRanking(hall: hall))));
+    await frames(tester);
+    final finger = await tester.startGesture(tester.getTopLeft(find.byType(HoloCard).first) + const Offset(10, 10));
+    await frames(tester);
+    expect(tilt(tester), greaterThan(0.05));
+    await finger.up();
+    await frames(tester);
+    expect(tilt(tester), 0);
+  });
+
+  testWidgets('Hall of Fame: przy wyłączonych animacjach karty stoją, także pod palcem', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Builder(
         builder: (context) => MediaQuery(
@@ -309,6 +328,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Olek'), findsOneWidget);
     expect(tester.binding.hasScheduledFrame, isFalse);
+    final finger = await tester.startGesture(tester.getTopLeft(find.byType(HoloCard).first) + const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(tilt(tester), 0);
+    await finger.up();
   });
 
   testWidgets('Hall of Fame bez serwera: kartka „No connection” i powrót', (tester) async {
