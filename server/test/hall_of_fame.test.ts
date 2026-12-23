@@ -113,7 +113,17 @@ test('nieudany zapis nie rzuca wyjątku i nadrabia się przy starcie serwera', (
   assert.equal(f.hall('a').moment.length, 1);
 });
 
-test('pusta tablica nie zamyka roku, wpisy są niewidoczne dla klienta, a lista wymaga zalogowania', () => {
+test('pusta tablica nie zamyka roku: wyniki odczytane później nadal się zapiszą', () => {
+  const boards: { [k: string]: string[] } = {};
+  const f = fake(boards);
+  archiveYear(f.nk, f.log, 'moment', RESET_2026);
+  assert.deepEqual(f.all(), []);
+  boards[`${LEADERBOARDS.moment}@${RESET_2026}`] = ['a'];
+  archiveYear(f.nk, f.log, 'moment', RESET_2026);
+  assert.equal(f.hall('a').moment.length, 1);
+});
+
+test('wpisy są niewidoczne dla klienta, a lista wymaga zalogowania', () => {
   const f = fake({ [`${LEADERBOARDS.moment}@${RESET_2026}`]: ['a'] });
   archiveMissedYear(f.nk, f.log, RESET_2026 * 1000);
   assert.equal(f.all().length, 2, 'wpis i znacznik tylko dla Momentu');
