@@ -9,8 +9,10 @@ import 'package:flutter/services.dart';
 import 'ads/game_ads.dart';
 import 'feedback/game_feedback.dart';
 import 'feedback/settings.dart';
+import 'menu_gate.dart';
 import 'menu_screen.dart';
 import 'ui/painters.dart';
+import 'update/forced_update.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +21,8 @@ Future<void> main() async {
   unawaited(gameFeedback.init()); // dźwięki ładują się w tle, menu nie czeka
   unawaited(gameAds.init()); // zgoda i reklamy też w tle (ADR 0016, ADR 0018)
   runApp(const PaperSquareFightersApp());
+  // Sprawdzenie w tle; nasłuch działa do końca życia aplikacji (ADR 0021).
+  if (ForcedUpdate.supported) ForcedUpdate(PlayUpdateStore(), menuGate).start();
 }
 
 /// Font Patrick Hand jest na licencji OFL, która wymaga dołączenia jej tekstu do każdej kopii fontu.
@@ -38,7 +42,7 @@ class PaperSquareFightersApp extends StatelessWidget {
         title: 'Paper Square Fighters',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(colorSchemeSeed: inkA, scaffoldBackgroundColor: paper),
-        navigatorObservers: [gameAds.menuGate],
+        navigatorObservers: [menuGate],
         home: const MenuScreen(),
       );
 }
