@@ -4,8 +4,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'hall_of_fame_screen.dart';
 import 'net/nakama_service.dart' show GameMode;
 import 'net/ranking.dart';
+import 'ui/holo_card.dart';
 import 'ui/mode_choice.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
@@ -97,6 +99,15 @@ class _RankingScreenState extends State<RankingScreen> {
                 value: _mode,
                 onChanged: _switch,
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(marginX + 12, 6, 16, 4),
+                child: _HallButton(
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                          builder: (_) => HallOfFameScreen(source: widget.source, mode: _mode))),
+                ),
+              ),
               Expanded(child: _body()),
             ],
           ),
@@ -139,6 +150,41 @@ class _RankingScreenState extends State<RankingScreen> {
       ],
     );
   }
+}
+
+/// Wejście do Hall of Fame: puchar i podpis w ramce z długopisu.
+class _HallButton extends StatelessWidget {
+  const _HallButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Hall of Fame',
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: CustomPaint(
+            painter: const InkBoxPainter(seed: 73, fill: paper, ink: inkA, shadow: 2),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    const TrophyIcon(size: 28, ink: inkA),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('Hall of Fame', style: hand(24, color: inkA))),
+                    const Icon(Icons.chevron_right, color: inkA),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _Heading extends StatelessWidget {

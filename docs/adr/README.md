@@ -32,3 +32,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0021 | [Wymuszona aktualizacja z Google Play](0021-wymuszona-aktualizacja.md) | przyjęty | 2026-12-23 |
 | 0022 | [Sklep z kosmetykami: awatary, emotki i kartki](0022-sklep-z-kosmetykami.md) | przyjęty | 2026-12-23 |
 | 0023 | [Nowe plansze i płatne style rysowania kratek](0023-plansze-i-style-rysowania.md) | przyjęty | 2026-12-23 |
+| 0024 | [Hall of Fame, numer 1 każdego roku](0024-hall-of-fame.md) | przyjęty | 2026-12-23 |

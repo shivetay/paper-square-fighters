@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paper_square_fighters/hall_of_fame_screen.dart';
 import 'package:paper_square_fighters/menu_screen.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart';
 import 'package:paper_square_fighters/net/account.dart';
@@ -10,16 +11,18 @@ import 'package:paper_square_fighters/net/energy.dart';
 import 'package:paper_square_fighters/net/groups.dart';
 import 'package:paper_square_fighters/net/ranking.dart';
 import 'package:paper_square_fighters/ranking_screen.dart';
+import 'package:paper_square_fighters/ui/holo_card.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
 
 import 'fake_cosmetics.dart';
 
 /// Atrapa tablic: osobne strony dla trybów, opcjonalnie błąd połączenia.
 class FakeRanking implements RankingSource {
-  FakeRanking({this.pages = const {}, this.fail = false});
+  FakeRanking({this.pages = const {}, this.fail = false, this.hall = const {}});
 
   final Map<GameMode, RankingPage> pages;
   final bool fail;
+  final Map<GameMode, List<Champion>> hall;
   final loaded = <GameMode>[];
 
   @override
@@ -36,6 +39,12 @@ class FakeRanking implements RankingSource {
   Future<int> myPoints(GameMode mode) async {
     if (fail) throw StateError('offline');
     return pages[mode]?.me?.points ?? 0;
+  }
+
+  @override
+  Future<Map<GameMode, List<Champion>>> hallOfFame() async {
+    if (fail) throw StateError('offline');
+    return hall;
   }
 }
 
@@ -244,6 +253,117 @@ void main() {
     await open(null);
     expect(find.text('Victory!'), findsOneWidget);
     expect(find.textContaining('pts'), findsNothing);
+  });
+
+  test('Hall of Fame z RPC: tryby osobno, brak trybu to pusta lista', () {
+    final hall = parseHallOfFame({
+      'moment': [
+        {'year': 2027, 'nick': 'Ala', 'mine': true},
+        {'year': 2026, 'nick': 'Olek', 'mine': false},
+      ],
+      'frenzy': <dynamic>[],
+    });
+    expect(hall[GameMode.moment]!.map((c) => (c.year, c.nick, c.mine)), [(2027, 'Ala', true), (2026, 'Olek', false)]);
+    expect(hall[GameMode.frenzy], isEmpty);
+    expect(hall[GameMode.combo], isEmpty);
+  });
+
+  // Karty mienią się bez końca, więc pumpAndSettle by się nie skończył.
+  Future<void> frames(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  const hall = {
+    GameMode.moment: [Champion(year: 2027, nick: 'Ala', mine: true), Champion(year: 2026, nick: 'Olek')],
+    GameMode.frenzy: [Champion(year: 2026, nick: 'Zenek')],
+  };
+
+  testWidgets('Hall of Fame: wejście z rankingu na tym samym trybie, własna karta z „(you)”, pusty tryb', (tester) async {
+    await tester.pumpWidget(app(RankingScreen(source: FakeRanking(hall: hall), mode: GameMode.frenzy, year: 2028)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Hall of Fame'));
+    await frames(tester);
+    expect(find.byType(HallOfFameScreen), findsOneWidget);
+    expect(find.bySemanticsLabel('Zenek, champion of 2026'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Moment'));
+    await frames(tester);
+    expect(find.text('Ala (you)'), findsOneWidget);
+    expect(find.bySemanticsLabel('You, Ala, champion of 2027'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('2027')).dy, lessThan(tester.getTopLeft(find.text('2026')).dy));
+    expect(find.text('Zenek'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Combo'));
+    await frames(tester);
+    expect(find.textContaining('No champions yet'), findsOneWidget);
+  });
+
+  /// Obrót pierwszej karty: 0, gdy karta leży płasko.
+  double tilt(WidgetTester tester) => tester
+      .widget<Transform>(find.descendant(of: find.byType(HoloCard).first, matching: find.byType(Transform)).first)
+      .transform
+      .entry(0, 2)
+      .abs();
+
+  testWidgets('Hall of Fame: karta przechyla się pod palcem i wraca', (tester) async {
+    await tester.pumpWidget(app(HallOfFameScreen(source: FakeRanking(hall: hall))));
+    await frames(tester);
+    final finger = await tester.startGesture(tester.getTopLeft(find.byType(HoloCard).first) + const Offset(10, 10));
+    await frames(tester);
+    expect(tilt(tester), greaterThan(0.05));
+    await finger.up();
+    await frames(tester);
+    expect(tilt(tester), 0);
+  });
+
+  testWidgets('Hall of Fame: przy wyłączonych animacjach karty stoją, także pod palcem', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: HallOfFameScreen(source: FakeRanking(hall: hall)),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Olek'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    final finger = await tester.startGesture(tester.getTopLeft(find.byType(HoloCard).first) + const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(tilt(tester), 0);
+    await finger.up();
+  });
+
+  testWidgets('Hall of Fame bez serwera: kartka „No connection” i powrót', (tester) async {
+    await tester.pumpWidget(app(Builder(
+      builder: (context) => TextButton(
+        onPressed: () => Navigator.push(
+            context, MaterialPageRoute<void>(builder: (_) => HallOfFameScreen(source: FakeRanking(fail: true)))),
+        child: const Text('open'),
+      ),
+    )));
+    await tester.tap(find.text('open'));
+    await frames(tester);
+    expect(find.text('No connection'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('OK'));
+    await frames(tester);
+    expect(find.byType(HallOfFameScreen), findsNothing);
+  });
+
+  testWidgets('Hall of Fame mieści się na małym telefonie przy dużym tekście', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const long = {
+      GameMode.moment: [Champion(year: 2026, nick: 'WWWWWWWWWWWWWWWW', mine: true)],
+    };
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(size: Size(320, 568), textScaler: TextScaler.linear(1.6)),
+      child: app(HallOfFameScreen(source: FakeRanking(hall: long))),
+    ));
+    await frames(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text('2026'), findsOneWidget);
   });
 }
 

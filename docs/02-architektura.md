@@ -97,6 +97,7 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Remis punktowy: wyżej więcej wygranych (`subscore` = liczba wygranych); przy równej liczbie wygranych wyżej ten, kto pierwszy doszedł do wyniku.
 - Zapis tylko przez serwer w `finish`, raz na mecz (`server/src/ranking.ts`). Błąd zapisu nie przerywa meczu: `RESULT` idzie wtedy bez `points`.
 - Klient czyta tablice wprost przez API Nakamy (odczyt leaderboardu jest publiczny, zapis do tablic authoritative tylko z serwera), bez osobnego RPC.
+- **Hall of Fame** ([ADR 0024](adr/0024-hall-of-fame.md)): przy zerowaniu serwer zapisuje top 10 roku każdego trybu (`server/src/hall_of_fame.ts`, storage bez odczytu i zapisu dla klienta), a po przestoju dopisuje ostatni rok przy starcie. Wpis znika razem z kontem gracza. RPC `get_hall_of_fame` → `{moment, frenzy, combo: [{year, nick, mine}]}`, tylko numery 1.
 - Matchmaking bez rankingu: pierwszy wolny rywal z kolejki (#15). Po 10 s bot.
 - Brak sezonów i lig. Glicko-2 i dobór po ratingu odrzucone.
 

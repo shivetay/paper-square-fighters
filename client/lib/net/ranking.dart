@@ -44,6 +44,24 @@ class RankingPage {
   final RankingEntry? me;
 }
 
+/// Numer 1 zakończonego roku w Hall of Fame (ADR 0024).
+class Champion {
+  const Champion({required this.year, required this.nick, this.mine = false});
+
+  final int year;
+  final String nick; // aktualny nick
+  final bool mine;
+}
+
+/// Odpowiedź RPC `get_hall_of_fame`: `{<tryb>: [{year, nick, mine}]}`, lata od najnowszego.
+Map<GameMode, List<Champion>> parseHallOfFame(Map<String, dynamic> raw) => {
+      for (final mode in GameMode.values)
+        mode: [
+          for (final c in (raw[mode.name] as List? ?? const []).cast<Map<String, dynamic>>())
+            Champion(year: c['year'] as int, nick: c['nick'] as String, mine: c['mine'] == true),
+        ],
+    };
+
 /// Źródło tablic: Nakama albo atrapa w testach.
 abstract interface class RankingSource {
   /// Identyfikator gracza, którego wiersz jest zakreślony. Dostępny po pierwszym odczycie.
@@ -53,6 +71,9 @@ abstract interface class RankingSource {
 
   /// Własne punkty w trybie; 0, gdy gracz nie ma jeszcze rekordu.
   Future<int> myPoints(GameMode mode);
+
+  /// Mistrzowie zakończonych lat, dla każdego trybu od najnowszego roku.
+  Future<Map<GameMode, List<Champion>>> hallOfFame();
 }
 
 /// Odczyt tablic przez REST Nakamy, na tym samym koncie co mecz.
@@ -105,6 +126,10 @@ class NakamaRanking implements RankingSource {
         session: session, leaderboardName: leaderboardFor(mode), ownerIds: [session.userId], limit: 1);
     return list.ownerRecords.where((r) => r.ownerId == session.userId).firstOrNull?.score ?? 0;
   }
+
+  @override
+  Future<Map<GameMode, List<Champion>>> hallOfFame() async =>
+      parseHallOfFame(await _api.rpc('get_hall_of_fame'));
 }
 
 /// Powód meczu bez punktów mimo wyniku; te same wartości co PointsBlock w server/src/ranking.ts.

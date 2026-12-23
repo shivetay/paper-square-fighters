@@ -36,6 +36,9 @@ class _Ranking implements RankingSource {
 
   @override
   Future<int> myPoints(GameMode mode) async => 12345;
+
+  @override
+  Future<Map<GameMode, List<Champion>>> hallOfFame() => throw UnimplementedError();
 }
 
 Widget _menu(EnergySource energy) {

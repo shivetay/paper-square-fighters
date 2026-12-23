@@ -14,6 +14,7 @@ import {
   rpcListGroups,
   rpcUpdateGroup,
 } from './groups';
+import { archiveMissedYear, onLeaderboardReset, rpcGetHallOfFame } from './hall_of_fame';
 import {
   afterAuthenticateDevice,
   beforeAuthenticateDevice,
@@ -114,6 +115,7 @@ function InitModule(
   initializer.registerRpc('update_profile', rpcUpdateProfile);
   initializer.registerRpc('delete_account', rpcDeleteAccount);
   initializer.registerRpc('get_nicks', rpcGetNicks);
+  initializer.registerRpc('get_hall_of_fame', rpcGetHallOfFame);
   initializer.registerRpc('get_cosmetics', rpcGetCosmetics);
   initializer.registerRpc('update_cosmetics', rpcUpdateCosmetics);
   initializer.registerRpc('link_google', rpcLinkGoogle);
@@ -187,7 +189,9 @@ function InitModule(
   initializer.registerBeforeUnlinkGoogle(rejectRequest);
   initializer.registerBeforeUnlinkSteam(rejectRequest);
 
+  initializer.registerLeaderboardReset(onLeaderboardReset);
   createLeaderboards(nk, logger);
+  archiveMissedYear(nk, logger, Date.now());
 
   logger.info('Paper Square Fighters: moduł załadowany');
 }
