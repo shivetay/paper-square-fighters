@@ -14,8 +14,9 @@ wewnętrzny. Ta gra ma klienta we Flutterze zamiast Godota. iOS na razie pomijam
 
 1. Wersja żyje w `client/pubspec.yaml` (`X.Y.Z+N`), versionCode `N = MAJOR*10000 + MINOR*100 + PATCH`
    (MINOR i PATCH < 100). Changelog generuje się ze scalonych PR-ów (`tools/changelog.py`, `tools/version.py`).
-2. Tag `vX.Y.Z` uruchamia `release.yml`: testy z `ci.yml`, debug APK do GitHub Release, AAB podpisany
-   kluczem wysyłania i wgrany na test wewnętrzny.
+2. Tag `vX.Y.Z` uruchamia `release.yml`: testy z `ci.yml`, GitHub Release z opisem, AAB podpisany
+   kluczem wysyłania i wgrany na test wewnętrzny. Debug APK powstaje tylko na żądanie, w osobnym
+   `debug-apk.yml` (zmiana z 2026-12-23; wcześniej budował go każdy tag i dołączał do Release).
 3. Debug APK ma identyfikator z sufiksem `.debug` i własną nazwę, więc stoi obok wersji ze sklepu.
 4. Play App Signing: Google trzyma klucz aplikacji, CI ma tylko klucz wysyłania (sekrety repozytorium).
 5. Konto usługi CI publikuje tylko na ścieżki testowe. Nie ma klucza: GitHub loguje się krótkim tokenem,

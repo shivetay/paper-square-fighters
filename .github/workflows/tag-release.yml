@@ -1,7 +1,7 @@
 name: Tag wydania
 
 # Po merge'u PR-a „Wydanie X.Y.Z” (gałąź chore/wydanie-X.Y.Z z workflow Przygotuj wydanie) do main:
-# tag vX.Y.Z na commicie z merge'a i start workflow Wydanie na tym tagu (debug APK, AAB, Google Play, Release). Promocja
+# tag vX.Y.Z na commicie z merge'a i start workflow Wydanie na tym tagu (AAB, Google Play, Release). Promocja
 # z testu wewnętrznego dalej (test zamknięty, produkcja) idzie ręcznie w Play Console.
 # Tag wypchnięty tokenem Actions nie uruchamia workflow z `on: push`, dlatego Wydanie startuje przez
 # workflow_dispatch na ref vX.Y.Z; tam github.ref_type == 'tag', więc przebieg robi to samo co po
