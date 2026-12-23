@@ -5,19 +5,21 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'materials.dart';
 import 'palette.dart';
 import 'surface.dart';
+
+export 'surface.dart' show gridStep, marginX;
 
 /// Odręczny font (Patrick Hand, licencja OFL w assets/fonts/OFL.txt).
 const handFont = 'PatrickHand';
 
-/// Odstęp kratki tła i położenie czerwonego marginesu (w dp).
-const gridStep = 24.0;
-const marginX = 40.0;
-
 /// Tekst „pisany” odręcznym fontem.
 TextStyle hand(double size, {required Color color}) =>
     TextStyle(fontFamily: handFont, fontSize: size, color: color, height: 1.1);
+
+/// Duży napis śladem materiału motywu: wyryty w desce, kredą na tablicy, a w zeszycie zwykły [hand].
+TextStyle bigHand(GamePalette palette, double size, {required Color color}) => palette.material.big(hand(size, color: color));
 
 /// Tło całego ekranu, narysowane raz: treść ma własną warstwę, więc jej ruch go nie przerysowuje.
 /// Dobiera też ikony paska systemowego do jasnego albo ciemnego tła.
@@ -58,29 +60,11 @@ class _PaperPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     paintSurface(canvas, size, palette);
     canvas.clipRect((Offset.zero & size).deflate(palette.frame));
-    _paintRuling(canvas, size, palette);
+    paintRuling(canvas, size, palette);
   }
 
   @override
   bool shouldRepaint(_PaperPainter old) => old.palette != palette;
-}
-
-/// Kratka co [gridStep] i podwójna linia marginesu.
-void _paintRuling(Canvas canvas, Size size, GamePalette palette) {
-  final grid = Paint()
-    ..color = palette.gridLine
-    ..strokeWidth = 1;
-  for (var x = gridStep; x < size.width; x += gridStep) {
-    canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-  }
-  for (var y = gridStep; y < size.height; y += gridStep) {
-    canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-  }
-  final margin = Paint()
-    ..color = palette.marginLine
-    ..strokeWidth = 1.5;
-  canvas.drawLine(const Offset(marginX, 0), Offset(marginX, size.height), margin);
-  canvas.drawLine(const Offset(marginX + 3, 0), Offset(marginX + 3, size.height), margin);
 }
 
 /// Prostokąt „od ręki”: boki lekko falują, rogi minimalnie wychodzą poza obrys.
@@ -132,34 +116,35 @@ Path wobblyOval(Rect r, int seed) {
 
 /// Ramka narysowana długopisem z cieniem przesuniętym w prawo w dół.
 class InkBoxPainter extends CustomPainter {
-  const InkBoxPainter({required this.seed, required this.fill, required this.ink, this.shadow = 4});
+  const InkBoxPainter(
+      {required this.seed, required this.fill, required this.ink, required this.palette, this.shadow = 4, this.card = false});
 
   final int seed;
   final Color fill;
   final Color ink;
+  final GamePalette palette;
   final double shadow;
+
+  /// Kartonik do czytania, a nie przycisk: na tablicy dostaje drewnianą ramkę zamiast cienia.
+  final bool card;
 
   @override
   void paint(Canvas canvas, Size size) {
     final r = (Offset.zero & size).deflate(3);
-    if (shadow > 0) {
+    final material = palette.material;
+    final edged = card && material.cardEdge(canvas, size);
+    if (shadow > 0 && !edged) {
       canvas.drawPath(wobblyRect(r.shift(Offset(shadow, shadow)), seed + 1),
           Paint()..color = ink.withValues(alpha: 0.85));
     }
     final outline = wobblyRect(r, seed);
-    canvas.drawPath(outline, Paint()..color = fill);
-    canvas.drawPath(
-        outline,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.2
-          ..strokeJoin = StrokeJoin.round
-          ..color = ink);
+    material.fill(canvas, outline, fill, seed: seed);
+    material.sketch(canvas, ink, (pen) => canvas.drawPath(outline, pen.line..strokeWidth = 2.2));
   }
 
   @override
   bool shouldRepaint(InkBoxPainter old) =>
-      old.seed != seed || old.fill != fill || old.ink != ink || old.shadow != shadow;
+      old.seed != seed || old.fill != fill || old.ink != ink || old.palette != palette || old.shadow != shadow || old.card != card;
 }
 
 /// Przycisk w ramce z długopisu. Po wciśnięciu „wpada” w swój cień.
@@ -213,6 +198,7 @@ class _InkButtonState extends State<InkButton> {
                 seed: widget.seed,
                 fill: widget.primary ? context.palette.marker : context.palette.paper,
                 ink: context.palette.inkA,
+                palette: context.palette,
                 shadow: _down ? 1 : shadow,
               ),
               // Napis zawsze w jednej linii: gdy się nie mieści (wąski przycisk, duży tekst), zmniejsza się.
@@ -221,7 +207,8 @@ class _InkButtonState extends State<InkButton> {
                 child: Center(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(widget.label, maxLines: 1, style: hand(widget.primary ? 32 : 26, color: widget.primary ? context.palette.onMarker : context.palette.inkA)),
+                    child: Text(widget.label, maxLines: 1, style: bigHand(context.palette, widget.primary ? 32 : 26,
+                            color: widget.primary ? context.palette.onMarker : context.palette.inkA)),
                   ),
                 ),
               ),
@@ -233,7 +220,7 @@ class _InkButtonState extends State<InkButton> {
   }
 }
 
-/// Wybór jednej z kilku opcji: wybrana jest zakreślona czerwonym owalem.
+/// Wybór jednej z kilku opcji: wybrana jest zakreślona owalem w drugim kolorze.
 class CircledChoice<T> extends StatelessWidget {
   const CircledChoice(
       {super.key, required this.options, required this.value, required this.onChanged, this.icon, this.gap = 12});
@@ -253,7 +240,7 @@ class CircledChoice<T> extends StatelessWidget {
     final selected = key == value;
     final draw = icon;
     return CustomPaint(
-      foregroundPainter: selected ? _OvalPainter(seed: 7 + i, color: context.palette.inkB) : null,
+      foregroundPainter: selected ? _OvalPainter(seed: 7 + i, palette: context.palette) : null,
       child: Padding(
         padding: draw == null ? EdgeInsets.symmetric(horizontal: gap, vertical: 10) : const EdgeInsets.all(8),
         child: draw == null ? Text(label, style: hand(22, color: selected ? context.palette.inkB : context.palette.pencil)) : draw(key, selected),
@@ -285,24 +272,19 @@ class CircledChoice<T> extends StatelessWidget {
 }
 
 class _OvalPainter extends CustomPainter {
-  const _OvalPainter({required this.seed, required this.color});
+  const _OvalPainter({required this.seed, required this.palette});
 
   final int seed;
-  final Color color;
+  final GamePalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawPath(
-        wobblyOval((Offset.zero & size).deflate(2), seed),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeCap = StrokeCap.round
-          ..color = color);
+    final oval = wobblyOval((Offset.zero & size).deflate(2), seed);
+    palette.material.sketch(canvas, palette.inkB, (pen) => canvas.drawPath(oval, pen.line..strokeJoin = StrokeJoin.miter));
   }
 
   @override
-  bool shouldRepaint(_OvalPainter old) => old.seed != seed || old.color != color;
+  bool shouldRepaint(_OvalPainter old) => old.seed != seed || old.palette != palette;
 }
 
 /// Odręczne podkreślenie: lekko falująca linia.
@@ -313,37 +295,34 @@ class ScribbleUnderline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: Size(width, 12), painter: _UnderlinePainter(context.palette.inkB));
+      CustomPaint(size: Size(width, 12), painter: _UnderlinePainter(context.palette));
 }
 
 class _UnderlinePainter extends CustomPainter {
-  const _UnderlinePainter(this.color);
+  const _UnderlinePainter(this.palette);
 
-  final Color color;
+  final GamePalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..color = color;
     final w = size.width;
     final h = size.height;
-    canvas.drawPath(
-        Path()
-          ..moveTo(0, h * 0.55)
-          ..cubicTo(w * 0.3, h * 0.2, w * 0.6, h * 0.9, w, h * 0.35),
-        paint);
-    canvas.drawPath(
-        Path()
-          ..moveTo(w * 0.12, h * 0.95)
-          ..quadraticBezierTo(w * 0.5, h * 0.6, w * 0.88, h * 0.85),
-        paint..strokeWidth = 2);
+    final long = Path()
+      ..moveTo(0, h * 0.55)
+      ..cubicTo(w * 0.3, h * 0.2, w * 0.6, h * 0.9, w, h * 0.35);
+    final short = Path()
+      ..moveTo(w * 0.12, h * 0.95)
+      ..quadraticBezierTo(w * 0.5, h * 0.6, w * 0.88, h * 0.85);
+    palette.material.sketch(canvas, palette.inkB, (pen) {
+      pen.line.strokeJoin = StrokeJoin.miter;
+      canvas
+        ..drawPath(long, pen.line..strokeWidth = 3)
+        ..drawPath(short, pen.line..strokeWidth = 2);
+    });
   }
 
   @override
-  bool shouldRepaint(_UnderlinePainter old) => old.color != color;
+  bool shouldRepaint(_UnderlinePainter old) => old.palette != palette;
 }
 
 /// Tytuł „napisany” dwoma długopisami, z podkreśleniem.
@@ -359,8 +338,8 @@ class GameTitle extends StatelessWidget {
           angle: -0.04,
           child: Column(
             children: [
-              Text('Paper Square', style: hand(44, color: context.palette.inkA)),
-              Text('FIGHTERS', style: hand(58, color: context.palette.inkB).copyWith(letterSpacing: 3, height: 0.95)),
+              Text('Paper Square', style: bigHand(context.palette, 44, color: context.palette.inkA)),
+              Text('FIGHTERS', style: bigHand(context.palette, 58, color: context.palette.inkB).copyWith(letterSpacing: 3, height: 0.95)),
               const ScribbleUnderline(width: 220),
             ],
           ),
@@ -368,15 +347,15 @@ class GameTitle extends StatelessWidget {
       );
 }
 
-/// Komunikat na kartce wydartej z zeszytu. Zamyka się przyciskiem [button].
-Future<void> showTornNote(BuildContext context,
+/// Komunikat w oknie z materiału motywu. Zamyka się przyciskiem [button].
+Future<void> showNote(BuildContext context,
         {required String title, required String message, String button = 'OK'}) =>
-    showTornPage<void>(
+    showPanel<void>(
       context,
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: hand(30, color: context.palette.inkB)),
+          Text(title, style: bigHand(context.palette, 30, color: context.palette.inkB)),
           const SizedBox(height: 8),
           Text(message, style: hand(22, color: context.palette.inkA)),
         ],
@@ -388,12 +367,12 @@ Future<void> showTornNote(BuildContext context,
       ],
     );
 
-/// Okno na kartce wydartej z zeszytu, lekko przekrzywionej. Zamyka się przyciskiem z [buttons]
+/// Okno z materiału motywu (kartka, deska albo tabliczka), lekko przekrzywione. Zamyka się przyciskiem z [buttons]
 /// (np. `Navigator.pop(context, wynik)`), nie dotknięciem obok. Z [allowBack] = false także nie cofnięciem.
 /// Kartka mieści się w ekranie: przy niskim ekranie albo dużym tekście treść się przewija,
 /// a przyciski zostają na dole kartki, zawsze widoczne.
 /// [footer] stoi pod kartką, na dole ekranu; kartka nigdy na niego nie wchodzi.
-Future<T?> showTornPage<T>(BuildContext context,
+Future<T?> showPanel<T>(BuildContext context,
         {required Widget content,
         required List<Widget> buttons,
         double maxWidth = 300,
@@ -420,7 +399,7 @@ Future<T?> showTornPage<T>(BuildContext context,
                         constraints:
                             BoxConstraints(maxWidth: min(maxWidth, box.maxWidth - 24), maxHeight: box.maxHeight - 24),
                         child: CustomPaint(
-                          painter: TornPagePainter(seed: 5, palette: context.palette),
+                          painter: PanelPainter(seed: 5, palette: context.palette),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(marginX + 12, 30, 20, 14),
                             child: Material(
@@ -456,49 +435,3 @@ Future<T?> showTornPage<T>(BuildContext context,
         ),
       ),
     );
-
-/// Kartka w kratkę z poszarpaną górną krawędzią (wydarta z zeszytu) i cieniem.
-/// Treść zaczyna się za marginesem ([marginX]) i pod rozdarciem (ok. 30 dp od góry).
-class TornPagePainter extends CustomPainter {
-  const TornPagePainter({required this.seed, required this.palette});
-
-  final int seed;
-  final GamePalette palette;
-
-  Path _outline(Size size) {
-    final rng = Random(seed);
-    const top = 14.0;
-    final path = Path()..moveTo(0, size.height);
-    path.lineTo(0, top + rng.nextDouble() * 6);
-    // Poszarpana krawędź: drobne, nieregularne ząbki.
-    for (var x = 0.0; x < size.width; x += 5 + rng.nextDouble() * 6) {
-      path.lineTo(x, top - 6 + rng.nextDouble() * 12);
-    }
-    path
-      ..lineTo(size.width, top + rng.nextDouble() * 6)
-      ..lineTo(size.width, size.height)
-      ..close();
-    return path;
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final outline = _outline(size);
-    canvas.drawShadow(outline, Colors.black, 6, false);
-    canvas.drawPath(outline, Paint()..color = palette.paper);
-    canvas.save();
-    canvas.clipPath(outline);
-    _paintRuling(canvas, size, palette);
-    canvas.restore();
-    // Lekko szara linia wzdłuż rozdarcia, jak włókna papieru.
-    canvas.drawPath(
-        outline,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = palette.tornEdge);
-  }
-
-  @override
-  bool shouldRepaint(TornPagePainter old) => old.seed != seed || old.palette != palette;
-}

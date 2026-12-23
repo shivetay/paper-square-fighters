@@ -11,6 +11,7 @@ import 'net/tournament.dart';
 import 'tournament_screen.dart';
 import 'ui/group_notes.dart';
 import 'ui/mode_choice.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
 
@@ -70,7 +71,7 @@ class _GroupScreenState extends State<GroupScreen> {
     if (kDebugMode) debugPrint('Nakama: $e');
     if (!mounted) return;
     final gone = e is GroupRefused && e.error == GroupError.notFound;
-    await showTornNote(
+    await showNote(
       context,
       title: gone ? 'Not in this group' : (e is GroupRefused ? 'Not done' : 'No connection'),
       message: gone
@@ -170,13 +171,13 @@ class _GroupScreenState extends State<GroupScreen> {
                       IconButton(
                         tooltip: 'Back',
                         onPressed: () => Navigator.pop(context),
-                        icon: Icon(Icons.arrow_back, color: context.palette.inkA),
+                        icon: InkIcon(Icons.arrow_back, color: context.palette.inkA),
                       ),
                       Expanded(
                         child: Semantics(
                           header: true,
                           child: Text(_group?.name ?? 'Group',
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(34, color: context.palette.inkA)),
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: bigHand(context.palette, 34, color: context.palette.inkA)),
                         ),
                       ),
                     ],
@@ -199,18 +200,18 @@ class _GroupScreenState extends State<GroupScreen> {
       Text('Group code', style: hand(20, color: context.palette.pencil)),
       Row(
         children: [
-          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(g.displayCode, style: hand(36, color: context.palette.inkB)))),
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(g.displayCode, style: bigHand(context.palette, 36, color: context.palette.inkB)))),
           const SizedBox(width: 4),
           IconButton(
             tooltip: 'Copy code',
             onPressed: () => _copy(g),
-            icon: Icon(_copied ? Icons.check : Icons.copy, color: context.palette.inkA),
+            icon: InkIcon(_copied ? Icons.check : Icons.copy, color: context.palette.inkA),
           ),
           if (owner)
             IconButton(
               tooltip: 'New code',
               onPressed: () => _change(() => widget.source.newCode(g.id)),
-              icon: Icon(Icons.refresh, color: context.palette.inkA),
+              icon: InkIcon(Icons.refresh, color: context.palette.inkA),
             ),
         ],
       ),
@@ -220,7 +221,7 @@ class _GroupScreenState extends State<GroupScreen> {
             style: hand(18, color: context.palette.pencil)),
       ),
       const SizedBox(height: 20),
-      Semantics(header: true, child: Text('Tournament', style: hand(26, color: context.palette.inkA))),
+      Semantics(header: true, child: Text('Tournament', style: bigHand(context.palette, 26, color: context.palette.inkA))),
       Text(_tournamentText(g.tournaments), style: hand(20, color: g.tournaments.current == null ? context.palette.pencil : context.palette.inkB)),
       const SizedBox(height: 8),
       Align(
@@ -230,7 +231,7 @@ class _GroupScreenState extends State<GroupScreen> {
       const SizedBox(height: 20),
       Semantics(
         header: true,
-        child: Text('Players ${g.members.length}/$groupMembersMax', style: hand(26, color: context.palette.inkA)),
+        child: Text('Players ${g.members.length}/$groupMembersMax', style: bigHand(context.palette, 26, color: context.palette.inkA)),
       ),
       ModeChoice(
         value: _mode,
@@ -386,7 +387,7 @@ class _MemberRow extends StatelessWidget {
                   : IconButton(
                       tooltip: 'Remove ${member.nick}',
                       onPressed: onKick,
-                      icon: Icon(Icons.close, color: context.palette.inkB),
+                      icon: InkIcon(Icons.close, color: context.palette.inkB),
                     ),
             ),
         ],

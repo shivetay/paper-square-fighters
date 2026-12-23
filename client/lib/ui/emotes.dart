@@ -5,7 +5,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../net/cosmetics.dart';
+import 'materials.dart';
 import 'notebook.dart';
+import 'palette.dart';
 
 /// Mała ikonka-bazgroł emotki.
 class EmoteIcon extends StatelessWidget {
@@ -17,26 +19,27 @@ class EmoteIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(size), painter: _EmoteIconPainter(emote, color));
+      CustomPaint(size: Size.square(size), painter: _EmoteIconPainter(emote, color, context.palette));
 }
 
 class _EmoteIconPainter extends CustomPainter {
-  const _EmoteIconPainter(this.emote, this.color);
+  const _EmoteIconPainter(this.emote, this.color, this.palette);
 
   final Emote emote;
   final Color color;
+  final GamePalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
     // Rysunek w układzie 40×40.
-    canvas.scale(size.width / 40);
-    final ink = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    final fill = Paint()..color = color;
+    final s = size.width / 40;
+    canvas.scale(s);
+    palette.material.sketch(canvas, color, (pen) => _draw(canvas, pen), scale: s);
+  }
+
+  void _draw(Canvas canvas, Pen pen) {
+    final ink = pen.line..strokeWidth = 2.6;
+    final fill = pen.fill;
     switch (emote) {
       case Emote.hello:
         // Machająca dłoń: dłoń, cztery palce, kciuk i kreski ruchu.
@@ -228,5 +231,5 @@ class _EmoteIconPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_EmoteIconPainter old) => old.emote != emote || old.color != color;
+  bool shouldRepaint(_EmoteIconPainter old) => old.emote != emote || old.color != color || old.palette != palette;
 }

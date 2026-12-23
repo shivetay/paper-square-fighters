@@ -11,6 +11,7 @@ import 'ui/board_paper.dart';
 import 'ui/board_view.dart';
 import 'ui/match_hud.dart';
 import 'ui/mode_choice.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
 import 'ui/tap_button.dart';
@@ -59,13 +60,13 @@ class _ThemePreviewScreenState extends State<ThemePreviewScreen> {
                     IconButton(
                       tooltip: 'Back',
                       onPressed: () => Navigator.pop(context),
-                      icon: Icon(Icons.arrow_back, color: p.inkA),
+                      icon: InkIcon(Icons.arrow_back, color: p.inkA),
                     ),
                     Expanded(
                       child: Semantics(
                         header: true,
                         child: Text(widget.theme.label,
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(34, color: p.inkA)),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: bigHand(p, 34, color: p.inkA)),
                       ),
                     ),
                   ],
@@ -82,9 +83,9 @@ class _ThemePreviewScreenState extends State<ThemePreviewScreen> {
                 const SizedBox(height: 12),
                 Center(
                   child: !widget.owned
-                      ? Text('Coming soon', style: hand(26, color: p.pencil))
+                      ? Text('Coming soon', style: bigHand(p, 26, color: p.pencil))
                       : gameSettings.cosmetics.theme == widget.theme
-                          ? Text('In use', style: hand(26, color: p.inkB))
+                          ? Text('In use', style: bigHand(p, 26, color: p.inkB))
                           : InkButton(
                               label: 'Use this theme',
                               primary: true,

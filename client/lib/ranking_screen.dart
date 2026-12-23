@@ -9,6 +9,7 @@ import 'net/nakama_service.dart' show GameMode;
 import 'net/ranking.dart';
 import 'ui/holo_card.dart';
 import 'ui/mode_choice.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
 
@@ -53,7 +54,7 @@ class _RankingScreenState extends State<RankingScreen> {
       // Graczowi bez adresu serwera i treści wyjątku; szczegóły tylko w konsoli buildu debug.
       if (kDebugMode) debugPrint('Nakama: $e');
       if (!mounted || request != _request) return;
-      await showTornNote(context, title: 'No connection', message: 'Could not load the ranking. Try again in a moment.');
+      await showNote(context, title: 'No connection', message: 'Could not load the ranking. Try again in a moment.');
       if (mounted) Navigator.pop(context);
     }
   }
@@ -83,14 +84,14 @@ class _RankingScreenState extends State<RankingScreen> {
                     IconButton(
                       tooltip: 'Back',
                       onPressed: () => Navigator.pop(context),
-                      icon: Icon(Icons.arrow_back, color: context.palette.inkA),
+                      icon: InkIcon(Icons.arrow_back, color: context.palette.inkA),
                     ),
-                    Semantics(header: true, child: Text('Ranking', style: hand(34, color: context.palette.inkA))),
+                    Semantics(header: true, child: Text('Ranking', style: bigHand(context.palette, 34, color: context.palette.inkA))),
                     const Spacer(),
                     Semantics(
                       label: 'Year $year. The ranking starts from zero every January 1.',
                       excludeSemantics: true,
-                      child: Text('$year', style: hand(30, color: context.palette.inkB)),
+                      child: Text('$year', style: bigHand(context.palette, 30, color: context.palette.inkB)),
                     ),
                   ],
                 ),
@@ -167,7 +168,7 @@ class _HallButton extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: CustomPaint(
-            painter: InkBoxPainter(seed: 73, fill: context.palette.paper, ink: context.palette.inkA, shadow: 2),
+            painter: InkBoxPainter(seed: 73, fill: context.palette.paper, ink: context.palette.inkA, palette: context.palette, shadow: 2),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 52),
               child: Padding(
@@ -177,7 +178,7 @@ class _HallButton extends StatelessWidget {
                     TrophyIcon(size: 28, ink: context.palette.inkA),
                     const SizedBox(width: 10),
                     Expanded(child: Text('Hall of Fame', style: hand(24, color: context.palette.inkA))),
-                    Icon(Icons.chevron_right, color: context.palette.inkA),
+                    InkIcon(Icons.chevron_right, color: context.palette.inkA),
                   ],
                 ),
               ),
@@ -197,7 +198,7 @@ class _Heading extends StatelessWidget {
         header: true,
         child: Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 4),
-          child: Text(text, style: hand(26, color: context.palette.inkA)),
+          child: Text(text, style: bigHand(context.palette, 26, color: context.palette.inkA)),
         ),
       );
 }

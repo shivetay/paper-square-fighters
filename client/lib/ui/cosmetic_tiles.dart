@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../net/cosmetics.dart';
 import 'board_paper.dart';
 import 'emotes.dart';
+import 'materials.dart';
 import 'notebook.dart';
 import 'palette.dart';
 import 'pens.dart';
@@ -13,7 +14,7 @@ import 'surface.dart';
 /// Przy „Boards” w sklepie i profilu, gdy gracz ma inny motyw niż zeszyt.
 const boardThemeNote = 'Boards show in the Notebook theme only. Your pick is saved.';
 
-/// Rysunek w ramce z podpisem [note]. Wybrany ma czerwoną ramkę i ptaszek, więc nie tylko kolor go wyróżnia.
+/// Rysunek w ramce z podpisem [note]. Wybrany ma ramkę w drugim kolorze i ptaszek, więc nie tylko kolor go wyróżnia.
 class PickTile extends StatelessWidget {
   const PickTile({
     super.key,
@@ -77,22 +78,18 @@ class _FramePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final pen = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = selected ? 2.6 : 1.4
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round
-      ..color = selected ? palette.inkB : palette.pencil.withValues(alpha: 0.6);
-    canvas.drawPath(wobblyRect((Offset.zero & size).deflate(2), seed), pen);
+    final frame = wobblyRect((Offset.zero & size).deflate(2), seed);
+    final material = palette.material
+      ..sketch(canvas, selected ? palette.inkB : palette.pencil.withValues(alpha: 0.6),
+          (pen) => canvas.drawPath(frame, pen.line..strokeWidth = selected ? 2.6 : 1.4));
     if (!selected) return;
     final c = Offset(size.width - 10, 9);
-    canvas.drawCircle(c, 9, Paint()..color = palette.paper);
-    canvas.drawPath(
-        Path()
-          ..moveTo(c.dx - 6, c.dy)
-          ..lineTo(c.dx - 1, c.dy + 5)
-          ..lineTo(c.dx + 7, c.dy - 6),
-        pen..strokeWidth = 3);
+    material.fill(canvas, Path()..addOval(Rect.fromCircle(center: c, radius: 9)), palette.paper);
+    final tick = Path()
+      ..moveTo(c.dx - 6, c.dy)
+      ..lineTo(c.dx - 1, c.dy + 5)
+      ..lineTo(c.dx + 7, c.dy - 6);
+    material.sketch(canvas, palette.inkB, (pen) => canvas.drawPath(tick, pen.line..strokeWidth = 3));
   }
 
   @override

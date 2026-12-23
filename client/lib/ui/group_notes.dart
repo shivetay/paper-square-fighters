@@ -38,12 +38,12 @@ Future<GroupDetails?> askAndSend(
   var text = initial;
   String? error;
   while (context.mounted) {
-    final typed = await showTornPage<String>(
+    final typed = await showPanel<String>(
       context,
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: hand(30, color: context.palette.inkB)),
+          Text(title, style: bigHand(context.palette, 30, color: context.palette.inkB)),
           const SizedBox(height: 8),
           TextFormField(
             initialValue: text,
@@ -51,7 +51,7 @@ Future<GroupDetails?> askAndSend(
             autocorrect: false,
             maxLength: maxLength,
             textCapitalization: capitals ? TextCapitalization.characters : TextCapitalization.sentences,
-            style: hand(26, color: context.palette.inkA),
+            style: bigHand(context.palette, 26, color: context.palette.inkA),
             onChanged: (value) => text = value,
             decoration: InputDecoration(
               labelText: label,
@@ -90,12 +90,12 @@ Future<GroupDetails?> askAndSend(
 /// Pytanie przed zmianą, której nie da się cofnąć.
 Future<bool> confirmNote(BuildContext context,
         {required String title, required String message, required String button}) async =>
-    await showTornPage<bool>(
+    await showPanel<bool>(
       context,
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: hand(30, color: context.palette.inkB)),
+          Text(title, style: bigHand(context.palette, 30, color: context.palette.inkB)),
           const SizedBox(height: 8),
           Text(message, style: hand(22, color: context.palette.inkA)),
         ],

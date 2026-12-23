@@ -14,6 +14,7 @@ import 'net/tournament.dart';
 import 'ui/bracket.dart';
 import 'ui/group_notes.dart';
 import 'ui/mode_choice.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
 
@@ -125,7 +126,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
     if (!mounted) return;
     final gone = error == GroupError.notFound;
     _away = true;
-    await showTornNote(context,
+    await showNote(context,
         title: gone ? 'Not in this group' : 'Not done',
         message: gone ? 'The group was deleted or you were removed from it.' : groupErrorText(error));
     _away = false;
@@ -164,13 +165,13 @@ class _TournamentScreenState extends State<TournamentScreen> {
                   IconButton(
                     tooltip: 'Back',
                     onPressed: () => Navigator.pop(context),
-                    icon: Icon(Icons.arrow_back, color: context.palette.inkA),
+                    icon: InkIcon(Icons.arrow_back, color: context.palette.inkA),
                   ),
                   Expanded(
                     child: Semantics(
                       header: true,
                       child: Text('Tournament',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(34, color: context.palette.inkA)),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: bigHand(context.palette, 34, color: context.palette.inkA)),
                     ),
                   ),
                 ],
@@ -287,14 +288,14 @@ class _TournamentScreenState extends State<TournamentScreen> {
       _Heading('Last tournament · ${t.mode.label}'),
       Row(
         children: [
-          Icon(Icons.emoji_events, color: context.palette.inkB),
+          InkIcon(Icons.emoji_events, color: context.palette.inkB),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
                 champion == null
                     ? 'No winner this time.'
                     : '${_all.nick(champion)} won!${t.bonus ? ' +3 pts' : ''}',
-                style: hand(26, color: context.palette.inkB)),
+                style: bigHand(context.palette, 26, color: context.palette.inkB)),
           ),
         ],
       ),
@@ -315,7 +316,7 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Semantics(header: true, child: Text(text, style: hand(26, color: context.palette.inkA)));
+      Semantics(header: true, child: Text(text, style: bigHand(context.palette, 26, color: context.palette.inkA)));
 }
 
 class _PointsRule extends StatelessWidget {

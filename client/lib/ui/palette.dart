@@ -20,7 +20,6 @@ class GamePalette extends ThemeExtension<GamePalette> {
     required this.highlight,
     required this.gridLine,
     required this.marginLine,
-    required this.tornEdge,
     required this.tapYellow,
     required this.tapGreen,
     required this.tapIdle,
@@ -35,7 +34,7 @@ class GamePalette extends ThemeExtension<GamePalette> {
   /// Tło ekranu i wypełnienie ramek, kartek i awatarów.
   final Color paper;
 
-  /// Kolor gracza (zawsze niebieski) i rywala (zawsze czerwony).
+  /// Kolor gracza (zawsze niebieski) i rywala (czerwony, na cegle żółty).
   final Color inkA;
   final Color inkB;
 
@@ -53,9 +52,6 @@ class GamePalette extends ThemeExtension<GamePalette> {
   final Color highlight;
   final Color gridLine;
   final Color marginLine;
-
-  /// Krawędź wydartej kartki.
-  final Color tornEdge;
 
   /// Kolory przycisku TAP; niebieski to [inkA].
   final Color tapYellow;
@@ -92,7 +88,6 @@ const _notebook = GamePalette(
   highlight: Color.from(alpha: 0.8, red: 1, green: 0xE3 / 255, blue: 0x6E / 255), // marker, przez który widać kratkę
   gridLine: Color(0xFFBCD6EE),
   marginLine: Color(0xFFE88C8C),
-  tornEdge: Colors.black12,
   tapYellow: Color(0xFFF2C230),
   tapGreen: Color(0xFF2E9E4F),
   tapIdle: Color(0xFF8FA3CF),
@@ -113,7 +108,6 @@ const _chalkboard = GamePalette(
   highlight: Color(0x15F5E07C),
   gridLine: Color(0x29FFFFFF),
   marginLine: Color(0x66FFA89B),
-  tornEdge: Color(0x8CFFFFFF),
   tapYellow: Color(0xFFF5D04C),
   tapGreen: Color(0xFF86E095),
   tapIdle: Color(0xFF8FA79B),
@@ -135,7 +129,6 @@ const _wood = GamePalette(
   highlight: Color(0x99F4CE55),
   gridLine: Color(0x52693C14),
   marginLine: Color(0x668A3A1E),
-  tornEdge: Color(0x59553417),
   tapYellow: Color(0xFFF9D548),
   tapGreen: Color(0xFF2B8A3E),
   tapIdle: Color(0xFF8B7355),
@@ -148,21 +141,20 @@ const _brick = GamePalette(
   theme: GameTheme.brick,
   paper: Color(0xFF252324), // gładkie i ciemniejsze niż cegły, żeby tekst nie leżał na fugach
   inkA: Color(0xFF7CCBFF),
-  inkB: Color(0xFFFF9A8B),
+  inkB: Color(0xFFFFD95A), // żółta kreda, bo czerwona zlewa się z cegłą
   text: Color(0xFFF7F1EB),
   pencil: Color(0xFFDDD2CB),
-  marker: Color(0xFFF5E07C),
+  marker: Color(0xFFF1E9DC),
   onMarker: Color(0xFF2B1A15),
-  highlight: Color(0x24F5E07C),
+  highlight: Color(0x801C5A96),
   gridLine: Color(0x3DFFFFFF),
-  marginLine: Color(0x66FF9A8B),
-  tornEdge: Color(0x8CFFFFFF),
+  marginLine: Color(0x59EBCB6B),
   tapYellow: Color(0xFFF5D04C),
   tapGreen: Color(0xFF86E095),
   tapIdle: Color(0xFF9A8780),
   gold: Color(0xFFFFC94A),
   combo4: (ink: Color(0xFFE2C2FF), fill: Color(0xFF252324)),
-  combo8: (ink: Color(0xFFFFC46B), fill: Color(0xFF252324)),
+  combo8: (ink: Color(0xFFFFA45C), fill: Color(0xFF252324)),
 );
 
 GamePalette paletteOf(GameTheme theme) => switch (theme) {
@@ -175,8 +167,12 @@ GamePalette paletteOf(GameTheme theme) => switch (theme) {
 final _themes = {
   for (final t in GameTheme.values)
     t: ThemeData(
-      colorSchemeSeed: paletteOf(t).inkA,
-      brightness: ThemeData.estimateBrightnessForColor(paletteOf(t).paper),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: paletteOf(t).inkA,
+        brightness: ThemeData.estimateBrightnessForColor(paletteOf(t).paper),
+        // Domyślna linia błędu pod polem tekstowym jest łososiowa i zlewa się z cegłą.
+        error: t == GameTheme.brick ? paletteOf(t).inkB : null,
+      ),
       scaffoldBackgroundColor: paletteOf(t).paper,
       extensions: [paletteOf(t)],
     ),

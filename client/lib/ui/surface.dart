@@ -8,6 +8,28 @@ import 'package:flutter/material.dart';
 import '../net/cosmetics.dart';
 import 'palette.dart';
 
+/// Odstęp kratki tła i położenie marginesu (w dp).
+const gridStep = 24.0;
+const marginX = 40.0;
+
+/// Kratka co [gridStep] i podwójna linia marginesu.
+void paintRuling(Canvas canvas, Size size, GamePalette palette) {
+  final grid = Paint()
+    ..color = palette.gridLine
+    ..strokeWidth = 1;
+  for (var x = gridStep; x < size.width; x += gridStep) {
+    canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+  }
+  for (var y = gridStep; y < size.height; y += gridStep) {
+    canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+  }
+  final margin = Paint()
+    ..color = palette.marginLine
+    ..strokeWidth = 1.5;
+  canvas.drawLine(const Offset(marginX, 0), Offset(marginX, size.height), margin);
+  canvas.drawLine(const Offset(marginX + 3, 0), Offset(marginX + 3, size.height), margin);
+}
+
 /// Tło ekranu bez linii. [paper] to kolor kartki, gdy w motywie jest inna niż zwykła.
 void paintSurface(Canvas canvas, Size size, GamePalette palette, {Color? paper}) {
   final all = Offset.zero & size;
@@ -17,7 +39,7 @@ void paintSurface(Canvas canvas, Size size, GamePalette palette, {Color? paper})
       break;
     case GameTheme.chalkboard:
       _chalkDust(canvas, size);
-      _woodFrame(canvas, all, palette.frame);
+      paintWoodFrame(canvas, all, palette.frame);
     case GameTheme.wood:
       _planks(canvas, size);
     case GameTheme.brick:
@@ -70,8 +92,8 @@ void _chalkDust(Canvas canvas, Size size, {double strength = 1}) {
   }
 }
 
-/// Drewniana rama przy krawędzi ekranu, pod całą treścią.
-void _woodFrame(Canvas canvas, Rect all, double width) {
+/// Drewniana rama wzdłuż brzegu [all]: przy krawędzi ekranu i wokół małej tabliczki.
+void paintWoodFrame(Canvas canvas, Rect all, double width) {
   final inner = all.deflate(width);
   canvas.drawDRRect(RRect.fromRectAndRadius(all, Radius.zero), RRect.fromRectAndRadius(inner, const Radius.circular(3)),
       Paint()..color = const Color(0xFF9A6B42));
@@ -109,7 +131,7 @@ void _planks(Canvas canvas, Size size) {
       ..save()
       ..clipRect(plank)
       ..drawRect(plank, Paint()..color = tones[k % tones.length]);
-    _grain(canvas, plank, rnd, knot: k.isOdd);
+    paintGrain(canvas, plank, rnd, knot: k.isOdd);
     canvas.restore();
   }
   for (final y in seams) {
@@ -118,7 +140,7 @@ void _planks(Canvas canvas, Size size) {
 }
 
 /// Słoje jednej deski: faliste linie, które opływają sęk.
-void _grain(Canvas canvas, Rect plank, Random rnd, {required bool knot}) {
+void paintGrain(Canvas canvas, Rect plank, Random rnd, {required bool knot, List<Color> tones = _grainTones}) {
   final at = Offset(plank.width * (0.15 + rnd.nextDouble() * 0.7), plank.top + plank.height * (0.35 + rnd.nextDouble() * 0.3));
   final phase = rnd.nextDouble() * 2 * pi;
   final length = 90 + rnd.nextDouble() * 60;
@@ -137,18 +159,18 @@ void _grain(Canvas canvas, Rect plank, Random rnd, {required bool knot}) {
     canvas.drawPath(
         line,
         pen
-          ..color = _grainTones[rnd.nextInt(2)]
+          ..color = tones[rnd.nextInt(2)]
           ..strokeWidth = 0.8 + rnd.nextDouble() * 1.6);
   }
   if (!knot) return;
   // Sęk: spłaszczone kręgi, ciemniejszy środek.
   final center = Rect.fromCenter(center: at, width: 20, height: 11);
-  canvas.drawOval(center, Paint()..color = _grainTones[0]);
+  canvas.drawOval(center, Paint()..color = tones[0]);
   for (final grow in const [0.0, 3.5]) {
     canvas.drawOval(
         center.inflate(grow),
         pen
-          ..color = _grainTones[1]
+          ..color = tones[1]
           ..strokeWidth = 1.4);
   }
 }

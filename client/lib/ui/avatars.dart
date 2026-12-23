@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'avatar_extras.dart';
+import 'materials.dart';
 import 'notebook.dart';
 import 'palette.dart';
 
@@ -21,10 +22,10 @@ class DoodleAvatar extends StatelessWidget {
   final int index;
   final double size;
 
-  /// Kolor długopisu: niebieski gracza, gdy nie podano innego (przeciwnik w meczu jest czerwony).
+  /// Kolor długopisu: niebieski gracza, gdy nie podano innego (przeciwnik w meczu ma kolor rywala).
   final Color? ink;
 
-  /// Zaznaczenie w siatce wyboru: czerwona obwódka.
+  /// Zaznaczenie w siatce wyboru: obwódka w kolorze rywala.
   final bool selected;
 
   @override
@@ -33,6 +34,11 @@ class DoodleAvatar extends StatelessWidget {
         painter: _AvatarPainter(index % avatarCount, selected, ink ?? context.palette.inkA, context.palette),
       );
 }
+
+/// Układ 100×100: środek, obwódka i cały rysunek z zapasem na krzywą obwódkę.
+const _center = Offset(50, 50);
+const _ring = Rect.fromLTWH(3, 3, 94, 94);
+const _all = Rect.fromLTWH(-6, -6, 112, 112);
 
 class _AvatarPainter extends CustomPainter {
   const _AvatarPainter(this.index, this.selected, this.inkColor, this.palette);
@@ -48,21 +54,21 @@ class _AvatarPainter extends CustomPainter {
     final s = size.width / 100;
     canvas.save();
     canvas.scale(s);
-    final ink = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = inkColor;
-    final fillInk = Paint()..color = inkColor;
+    // Podkład z materiału motywu, obwódka podwójną linią jak poprawiana długopisem.
+    final material = palette.material..disc(canvas, _center, 48);
+    final ring = wobblyOval(_ring, 31);
+    material
+      ..sketch(canvas, selected ? palette.inkB : inkColor, (pen) => canvas.drawPath(ring, pen.line..strokeWidth = 3.2),
+          scale: s)
+      ..sketch(canvas, inkColor, (pen) => _face(canvas, pen), scale: s, erases: _all);
+    canvas.restore();
+  }
 
-    // Tło: kartka w okręgu, obwódka podwójną linią jak poprawiana długopisem.
-    canvas.drawCircle(const Offset(50, 50), 48, Paint()..color = palette.paper);
-    canvas.drawPath(wobblyOval(const Rect.fromLTWH(3, 3, 94, 94), 31), ink..color = selected ? palette.inkB : inkColor);
-    ink.color = inkColor;
-
+  void _face(Canvas canvas, Pen pen) {
+    final ink = pen.line..strokeWidth = 3.2;
+    final fillInk = pen.fill;
     if (index >= 8) {
-      paintExtraAvatar(canvas, index - 8, ink, fillInk, palette);
+      paintExtraAvatar(canvas, index - 8, pen);
     } else if (index == 5) {
       _robot(canvas, ink, fillInk);
     } else {
@@ -161,7 +167,7 @@ class _AvatarPainter extends CustomPainter {
           canvas.drawPath(wobblyOval(const Rect.fromLTWH(24, 26, 52, 54), 47), fillInk);
           canvas.drawRRect(
               RRect.fromRectAndRadius(const Rect.fromLTWH(26, 42, 48, 13), const Radius.circular(6)),
-              Paint()..color = palette.paper);
+              pen.erase);
           canvas.drawLine(const Offset(36, 49), const Offset(45, 50), ink);
           canvas.drawLine(const Offset(55, 50), const Offset(64, 49), ink);
           canvas.drawPath(
@@ -173,7 +179,6 @@ class _AvatarPainter extends CustomPainter {
               ink);
       }
     }
-    canvas.restore();
   }
 
   void _dotEyes(Canvas canvas, Paint fill, {double y = 48}) {
@@ -212,7 +217,7 @@ class BotAvatar extends StatelessWidget {
   final BotFace face;
   final double size;
 
-  /// Bez koloru: czerwony, jak rywal w meczu.
+  /// Bez koloru: jak rywal w meczu.
   final Color? ink;
 
   @override
@@ -230,29 +235,28 @@ class _BotFacePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    canvas.scale(size.width / 100);
-    final ink = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = inkColor;
-    final fill = Paint()..color = inkColor;
-    canvas.drawCircle(const Offset(50, 50), 48, Paint()..color = palette.paper);
-    canvas.drawPath(wobblyOval(const Rect.fromLTWH(3, 3, 94, 94), 61 + face.index), ink);
-    switch (face) {
-      case BotFace.friendly:
-        _friendly(canvas, ink, fill);
-      case BotFace.neutral:
-        _neutral(canvas, ink, fill);
-      case BotFace.terminator:
-        _terminator(canvas, ink, fill);
-    }
+    final s = size.width / 100;
+    canvas.scale(s);
+    final ring = wobblyOval(_ring, 61 + face.index);
+    palette.material
+      ..disc(canvas, _center, 48)
+      ..sketch(canvas, inkColor, (pen) {
+        final ink = pen.line..strokeWidth = 3.2;
+        canvas.drawPath(ring, ink);
+        switch (face) {
+          case BotFace.friendly:
+            _friendly(canvas, ink, pen.fill, pen.erase);
+          case BotFace.neutral:
+            _neutral(canvas, ink, pen.fill);
+          case BotFace.terminator:
+            _terminator(canvas, ink, pen.fill);
+        }
+      }, scale: s, erases: _all);
     canvas.restore();
   }
 
   /// Zaokrąglona głowa, duże okrągłe oczy z błyskiem, szeroki uśmiech i rumieńce.
-  void _friendly(Canvas canvas, Paint ink, Paint fill) {
+  void _friendly(Canvas canvas, Paint ink, Paint fill, Paint erase) {
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(25, 30, 50, 44), const Radius.circular(14)), ink);
     canvas.drawLine(const Offset(50, 30), const Offset(50, 19), ink);
     // Serduszko na antenie.
@@ -266,10 +270,10 @@ class _BotFacePainter extends CustomPainter {
     for (final x in [39.0, 61.0]) {
       canvas.drawCircle(Offset(x, 46), 6.5, ink);
       canvas.drawCircle(Offset(x + 1, 47), 3, fill);
-      canvas.drawCircle(Offset(x - 1.5, 44.5), 1.3, Paint()..color = palette.paper);
+      canvas.drawCircle(Offset(x - 1.5, 44.5), 1.3, erase);
     }
     canvas.drawArc(const Rect.fromLTWH(37, 50, 26, 16), 0.15, pi - 0.3, false, ink);
-    final blush = Paint()..color = inkColor.withValues(alpha: 0.25);
+    final blush = Paint.from(fill)..color = fill.color.withValues(alpha: fill.color.a * 0.25);
     canvas.drawOval(const Rect.fromLTWH(28, 55, 9, 5), blush);
     canvas.drawOval(const Rect.fromLTWH(63, 55, 9, 5), blush);
     // Śrubki-uszy.

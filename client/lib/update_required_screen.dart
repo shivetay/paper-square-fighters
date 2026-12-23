@@ -22,7 +22,7 @@ class UpdateRequiredScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(marginX + 12, 24, 16, 24),
                   child: Column(
                     children: [
-                      Text('Update required', textAlign: TextAlign.center, style: hand(40, color: context.palette.inkA)),
+                      Text('Update required', textAlign: TextAlign.center, style: bigHand(context.palette, 40, color: context.palette.inkA)),
                       const ScribbleUnderline(width: 220),
                       const SizedBox(height: 20),
                       Text('A new version of the game is out. Update it to keep playing.',

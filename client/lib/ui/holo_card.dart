@@ -4,7 +4,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'materials.dart';
 import 'notebook.dart';
+import 'palette.dart';
 
 /// Atrament na tęczy: ciemniejszy niż długopis gracza, żeby napis był czytelny na każdym kolorze karty.
 const holoInk = Color(0xFF14275C);
@@ -188,17 +190,19 @@ class TrophyIcon extends StatelessWidget {
   final Color ink;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _TrophyPainter(ink));
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _TrophyPainter(ink, context.palette));
 }
 
 class _TrophyPainter extends CustomPainter {
-  const _TrophyPainter(this.ink);
+  const _TrophyPainter(this.ink, this.palette);
 
   final Color ink;
+  final GamePalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(min(size.width, size.height) / 28);
+    final s = min(size.width, size.height) / 28;
+    canvas.scale(s);
     final cup = Path()
       ..moveTo(7.5, 3.5)
       ..lineTo(20.6, 3.2)
@@ -219,20 +223,18 @@ class _TrophyPainter extends CustomPainter {
       ..moveTo(14, 17)
       ..lineTo(14.2, 21.5);
     final fill = Paint()..color = const Color(0xFFFFD21F);
-    final pen = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.9
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = ink;
+    final material = palette.material
+      ..sketch(canvas, ink, (pen) => canvas.drawPath(lines, pen.line..strokeWidth = 1.9), scale: s);
     canvas
-      ..drawPath(lines, pen)
       ..drawPath(cup, fill)
-      ..drawPath(foot, fill)
-      ..drawPath(cup, pen)
-      ..drawPath(foot, pen);
+      ..drawPath(foot, fill);
+    material.sketch(canvas, ink, (pen) {
+      canvas
+        ..drawPath(cup, pen.line..strokeWidth = 1.9)
+        ..drawPath(foot, pen.line);
+    }, scale: s);
   }
 
   @override
-  bool shouldRepaint(_TrophyPainter old) => old.ink != ink;
+  bool shouldRepaint(_TrophyPainter old) => old.ink != ink || old.palette != palette;
 }

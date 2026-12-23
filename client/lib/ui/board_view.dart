@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import '../game/board.dart';
 import '../net/cosmetics.dart';
 import 'board_paper.dart';
+import 'materials.dart';
 import 'notebook.dart';
 import 'palette.dart';
 import 'pens.dart';
@@ -220,12 +221,9 @@ class BoardDoodlePainter extends CustomPainter {
     if (cell < 1) return; // nie ma miejsca na pole gry
 
     // Pole gry obwiedzione ołówkiem.
-    canvas.drawPath(
-        wobblyRect(f.inflate(2), 77, amp: 1.6),
-        Paint()
-          ..color = palette.pencil.withValues(alpha: 0.8 * dim)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2);
+    final edge = wobblyRect(f.inflate(2), 77, amp: 1.6);
+    palette.material
+        .sketch(canvas, palette.pencil.withValues(alpha: 0.8 * dim), (pen) => canvas.drawPath(edge, pen.line..strokeJoin = StrokeJoin.miter));
 
     final flip = me == playerB;
     for (var y = 0; y < board.h; y++) {

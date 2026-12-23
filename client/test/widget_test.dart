@@ -15,6 +15,7 @@ import 'package:paper_square_fighters/ui/board_paper.dart';
 import 'package:paper_square_fighters/ui/board_view.dart';
 import 'package:paper_square_fighters/ui/countdown.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
+import 'package:paper_square_fighters/ui/materials.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
 import 'package:paper_square_fighters/ui/lobby_cards.dart';
 import 'package:paper_square_fighters/ui/palette.dart';
@@ -165,7 +166,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: Builder(
           builder: (context) => TextButton(
-            onPressed: () => showTornNote(context,
+            onPressed: () => showNote(context,
                 title: 'No connection', message: 'Could not connect to the server. Try again in a moment.'),
             child: const Text('show'),
           ),
@@ -363,7 +364,7 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull); // bez przepełnienia układu
 
-        final sheet = tester.getRect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TornPagePainter));
+        final sheet = tester.getRect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is PanelPainter));
         final tap = tester.getRect(find.byKey(const Key('tap')));
         expect(sheet.top >= 0 && sheet.left >= 0 && sheet.right <= size.width, isTrue, reason: 'kartka: $sheet');
         expect(sheet.overlaps(tap), isFalse, reason: 'kartka $sheet, pole TAP $tap');

@@ -22,7 +22,7 @@ class ComboBadge extends StatelessWidget {
         width: 36,
         height: 30,
         child: CustomPaint(
-          painter: InkBoxPainter(seed: 61, fill: context.palette.paper, ink: ink, shadow: 0),
+          painter: InkBoxPainter(seed: 61, fill: context.palette.paper, ink: ink, palette: context.palette, shadow: 0, card: true),
           child: Padding(
             padding: const EdgeInsets.all(3),
             child: FittedBox(fit: BoxFit.scaleDown, child: Text('×$multiplier', style: hand(24, color: ink))),
@@ -108,7 +108,7 @@ class _ComboCardState extends State<ComboCard> with TickerProviderStateMixin {
           );
         },
         child: CustomPaint(
-          painter: InkBoxPainter(seed: 67, fill: look.fill, ink: look.ink, shadow: 2),
+          painter: InkBoxPainter(seed: 67, fill: look.fill, ink: look.ink, palette: context.palette, shadow: 2, card: true),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             child: Column(mainAxisSize: MainAxisSize.min, children: [

@@ -28,6 +28,7 @@ import 'training_screen.dart';
 import 'ui/avatars.dart';
 import 'ui/energy.dart';
 import 'ui/mode_choice.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
 
@@ -306,7 +307,7 @@ class _TopBar extends StatelessWidget {
                             Text('Ranking', style: hand(20, color: context.palette.pencil)),
                             const SizedBox(width: 8),
                           ],
-                          Text(points == null ? '—' : pointsText(points!), style: hand(28, color: context.palette.inkA)),
+                          Text(points == null ? '—' : pointsText(points!), style: bigHand(context.palette, 28, color: context.palette.inkA)),
                         ],
                       ),
                     ),
@@ -318,7 +319,7 @@ class _TopBar extends StatelessWidget {
           IconButton(
             tooltip: 'Settings',
             onPressed: onSettings,
-            icon: Icon(Icons.settings_outlined, color: context.palette.inkA, size: 26),
+            icon: InkIcon(Icons.settings_outlined, color: context.palette.inkA, size: 26),
           ),
           if (energy != null) energy!,
           const SizedBox(width: 4),

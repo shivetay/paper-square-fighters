@@ -8,6 +8,7 @@ import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
 import 'tournament_screen.dart' show MatchScreenBuilder;
 import 'ui/group_notes.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
 
@@ -42,7 +43,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
     } catch (e) {
       if (kDebugMode) debugPrint('Nakama: $e');
       if (!mounted) return;
-      await showTornNote(context, title: 'No connection', message: 'Could not load your groups. Try again in a moment.');
+      await showNote(context, title: 'No connection', message: 'Could not load your groups. Try again in a moment.');
       if (mounted) Navigator.pop(context);
     }
   }
@@ -85,9 +86,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
                     IconButton(
                       tooltip: 'Back',
                       onPressed: () => Navigator.pop(context),
-                      icon: Icon(Icons.arrow_back, color: context.palette.inkA),
+                      icon: InkIcon(Icons.arrow_back, color: context.palette.inkA),
                     ),
-                    Semantics(header: true, child: Text('Groups', style: hand(34, color: context.palette.inkA))),
+                    Semantics(header: true, child: Text('Groups', style: bigHand(context.palette, 34, color: context.palette.inkA))),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -149,12 +150,12 @@ class _GroupRow extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(26, color: context.palette.inkA)),
+                    Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: bigHand(context.palette, 26, color: context.palette.inkA)),
                     Text(group.owner ? '$players · owner' : players, style: hand(18, color: context.palette.pencil)),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: context.palette.inkA),
+              InkIcon(Icons.chevron_right, color: context.palette.inkA),
             ],
           ),
         ),

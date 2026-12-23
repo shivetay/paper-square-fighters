@@ -10,6 +10,7 @@ import 'net/cosmetics.dart';
 import 'theme_preview_screen.dart';
 import 'ui/avatars.dart';
 import 'ui/cosmetic_tiles.dart';
+import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
 
@@ -57,9 +58,9 @@ class _ShopScreenState extends State<ShopScreen> {
                       IconButton(
                         tooltip: 'Back',
                         onPressed: () => Navigator.pop(context),
-                        icon: Icon(Icons.arrow_back, color: context.palette.inkA),
+                        icon: InkIcon(Icons.arrow_back, color: context.palette.inkA),
                       ),
-                      Semantics(header: true, child: Text('Shop', style: hand(34, color: context.palette.inkA))),
+                      Semantics(header: true, child: Text('Shop', style: bigHand(context.palette, 34, color: context.palette.inkA))),
                     ],
                   ),
                   const SizedBox(height: 8),

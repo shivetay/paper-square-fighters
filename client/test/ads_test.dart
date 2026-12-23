@@ -17,7 +17,7 @@ import 'package:paper_square_fighters/training_screen.dart';
 import 'package:paper_square_fighters/ui/avatars.dart';
 import 'package:paper_square_fighters/ui/lobby_cards.dart';
 import 'package:paper_square_fighters/ui/match_hud.dart';
-import 'package:paper_square_fighters/ui/notebook.dart' show TornPagePainter;
+import 'package:paper_square_fighters/ui/materials.dart' show PanelPainter;
 
 import 'fake_ads_sdk.dart';
 import 'fake_cosmetics.dart';
@@ -389,7 +389,7 @@ void main() {
             expect(ad.top - lowest, greaterThanOrEqualTo(24), reason: '$label $button, reklama $ad');
           }
           // Cała kartka, razem z obrotem, kończy się nad reklamą.
-          final page = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TornPagePainter);
+          final page = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is PanelPainter);
           expect(tester.getBottomLeft(page).dy, lessThanOrEqualTo(ad.top));
           await tester.tap(find.text('Menu'));
           await tester.pumpAndSettle();

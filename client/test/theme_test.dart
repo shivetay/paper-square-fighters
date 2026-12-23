@@ -11,6 +11,9 @@ import 'package:paper_square_fighters/main.dart';
 import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/settings_screen.dart';
 import 'package:paper_square_fighters/ui/avatars.dart';
+import 'package:paper_square_fighters/ui/countdown.dart';
+import 'package:paper_square_fighters/ui/match_hud.dart';
+import 'package:paper_square_fighters/ui/materials.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
 import 'package:paper_square_fighters/ui/palette.dart';
 import 'package:paper_square_fighters/ui/pens.dart';
@@ -20,6 +23,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 double _contrast(Color a, Color b) {
   final (x, y) = (a.computeLuminance(), b.computeLuminance());
   return (max(x, y) + 0.05) / (min(x, y) + 0.05);
+}
+
+/// Kolor napisu, także pisanego kredą (wtedy jest w pędzlu).
+Color _inkOf(WidgetTester tester, Finder text) {
+  final style = tester.widget<Text>(text).style;
+  // Pędzel trzyma kolor z mniejszą dokładnością, więc porównuje się zapis ARGB.
+  return Color((style!.color ?? style.foreground!.color).toARGB32());
 }
 
 /// Obraz jako RGBA.
@@ -93,9 +103,50 @@ void main() {
       }
     });
 
-    test('${theme.label}: gracz jest niebieski, rywal czerwony i wyraźnie inny', () {
+    testWidgets('${theme.label}: tekst w oknie, na przycisku i kartoniku ma 4,5:1 także na słojach i smugach', (tester) async {
+      await tester.runAsync(() async {
+        final all = Path()..addRect(const Rect.fromLTWH(0, 0, 400, 300));
+        for (final (name, color, inks) in [
+          ('okno', p.paper, [p.inkA, p.inkB, p.pencil, p.text]),
+          ('główny przycisk', p.marker, [p.onMarker]),
+          ('Combo ×4', p.combo4.fill, [p.combo4.ink, p.pencil]),
+          ('Combo ×8', p.combo8.fill, [p.combo8.ink, p.pencil]),
+        ]) {
+          final px = await _pixels(400, 300, (c) => p.material.fill(c, all, color, seed: 5));
+          final colors = {for (var i = 0; i < px.length; i += 4) Color.fromARGB(255, px[i], px[i + 1], px[i + 2])}.toList()
+            ..sort((a, b) => a.computeLuminance().compareTo(b.computeLuminance()));
+          for (final bg in [colors.first, colors.last]) {
+            for (final ink in inks) {
+              expect(_contrast(Color.alphaBlend(ink, bg), bg), greaterThanOrEqualTo(4.5), reason: '$name: $ink na $bg');
+            }
+          }
+        }
+      });
+    });
+
+    testWidgets('${theme.label}: każde malowanie daje ten sam obraz', (tester) async {
+      await tester.runAsync(() async {
+        void scene(Canvas c) {
+          p.material
+            ..panel(c, const Size(200, 160), 5)
+            ..disc(c, const Offset(60, 90), 30)
+            ..fill(c, Path()..addRect(const Rect.fromLTWH(100, 40, 80, 40)), p.marker, seed: 3)
+            ..sketch(c, p.inkA, (pen) => c.drawCircle(const Offset(60, 90), 24, pen.line..strokeWidth = 4));
+        }
+
+        final first = await _pixels(200, 160, scene);
+        for (var i = 0; i < 3; i++) {
+          expect(await _pixels(200, 160, scene), first);
+        }
+      });
+    });
+
+    final yellow = theme == GameTheme.brick;
+    test('${theme.label}: gracz jest niebieski, rywal ${yellow ? 'żółty' : 'czerwony'} i wyraźnie inny', () {
       expect(p.inkA.b - p.inkA.r, greaterThan(0.3));
       expect(p.inkB.r - p.inkB.b, greaterThan(0.3));
+      // Żółty to czerwień z zielenią, czerwony prawie bez zieleni.
+      expect(p.inkB.r - p.inkB.g, yellow ? inInclusiveRange(0, 0.2) : greaterThan(0.3));
     });
   }
 
@@ -103,6 +154,20 @@ void main() {
     expect(seamWidth, lessThanOrEqualTo(1.5));
     final seams = plankSeams(844);
     expect(seams.length, inInclusiveRange(7, 9));
+  });
+
+  testWidgets('cegły: przycisk, własny wiersz i margines nie udają żółtego rywala', (tester) async {
+    final p = paletteOf(GameTheme.brick);
+    expect(p.marker.r - p.marker.b, lessThan(0.15), reason: 'główny przycisk jest kremowy');
+    expect(p.highlight.b - p.highlight.r, greaterThan(0.3), reason: 'własny wiersz jest niebieskawy');
+    expect(p.combo8.ink.r - p.combo8.ink.g, greaterThan(0.3), reason: 'Combo ×8 jest pomarańczowe');
+    final wall = (await tester.runAsync(() => _background(p)))!.surface;
+    for (final bg in [wall.first, wall.last]) {
+      final row = Color.alphaBlend(p.highlight, bg);
+      for (final ink in [p.inkA, p.pencil]) {
+        expect(_contrast(ink, row), greaterThanOrEqualTo(4.5), reason: 'własny wiersz wprost na cegle $bg');
+      }
+    }
   });
 
   testWidgets('cegły: fugi są ciemne i dużo słabsze niż kredowa kratka', (tester) async {
@@ -153,7 +218,7 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
 
-    Color? title(String text) => tester.widget<Text>(find.text(text, skipOffstage: false)).style?.color;
+    Color title(String text) => _inkOf(tester, find.text(text, skipOffstage: false));
     void expectTheme(GameTheme theme) {
       final p = paletteOf(theme);
       expect(title('Settings'), p.inkA);
@@ -182,10 +247,71 @@ void main() {
   testWidgets('kartka z komunikatem też ma kolory motywu', (tester) async {
     await gameSettings.setCosmetics(const Cosmetics(owned: {'theme:chalkboard'}, theme: GameTheme.chalkboard));
     await tester.pumpWidget(const PaperSquareFightersApp());
-    showTornNote(tester.element(find.byType(GameTitle)), title: 'Hello', message: 'Text');
+    showNote(tester.element(find.byType(GameTitle)), title: 'Hello', message: 'Text');
     await tester.pump();
-    final page = tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((c) => c.painter).whereType<TornPagePainter>();
+    final page = tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((c) => c.painter).whereType<PanelPainter>();
     expect(page.single.palette, paletteOf(GameTheme.chalkboard));
-    expect(tester.widget<Text>(find.text('Hello')).style?.color, paletteOf(GameTheme.chalkboard).inkB);
+    expect(_inkOf(tester, find.text('Hello')), paletteOf(GameTheme.chalkboard).inkB);
+  });
+
+  testWidgets('okno, przyciski i napisy stoją w każdym motywie w tym samym miejscu', (tester) async {
+    Future<List<Rect>> layout(GameTheme theme) async {
+      await gameSettings.setCosmetics(Cosmetics(owned: {'theme:${theme.name}'}, theme: theme));
+      await tester.pumpWidget(PaperSquareFightersApp(key: UniqueKey()));
+      final rects = <Rect>[];
+      void collect() {
+        for (final type in [Text, InkButton, DoodleAvatar, BotAvatar, Icon, CustomPaint]) {
+          rects.addAll([for (final e in find.byType(type).evaluate()) tester.getRect(find.byElementPredicate((x) => x == e))]);
+        }
+      }
+
+      collect();
+      showNote(tester.element(find.byType(GameTitle)), title: 'Hello', message: 'Some longer text of the message');
+      await tester.pumpAndSettle();
+      collect();
+      return rects;
+    }
+
+    final notebook = await layout(GameTheme.notebook);
+    expect(notebook.length, greaterThan(20));
+    for (final theme in GameTheme.values.skip(1)) {
+      expect(await layout(theme), notebook, reason: theme.label);
+    }
+  });
+
+  testWidgets('wynik meczu ma kolory graczy w każdym motywie, także pisany kredą', (tester) async {
+    for (final theme in GameTheme.values) {
+      final p = paletteOf(theme);
+      await tester.pumpWidget(MaterialApp(
+          theme: gameThemeData(theme),
+          home: const Material(
+              child: MatchTopBar(myScore: 15, theirScore: 68, label: '0:18', rivalAvatar: SizedBox(), rivalName: 'Bot'))));
+      await tester.pumpAndSettle();
+      final colors = <String, int>{};
+      // Styl po złożeniu z rodzicem, bo to on trafia na ekran: pędzel wygrywa z kolorem.
+      void collect(InlineSpan span, TextStyle? parent) {
+        if (span is! TextSpan) return;
+        final style = parent?.merge(span.style) ?? span.style;
+        if (span.text != null) colors[span.text!] = (style!.foreground?.color ?? style.color!).toARGB32();
+        for (final child in span.children ?? const <InlineSpan>[]) {
+          collect(child, style);
+        }
+      }
+
+      for (final text in tester.widgetList<RichText>(find.byType(RichText))) {
+        collect(text.text, null);
+      }
+      expect(colors['15'], p.inkA.toARGB32(), reason: theme.label);
+      expect(colors['68'], p.inkB.toARGB32(), reason: theme.label);
+    }
+  });
+
+  testWidgets('odliczanie rysuje się w każdym motywie', (tester) async {
+    for (final theme in GameTheme.values) {
+      for (final left in [2900, 2400, 1500, 200]) {
+        await tester.pumpWidget(MaterialApp(theme: gameThemeData(theme), home: DoodleCountdown(leftMs: left)));
+        expect(tester.takeException(), isNull);
+      }
+    }
   });
 }
