@@ -127,7 +127,8 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Start bez rejestracji: konto urządzenia (`authenticateDevice`), trwałe: losowy identyfikator w Keychain / Keystore ([ADR 0012](adr/0012-nick-awatar-i-usuwanie-konta.md)).
 - Opcjonalne powiązanie z Google (Android) i Apple (iOS), żeby nie stracić postępu i kosmetyków. Gdy na iOS jest logowanie Google, jest też Sign in with Apple (wytyczna App Store 4.8) ([ADR 0003](adr/0003-logowanie-konto-urzadzenia-google-apple.md)).
 - Nick losowy na start, do zmiany raz na 7 dni; unikalny bez względu na wielkość liter, filtrowany pod kątem wulgaryzmów.
-- RPC (tylko własne konto): `get_profile` → `{nick, avatar, nextNickAt, google}`; `update_profile` `{nick?, avatar?}` → profil albo `{error: invalid | profanity | taken | cooldown}`; `delete_account`.
+- RPC (tylko własne konto): `get_profile` → `{nick, avatar, nextNickAt, google}`; `update_profile` `{nick?, avatar?}` → profil albo `{error: invalid | profanity | taken | cooldown | not_owned}`; `delete_account`.
+- Kosmetyki ([ADR 0022](adr/0022-sklep-z-kosmetykami.md)): `get_cosmetics` → `{owned, emotes, board}`; `update_cosmetics` `{emotes?, board?}` → to samo albo `{error: invalid | not_owned}`. `emotes` to 6 nazw, po jednej z każdej kategorii. Posiadanie (`owned`) zapisuje tylko serwer.
 - Google ([ADR 0013](adr/0013-powiazanie-konta-z-google.md)): `link_google` `{token}` → profil albo `{error: unavailable | token | in_use | already_linked, nick?}`; `switch_to_google` `{token}` przenosi urządzenie na zapisany profil i usuwa dotychczasowy. Serwer zapisuje tylko identyfikator konta Google.
 - `get_nicks` `{ids}` → `{<userId>: nick}`, do 100 graczy. Wbudowane listy graczy i znajomych są zamknięte, bo oddają identyfikator konta Google.
 - Wbudowane `UpdateAccount`, `DeleteAccount` i logowanie inne niż kontem urządzenia serwer odrzuca.

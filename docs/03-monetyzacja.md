@@ -36,9 +36,9 @@ To jest naturalne miejsce na pomysł „płatnego edytora kolorów”. Proponuj�
 | **Wzór wypełnienia** | Pełne, kreski ukośne, kratka, kropki, zygzak, zamalówka „na odwal” | Pełne, kreski | Pozostałe |
 | **Narzędzie** | Długopis, ołówek (szary, delikatny), flamaster, zakreślacz (półprzezroczysty), kredka (tekstura), tusz | Długopis | Pozostałe; każde ma własny dźwięk i animację |
 | **Stempel KO** | „KO!”, czaszka, buźka, piorun, własny podpis | „KO!” | Pozostałe |
-| **Awatar** | Bazgroły: ludzik, kot, rakieta, potwór; elementy do składania (oczy, czapka, wąsy) | Kilka bazowych | Zestawy |
-| **Emotki** | Krótkie reakcje w trakcie lobby i po meczu („GG”, „Jeszcze raz!”, „Ała”) | 2 | Zestawy |
-| **Kartka** | Kratka, linia, papier milimetrowy, karton, serwetka | Kratka | Pozostałe |
+| **Awatar** ([ADR 0022](adr/0022-sklep-z-kosmetykami.md)) | Bazgroły: ludzik, kot, rakieta, potwór | 4 | 14 na start |
+| **Emotki** ([ADR 0022](adr/0022-sklep-z-kosmetykami.md)) | Reakcje w meczu w 6 kategoriach: powitanie, smutek, wyzwanie, śmieszna, pożegnanie, uznanie | 7 | 6 na start |
+| **Kartka** ([ADR 0022](adr/0022-sklep-z-kosmetykami.md)) | Kratka, linia, papier milimetrowy, karton; widzi ją tylko właściciel | Kratka | Pozostałe |
 
 Uwagi projektowe:
 
