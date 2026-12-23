@@ -7,21 +7,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../ads/ad_banner.dart';
+import '../net/cosmetics.dart';
 import 'avatars.dart';
 import 'combo_badge.dart';
+import 'emotes.dart';
 import 'notebook.dart';
 import 'painters.dart';
-
-enum QuickMessage { hello, niceMove, oops, haha, fast, gg }
-
-const quickMessageText = {
-  QuickMessage.hello: 'Hi!',
-  QuickMessage.niceMove: 'Nice move!',
-  QuickMessage.oops: 'Oops!',
-  QuickMessage.haha: 'Ha ha!',
-  QuickMessage.fast: 'You are fast!',
-  QuickMessage.gg: 'GG',
-};
 
 /// Dymek jednego gracza: pokazuje wiadomość przez [showFor] i pilnuje odstępu między wysłaniami.
 class ChatController extends ChangeNotifier {
@@ -30,18 +21,18 @@ class ChatController extends ChangeNotifier {
   final Duration showFor;
   final Duration cooldown;
 
-  QuickMessage? _current;
+  Emote? _current;
   Timer? _hide;
   Timer? _cooling;
 
   /// Wiadomość widoczna teraz w dymku albo null.
-  QuickMessage? get current => _current;
+  Emote? get current => _current;
 
   /// Czy minął odstęp od ostatniej wiadomości. Chroni przed zasypaniem rywala dymkami.
   bool get canSend => !(_cooling?.isActive ?? false);
 
   /// Pokazuje wiadomość w dymku. Zwraca false, gdy odstęp jeszcze nie minął.
-  bool say(QuickMessage message) {
+  bool say(Emote message) {
     if (!canSend) return false;
     _current = message;
     _hide?.cancel();
@@ -158,14 +149,14 @@ class PlayerBadge extends StatelessWidget {
 class SpeechBubble extends StatelessWidget {
   const SpeechBubble({super.key, required this.message, required this.ink, this.tailUp = false});
 
-  final QuickMessage message;
+  final Emote message;
   final Color ink;
   final bool tailUp;
 
   @override
   Widget build(BuildContext context) => Semantics(
         liveRegion: true,
-        label: quickMessageText[message],
+        label: message.text,
         excludeSemantics: true,
         child: CustomPaint(
           painter: _BubblePainter(ink: ink, tailUp: tailUp, seed: message.index),
@@ -174,9 +165,9 @@ class SpeechBubble extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                QuickMessageIcon(message, color: ink, size: 22),
+                EmoteIcon(message, color: ink, size: 22),
                 const SizedBox(width: 6),
-                Text(quickMessageText[message]!, style: hand(20, color: ink)),
+                Text(message.text, style: hand(20, color: ink)),
               ],
             ),
           ),
@@ -223,16 +214,20 @@ class _BubblePainter extends CustomPainter {
 
 /// Przycisk szybkich wiadomości: dymek z kropkami. Otwiera listę gotowych wiadomości nad sobą.
 class QuickChatButton extends StatefulWidget {
-  const QuickChatButton({super.key, required this.chat, required this.above, this.onSend});
+  const QuickChatButton(
+      {super.key, required this.chat, required this.emotes, required this.above, this.onSend});
 
   final ChatController chat;
+
+  /// Aktywne emotki gracza, po jednej z każdej kategorii.
+  final List<Emote> emotes;
 
   /// Pas z awatarem i polem TAP. Lista wiadomości stoi w całości nad nim, więc nie zasłania pola TAP
   /// na żadnej szerokości ekranu.
   final GlobalKey above;
 
   /// Wywoływane po pokazaniu wiadomości w dymku gracza, np. żeby bot mógł odpowiedzieć.
-  final ValueChanged<QuickMessage>? onSend;
+  final ValueChanged<Emote>? onSend;
 
   @override
   State<QuickChatButton> createState() => _QuickChatButtonState();
@@ -242,7 +237,7 @@ class _QuickChatButtonState extends State<QuickChatButton> {
   final _portal = OverlayPortalController();
   final _group = Object();
 
-  void _pick(QuickMessage m) {
+  void _pick(Emote m) {
     _portal.hide();
     if (widget.chat.say(m)) widget.onSend?.call(m);
   }
@@ -261,7 +256,7 @@ class _QuickChatButtonState extends State<QuickChatButton> {
       width: min(215, screen.width - safe.horizontal - 16),
       child: Align(
         alignment: Alignment.bottomLeft,
-        child: TapRegion(groupId: _group, child: _QuickChatSheet(onPick: _pick)),
+        child: TapRegion(groupId: _group, child: _QuickChatSheet(emotes: widget.emotes, onPick: _pick)),
       ),
     );
   }
@@ -301,15 +296,16 @@ class _QuickChatButtonState extends State<QuickChatButton> {
 /// Lista wiadomości na wąskiej wydartej kartce po lewej, żeby nie zasłaniała przycisku TAP.
 /// Każda pozycja ma co najmniej 48 dp wysokości.
 class _QuickChatSheet extends StatelessWidget {
-  const _QuickChatSheet({required this.onPick});
+  const _QuickChatSheet({required this.emotes, required this.onPick});
 
-  final ValueChanged<QuickMessage> onPick;
+  final List<Emote> emotes;
+  final ValueChanged<Emote> onPick;
 
   @override
   Widget build(BuildContext context) {
-    Widget item(QuickMessage m) => Semantics(
+    Widget item(Emote m) => Semantics(
           button: true,
-          label: quickMessageText[m],
+          label: m.text,
           excludeSemantics: true,
           child: InkWell(
             onTap: () => onPick(m),
@@ -319,9 +315,9 @@ class _QuickChatSheet extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Row(
                   children: [
-                    QuickMessageIcon(m, color: inkA, size: 24),
+                    EmoteIcon(m, color: inkA, size: 24),
                     const SizedBox(width: 6),
-                    Expanded(child: Text(quickMessageText[m]!, style: hand(19, color: inkA))),
+                    Expanded(child: Text(m.text, style: hand(19, color: inkA))),
                   ],
                 ),
               ),
@@ -349,7 +345,7 @@ class _QuickChatSheet extends StatelessWidget {
                   ),
                   Flexible(
                     child: SingleChildScrollView(
-                      child: Column(children: [for (final m in QuickMessage.values) item(m)]),
+                      child: Column(children: [for (final m in emotes) item(m)]),
                     ),
                   ),
                 ],
@@ -394,123 +390,6 @@ class _ChatIconPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ChatIconPainter old) => old.color != color;
-}
-
-/// Mała ikonka-bazgroł przy wiadomości.
-class QuickMessageIcon extends StatelessWidget {
-  const QuickMessageIcon(this.message, {super.key, required this.color, this.size = 22});
-
-  final QuickMessage message;
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(size), painter: _MessageIconPainter(message, color));
-}
-
-class _MessageIconPainter extends CustomPainter {
-  const _MessageIconPainter(this.message, this.color);
-
-  final QuickMessage message;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Rysunek w układzie 40×40.
-    canvas.scale(size.width / 40);
-    final ink = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    final fill = Paint()..color = color;
-    switch (message) {
-      case QuickMessage.hello:
-        // Machająca dłoń: dłoń, cztery palce, kciuk i kreski ruchu.
-        canvas.drawPath(wobblyRect(const Rect.fromLTWH(11, 18, 16, 15), 3, amp: 0.8), ink);
-        for (final x in [12.5, 17.0, 21.5, 26.0]) {
-          canvas.drawLine(Offset(x, 18), Offset(x, x == 12.5 || x == 26 ? 11 : 8), ink);
-        }
-        canvas.drawLine(const Offset(11, 26), const Offset(6, 21), ink);
-        canvas.drawArc(const Rect.fromLTWH(28, 6, 8, 10), -1.2, 1.4, false, ink);
-        canvas.drawArc(const Rect.fromLTWH(31, 3, 8, 14), -1.2, 1.4, false, ink);
-      case QuickMessage.niceMove:
-        // Kciuk w górę.
-        canvas.drawPath(wobblyRect(const Rect.fromLTWH(7, 19, 7, 15), 8, amp: 0.6), ink);
-        canvas.drawPath(
-            Path()
-              ..moveTo(14, 20)
-              ..lineTo(19, 13)
-              ..lineTo(20, 5)
-              ..quadraticBezierTo(25, 5, 24, 13)
-              ..lineTo(23, 17)
-              ..lineTo(32, 17)
-              ..quadraticBezierTo(35, 18, 33, 22)
-              ..lineTo(31, 32)
-              ..quadraticBezierTo(30, 34, 27, 34)
-              ..lineTo(14, 33),
-            ink);
-      case QuickMessage.oops:
-        // Kropla potu.
-        canvas.drawPath(
-            Path()
-              ..moveTo(20, 5)
-              ..quadraticBezierTo(31, 19, 30, 25)
-              ..arcToPoint(const Offset(10, 25), radius: const Radius.circular(10))
-              ..quadraticBezierTo(9, 19, 20, 5)
-              ..close(),
-            ink);
-        canvas.drawArc(const Rect.fromLTWH(14, 20, 8, 8), 1.8, 1.2, false, ink..strokeWidth = 2);
-      case QuickMessage.haha:
-        // Śmiejąca się buzia: zmrużone oczy i otwarte usta.
-        canvas.drawPath(wobblyOval(const Rect.fromLTWH(4, 4, 32, 32), 9), ink);
-        canvas.drawPath(
-            Path()
-              ..moveTo(11, 17)
-              ..lineTo(15, 14)
-              ..lineTo(18, 17)
-              ..moveTo(22, 17)
-              ..lineTo(25, 14)
-              ..lineTo(29, 17),
-            ink);
-        canvas.drawPath(
-            Path()
-              ..moveTo(12, 22)
-              ..lineTo(28, 22)
-              ..quadraticBezierTo(27, 31, 20, 31)
-              ..quadraticBezierTo(13, 31, 12, 22)
-              ..close(),
-            fill);
-      case QuickMessage.fast:
-        // Błyskawica.
-        canvas.drawPath(
-            Path()
-              ..moveTo(24, 3)
-              ..lineTo(10, 22)
-              ..lineTo(19, 22)
-              ..lineTo(15, 37)
-              ..lineTo(30, 16)
-              ..lineTo(21, 16)
-              ..close(),
-            ink);
-      case QuickMessage.gg:
-        // Serce.
-        canvas.drawPath(
-            Path()
-              ..moveTo(20, 34)
-              ..cubicTo(4, 24, 3, 12, 11, 9)
-              ..cubicTo(16, 7, 19, 11, 20, 14)
-              ..cubicTo(21, 11, 24, 7, 29, 9)
-              ..cubicTo(37, 12, 36, 24, 20, 34)
-              ..close(),
-            ink);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MessageIconPainter old) => old.message != message || old.color != color;
 }
 
 /// Pasek u góry: wynik w kratkach i czas po lewej, rywal w prawym górnym rogu.
@@ -594,6 +473,7 @@ class MatchBottomBar extends StatefulWidget {
     required this.result,
     required this.avatar,
     required this.chat,
+    this.emotes = defaultEmotes,
     this.onSend,
     required this.action,
     required this.actionSize,
@@ -602,7 +482,8 @@ class MatchBottomBar extends StatefulWidget {
   final Widget result;
   final int avatar;
   final ChatController chat;
-  final ValueChanged<QuickMessage>? onSend;
+  final List<Emote> emotes;
+  final ValueChanged<Emote>? onSend;
   final Widget action;
   final double actionSize;
 
@@ -615,7 +496,7 @@ class _MatchBottomBarState extends State<MatchBottomBar> {
 
   @override
   Widget build(BuildContext context) {
-    final MatchBottomBar(:result, :avatar, :chat, :onSend, :action, :actionSize) = widget;
+    final MatchBottomBar(:result, :avatar, :chat, :emotes, :onSend, :action, :actionSize) = widget;
     return Column(
       children: [
         Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: result)),
@@ -631,7 +512,7 @@ class _MatchBottomBarState extends State<MatchBottomBar> {
               ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 20),
-                child: QuickChatButton(chat: chat, above: _row, onSend: onSend),
+                child: QuickChatButton(chat: chat, emotes: emotes, above: _row, onSend: onSend),
               ),
               const Spacer(),
               Padding(

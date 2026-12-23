@@ -1,13 +1,17 @@
-// Profil gracza: nick, awatar i powiązanie z Google. Nick sprawdza i zapisuje serwer; awatar działa też offline.
+// Profil gracza: nick, awatar, emotki, kartka i powiązanie z Google. Nick sprawdza i zapisuje serwer;
+// wygląd można zmienić też offline.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'ads/ad_banner.dart';
+import 'cosmetics_choice.dart';
 import 'feedback/settings.dart';
 import 'net/account.dart';
+import 'net/cosmetics.dart';
 import 'net/google_token.dart';
 import 'ui/avatars.dart';
+import 'ui/cosmetic_tiles.dart';
 import 'ui/notebook.dart';
 import 'ui/painters.dart';
 
@@ -28,9 +32,10 @@ String _googleErrorText(GoogleError e) => switch (e) {
     };
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.source, this.googleToken});
+  const ProfileScreen({super.key, required this.source, required this.cosmetics, this.googleToken});
 
   final ProfileSource source;
+  final CosmeticsSource cosmetics;
 
   /// Pyta gracza o konto Google; null = bez logowania Google na tej platformie.
   final GoogleTokenProvider? googleToken;
@@ -52,12 +57,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _load();
+    _syncCosmetics();
   }
 
   @override
   void dispose() {
     _nick.dispose();
     super.dispose();
+  }
+
+  Future<void> _syncCosmetics() async {
+    try {
+      await syncCosmetics(widget.cosmetics);
+    } catch (e) {
+      // Bez serwera widać rzeczy znane z ostatniego połączenia.
+      if (kDebugMode) debugPrint('Nakama: $e');
+    }
   }
 
   Future<void> _load() async {
@@ -68,7 +83,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (local == null) {
         if (p.avatar != null) await gameSettings.setAvatar(p.avatar);
       } else if (local != p.avatar) {
-        await widget.source.setAvatar(local);
+        try {
+          await widget.source.setAvatar(local);
+        } on AvatarRefused {
+          await gameSettings.setAvatar(p.avatar); // gracz nie ma tego awatara
+        }
       }
       if (!mounted) return;
       setState(() {
@@ -139,6 +158,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted || !await _confirmSwitch(e.nick ?? '')) return;
       final p = await widget.source.switchToGoogle(token);
       await gameSettings.setAvatar(p.avatar);
+      await gameSettings.setCosmetics(null); // wybór z zapisanego profilu
+      _syncCosmetics();
       if (mounted) _show(p);
     }
   }
@@ -174,18 +195,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ) ??
       false;
 
-  Future<void> _pickAvatar(int i) async {
-    final saved = gameSettings.setAvatar(i);
-    setState(() {});
-    await saved;
-    try {
-      await widget.source.setAvatar(i);
-    } catch (e) {
-      // Zostaje na urządzeniu; serwer dostanie go przy następnym otwarciu profilu.
-      if (kDebugMode) debugPrint('Nakama: $e');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     // Scaffold zabiera tę wartość swojej treści, więc czytamy ją nad nim.
@@ -211,27 +220,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(height: 16),
                     ..._nickSection(),
-                    const SizedBox(height: 28),
-                    Text('Your avatar', style: hand(26, color: inkA)),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 14,
-                      runSpacing: 14,
-                      children: [
-                        for (var i = 0; i < avatarCount; i++)
-                          Semantics(
-                            button: true,
-                            selected: i == (gameSettings.avatar ?? 0),
-                            label: 'Avatar: ${avatarNames[i]}',
-                            excludeSemantics: true,
-                            child: GestureDetector(
-                              onTap: () => _pickAvatar(i),
-                              child: DoodleAvatar(index: i, size: 68, selected: i == (gameSettings.avatar ?? 0)),
-                            ),
-                          ),
-                      ],
-                    ),
                     if (widget.googleToken != null && _profile != null) ..._googleSection(_profile!),
+                    const SizedBox(height: 28),
+                    ListenableBuilder(listenable: gameSettings, builder: (context, _) => _look()),
                   ],
                 ),
               ),
@@ -241,6 +232,76 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Awatar, sześć emotek i kartka. Widać tylko darmowe i posiadane; resztę pokazuje sklep.
+  Widget _look() {
+    final c = gameSettings.cosmetics;
+    Widget title(String text) => Semantics(header: true, child: Text(text, style: hand(26, color: inkA)));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        title('Your avatar'),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 14,
+          runSpacing: 14,
+          children: [
+            for (var i = 0; i < avatarCount; i++)
+              if (c.hasAvatar(i) || i == currentAvatar)
+                Semantics(
+                  button: true,
+                  selected: i == currentAvatar,
+                  label: 'Avatar: ${avatarNames[i]}',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    onTap: () => chooseAvatar(widget.source, i),
+                    child: DoodleAvatar(index: i, size: 68, selected: i == currentAvatar),
+                  ),
+                ),
+          ],
+        ),
+        const SizedBox(height: 28),
+        title('Your emotes'),
+        Text('Six for a match, one of each kind.', style: hand(20, color: pencil)),
+        for (final category in EmoteCategory.values) ...[
+          const SizedBox(height: 12),
+          Text(category.label, style: hand(20, color: inkB)),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              for (final e in category.emotes)
+                if (c.hasEmote(e))
+                  PickTile(
+                    label: 'Emote: ${e.text}',
+                    selected: c.emotes.contains(e),
+                    onTap: () => chooseEmote(widget.cosmetics, e),
+                    child: EmoteSample(e),
+                  ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 28),
+        title('Your board'),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 14,
+          children: [
+            for (final b in BoardPaper.values)
+              if (c.hasBoard(b))
+                PickTile(
+                  label: 'Board: ${b.label}',
+                  selected: c.board == b,
+                  onTap: () => chooseBoard(widget.cosmetics, b),
+                  child: BoardSample(b),
+                ),
+          ],
+        ),
+      ],
     );
   }
 

@@ -7,9 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'feedback/game_feedback.dart';
+import 'feedback/settings.dart';
 import 'game/board.dart';
 import 'game/frenzy.dart';
 import 'ui/avatars.dart';
+import 'ui/board_paper.dart';
 import 'ui/board_view.dart';
 import 'ui/countdown.dart';
 import 'ui/frenzy_hud.dart';
@@ -145,7 +147,7 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
     final end = _outcome == null ? null : matchOutcomeTitle[_outcome]!;
     final rate = _t < 0 ? '' : tapRateText(_rate.perSecond(_clockMs));
     return Scaffold(
-      backgroundColor: paper,
+      backgroundColor: paperColor(gameSettings.cosmetics.board),
       body: SafeArea(
         child: MatchLayout(
           top: MatchTopBar(
@@ -156,7 +158,7 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
             rivalName: 'Bot',
             rivalChat: _botChat,
           ),
-          board: (field) => BoardView(board: board, field: field),
+          board: (field) => BoardView(board: board, field: field, paper: gameSettings.cosmetics.board),
           overlay: DoodleCountdown(leftMs: _t < 0 ? -_t : null, sinceStartMs: _t >= 0 ? _t : null),
           bottomHeight: 170 + 8 + resultSlotHeight,
           bottom: MatchBottomBar(
@@ -164,6 +166,7 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
                 style: hand(end != null ? 28 : 24, color: end?.$2 ?? inkA)),
             avatar: widget.avatar,
             chat: _myChat,
+            emotes: gameSettings.cosmetics.emotes,
             actionSize: 170,
             action: DoodleTapButton(size: 170, onTap: _onTap, active: _fighting),
           ),

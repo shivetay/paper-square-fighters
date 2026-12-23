@@ -11,6 +11,8 @@ import 'package:paper_square_fighters/settings_screen.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_cosmetics.dart';
+
 class FakeProfile implements ProfileSource {
   FakeProfile({this.profile = const Profile(nick: 'InkFox4821'), this.refuse, this.fail = false, this.saved});
 
@@ -19,6 +21,7 @@ class FakeProfile implements ProfileSource {
   Profile? saved; // profil, który ma już to konto Google
   GoogleError? refuseGoogle;
   bool fail;
+  bool refuseAvatar = false;
   final calls = <String>[];
 
   void _check() {
@@ -44,6 +47,7 @@ class FakeProfile implements ProfileSource {
   Future<void> setAvatar(int avatar) async {
     calls.add('avatar:$avatar');
     _check();
+    if (refuseAvatar) throw const AvatarRefused();
   }
 
   @override
@@ -105,7 +109,7 @@ void main() {
 
   group('profil', () {
     Future<void> open(WidgetTester tester, FakeProfile p) async {
-      await tester.pumpWidget(MaterialApp(home: ProfileScreen(source: p)));
+      await tester.pumpWidget(MaterialApp(home: ProfileScreen(source: p, cosmetics: FakeCosmetics())));
       await tester.pumpAndSettle();
     }
 
@@ -139,11 +143,11 @@ void main() {
     testWidgets('bez serwera awatar nadal działa i jest zapisany na urządzeniu', (tester) async {
       await open(tester, FakeProfile(fail: true));
       expect(find.textContaining('No connection'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Avatar: cat'));
+      await tester.tap(find.bySemanticsLabel('Avatar: cap'));
       await tester.pumpAndSettle();
       final again = GameSettings();
       await again.load();
-      expect(again.avatar, 4);
+      expect(again.avatar, 3);
     });
 
     testWidgets('awatar wybrany offline trafia na serwer przy następnym otwarciu', (tester) async {
@@ -174,8 +178,13 @@ void main() {
   });
 
   group('Google', () {
-    Future<void> open(WidgetTester tester, FakeProfile p, {Future<String?> Function()? token}) async {
-      await tester.pumpWidget(MaterialApp(home: ProfileScreen(source: p, googleToken: token ?? () async => 'tok')));
+    Future<void> open(WidgetTester tester, FakeProfile p, {Future<String?> Function()? token, Size size = const Size(400, 1600)}) async {
+      // Domyślnie wysoki ekran: nick i sekcja Google widoczne razem.
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(home: ProfileScreen(
+              source: p, cosmetics: FakeCosmetics(), googleToken: token ?? () async => 'tok')));
       await tester.pumpAndSettle();
     }
 
@@ -242,7 +251,7 @@ void main() {
     });
 
     testWidgets('bez logowania Google na platformie i bez serwera sekcji nie ma', (tester) async {
-      await tester.pumpWidget(MaterialApp(home: ProfileScreen(source: FakeProfile())));
+      await tester.pumpWidget(MaterialApp(home: ProfileScreen(source: FakeProfile(), cosmetics: FakeCosmetics())));
       await tester.pumpAndSettle();
       expect(find.text('Google'), findsNothing);
       await tester.pumpWidget(const SizedBox());
@@ -251,12 +260,9 @@ void main() {
     });
 
     testWidgets('mieści się na małym telefonie przy dużym tekście, razem z pytaniem o przełączenie', (tester) async {
-      tester.view.physicalSize = const Size(320, 480);
-      tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await open(tester, FakeProfile(saved: const Profile(nick: 'Anna', google: true)));
+      await open(tester, FakeProfile(saved: const Profile(nick: 'Anna', google: true)), size: const Size(320, 480));
       await tester.scrollUntilVisible(find.widgetWithText(InkButton, 'Connect Google'), 200,
           scrollable: find.byType(Scrollable).first);
       await press(tester, 'Connect Google');

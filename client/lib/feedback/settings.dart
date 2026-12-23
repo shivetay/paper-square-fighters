@@ -1,17 +1,23 @@
-// Ustawienia gracza zapisane na urządzeniu: dźwięk, wibracje i wybrany awatar (działa też offline).
+// Ustawienia gracza zapisane na urządzeniu: dźwięk, wibracje, wybrany awatar i kosmetyki (działają też offline).
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../net/cosmetics.dart';
 
 class GameSettings extends ChangeNotifier {
   static const _soundKey = 'sound';
   static const _vibrationKey = 'vibration';
   static const _avatarKey = 'avatar';
+  static const _ownedKey = 'cosmetics_owned';
+  static const _emotesKey = 'cosmetics_emotes';
+  static const _boardKey = 'cosmetics_board';
 
   SharedPreferences? _prefs;
   bool _sound = true;
   bool _vibration = true;
   int? _avatar;
+  Cosmetics? _cosmetics;
 
   bool get sound => _sound;
   bool get vibration => _vibration;
@@ -19,12 +25,23 @@ class GameSettings extends ChangeNotifier {
   /// null, dopóki gracz nic nie wybrał.
   int? get avatar => _avatar;
 
+  /// Wybrane emotki i kartka oraz ostatnio znane posiadane rzeczy.
+  Cosmetics get cosmetics => _cosmetics ?? const Cosmetics();
+
+  /// false na nowym urządzeniu: wybór trzeba wziąć z serwera.
+  bool get cosmeticsChosen => _cosmetics != null;
+
   /// Wczytuje zapisane ustawienia. Bez zapisu oba są włączone.
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
     _sound = _prefs!.getBool(_soundKey) ?? true;
     _vibration = _prefs!.getBool(_vibrationKey) ?? true;
     _avatar = _prefs!.getInt(_avatarKey);
+    final emotes = _prefs!.getStringList(_emotesKey);
+    _cosmetics = emotes == null
+        ? null
+        : Cosmetics.parse(
+            owned: _prefs!.getStringList(_ownedKey) ?? const [], emotes: emotes, board: _prefs!.getString(_boardKey));
     notifyListeners();
   }
 
@@ -46,6 +63,21 @@ class GameSettings extends ChangeNotifier {
     _avatar = index;
     notifyListeners();
     await (index == null ? _prefs?.remove(_avatarKey) : _prefs?.setInt(_avatarKey, index));
+  }
+
+  /// null kasuje wybór (po usunięciu konta albo przejściu na inne).
+  Future<void> setCosmetics(Cosmetics? c) async {
+    _cosmetics = c;
+    notifyListeners();
+    if (c == null) {
+      for (final key in [_ownedKey, _emotesKey, _boardKey]) {
+        await _prefs?.remove(key);
+      }
+      return;
+    }
+    await _prefs?.setStringList(_ownedKey, c.owned.toList());
+    await _prefs?.setString(_boardKey, c.board.name);
+    await _prefs?.setStringList(_emotesKey, [for (final e in c.emotes) e.name]);
   }
 }
 

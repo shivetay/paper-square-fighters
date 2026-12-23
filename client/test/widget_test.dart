@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paper_square_fighters/main.dart';
+import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/menu_screen.dart';
 import 'package:paper_square_fighters/training_screen.dart';
 import 'package:paper_square_fighters/game/board.dart';
@@ -39,12 +40,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your avatar'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Avatar: robot'));
+    await tester.tap(find.bySemanticsLabel('Avatar: cap'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     final bar = tester.widget<DoodleAvatar>(find.byType(DoodleAvatar));
-    expect(bar.index, avatarNames.indexOf('robot'));
+    expect(bar.index, avatarNames.indexOf('cap'));
   });
 
   testWidgets('profil przewija się na niskim ekranie', (tester) async {
@@ -56,7 +57,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Profile'));
     await tester.pumpAndSettle();
 
-    final last = find.bySemanticsLabel('Avatar: ${avatarNames.last}');
+    final last = find.bySemanticsLabel('Avatar: ${avatarNames[freeAvatars - 1]}');
     await tester.scrollUntilVisible(last, 80, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(last);
@@ -65,7 +66,7 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     final bar = tester.widget<DoodleAvatar>(find.byType(DoodleAvatar));
-    expect(bar.index, avatarCount - 1);
+    expect(bar.index, freeAvatars - 1);
   });
 
   testWidgets('poziom bota trafia do gry offline z botem', (tester) async {
@@ -246,13 +247,13 @@ void main() {
       await openMatch(tester);
       await tester.tap(find.bySemanticsLabel('Quick messages'));
       await tester.pump();
-      for (final text in quickMessageText.values) {
+      for (final text in [for (final e in defaultEmotes) e.text]) {
         expect(find.bySemanticsLabel(text), findsOneWidget);
       }
 
       await tester.tap(find.bySemanticsLabel('GG'));
       await tester.pump();
-      expect(find.text('You are fast!'), findsNothing, reason: 'lista zamknięta po wyborze');
+      expect(find.text('Bring it on!'), findsNothing, reason: 'lista zamknięta po wyborze');
       final bubble = find.byType(SpeechBubble);
       expect(bubble, findsOneWidget);
       expect(tester.getRect(bubble).bottom <= tester.getRect(find.bySemanticsLabel('You')).top, isTrue);
@@ -260,13 +261,13 @@ void main() {
       // W czasie odstępu przycisk nie otwiera listy.
       await tester.tap(find.bySemanticsLabel('Quick messages'));
       await tester.pump();
-      expect(find.text('You are fast!'), findsNothing);
+      expect(find.text('Bring it on!'), findsNothing);
 
       // Po odstępie (2 s) można wysłać kolejną, a dymek znika po 2,5 s.
       await tester.pump(const Duration(milliseconds: 2100));
       await tester.tap(find.bySemanticsLabel('Quick messages'));
       await tester.pump();
-      expect(find.text('You are fast!'), findsOneWidget);
+      expect(find.text('Bring it on!'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Quick messages')); // zamyka listę
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.descendant(of: find.bySemanticsLabel('You'), matching: find.byType(SpeechBubble)), findsNothing);

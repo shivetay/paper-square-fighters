@@ -59,6 +59,7 @@ class SettingsScreen extends StatelessWidget {
       await profile().deleteAccount();
       await (forgetDevice ?? appDeviceId.forget)();
       await gameSettings.setAvatar(null);
+      await gameSettings.setCosmetics(null);
     } catch (e) {
       if (kDebugMode) debugPrint('Nakama: $e');
       if (context.mounted) {

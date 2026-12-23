@@ -60,6 +60,11 @@ class NickRefused implements Exception {
   final NickError error;
 }
 
+/// Serwer odmówił awatara, bo gracz go nie ma.
+class AvatarRefused implements Exception {
+  const AvatarRefused();
+}
+
 /// Powód odmowy powiązania z Google; te same wartości co GoogleError w server/src/google.ts.
 enum GoogleError {
   unavailable('unavailable'),
@@ -87,6 +92,7 @@ abstract interface class ProfileSource {
   /// Rzuca [NickRefused], gdy serwer odmówi.
   Future<Profile> setNick(String nick);
 
+  /// Rzuca [AvatarRefused], gdy gracz nie ma tego awatara.
   Future<void> setAvatar(int avatar);
 
   /// Powiązuje profil z kontem Google. Rzuca [GoogleRefused], gdy serwer odmówi.
@@ -123,7 +129,10 @@ class NakamaProfile implements ProfileSource {
   }
 
   @override
-  Future<void> setAvatar(int avatar) => _api.rpc('update_profile', {'avatar': avatar});
+  Future<void> setAvatar(int avatar) async {
+    final res = await _api.rpc('update_profile', {'avatar': avatar});
+    if (res['error'] != null) throw const AvatarRefused();
+  }
 
   Future<Profile> _google(String rpc, String token) async {
     final res = await _api.rpc(rpc, {'token': token});

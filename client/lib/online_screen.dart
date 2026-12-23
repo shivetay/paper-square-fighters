@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'ads/ad_banner.dart';
 import 'feedback/game_feedback.dart';
+import 'feedback/settings.dart';
 import 'game/board.dart';
 import 'game/combo.dart' show comboBoard;
 import 'game/moment.dart' show Grade, TapResult, describeMoment;
@@ -17,6 +18,7 @@ import 'net/energy.dart';
 import 'net/nakama_service.dart';
 import 'net/ranking.dart';
 import 'ui/avatars.dart';
+import 'ui/board_paper.dart';
 import 'ui/board_view.dart';
 import 'ui/countdown.dart';
 import 'ui/energy.dart';
@@ -353,7 +355,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     final theirs = scores[me == playerA ? 1 : 0];
     final end = outcome == null ? null : matchOutcomeTitle[outcome]!;
     return Scaffold(
-      backgroundColor: paper,
+      backgroundColor: paperColor(gameSettings.cosmetics.board),
       body: Stack(children: [
         SafeArea(
           child: MatchLayout(
@@ -369,6 +371,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               board: board,
               me: me,
               field: field,
+              paper: gameSettings.cosmetics.board,
               dim: m != null && now >= m.startAt ? 0.6 : 1, // plansza przygasa w trakcie Momentu
             ),
             overlay: DoodleCountdown(
@@ -381,6 +384,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
                   style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
               avatar: widget.avatar,
               chat: _myChat,
+              emotes: gameSettings.cosmetics.emotes,
               actionSize: 170,
               action: DoodleTapButton(
                 size: 170,

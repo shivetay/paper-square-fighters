@@ -7,10 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'feedback/game_feedback.dart';
+import 'feedback/settings.dart';
 import 'game/board.dart';
 import 'game/combo.dart';
 import 'game/moment.dart';
+import 'net/cosmetics.dart';
 import 'ui/avatars.dart';
+import 'ui/board_paper.dart';
 import 'ui/board_view.dart';
 import 'ui/countdown.dart';
 import 'ui/match_hud.dart';
@@ -189,10 +192,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   }
 
   /// Bot czasem odpowiada na wiadomość gracza, z chwilą „namysłu”.
-  void _onSend(QuickMessage _) {
+  void _onSend(Emote _) {
     if (_botReply?.isActive ?? false) return;
     if (_rng.nextDouble() > 0.6) return;
-    const replies = [QuickMessage.haha, QuickMessage.hello, QuickMessage.niceMove, QuickMessage.gg];
+    const replies = [Emote.haha, Emote.hello, Emote.niceMove, Emote.gg];
     _botReply = Timer(Duration(milliseconds: 700 + _rng.nextInt(800)),
         () => _botChat.say(replies[_rng.nextInt(replies.length)]));
   }
@@ -250,7 +253,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     };
     final end = _outcome == null ? null : matchOutcomeTitle[_outcome]!;
     return Scaffold(
-      backgroundColor: paper,
+      backgroundColor: paperColor(gameSettings.cosmetics.board),
       body: SafeArea(
         child: MatchLayout(
           top: MatchTopBar(
@@ -265,6 +268,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
           board: (field) => BoardView(
             board: board,
             field: field,
+            paper: gameSettings.cosmetics.board,
             dim: ring != null ? 0.7 : 1, // plansza przygasa w trakcie Momentu
           ),
           overlay: DoodleCountdown(
@@ -277,6 +281,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                 style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor)),
             avatar: widget.avatar,
             chat: _myChat,
+            emotes: gameSettings.cosmetics.emotes,
             onSend: _onSend,
             actionSize: 150,
             action: DoodleTapButton(

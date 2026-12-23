@@ -1,0 +1,157 @@
+// Sklep (ADR 0022): awatary, emotki i kartki. Posiadaną rzecz tap włącza, płatna czeka na zakupy w aplikacji.
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import 'cosmetics_choice.dart';
+import 'feedback/settings.dart';
+import 'net/account.dart';
+import 'net/cosmetics.dart';
+import 'ui/avatars.dart';
+import 'ui/cosmetic_tiles.dart';
+import 'ui/notebook.dart';
+import 'ui/painters.dart';
+
+enum _Tab { avatars, emotes, boards }
+
+class ShopScreen extends StatefulWidget {
+  const ShopScreen({super.key, required this.profile, required this.cosmetics});
+
+  final ProfileSource profile;
+  final CosmeticsSource cosmetics;
+
+  @override
+  State<ShopScreen> createState() => _ShopScreenState();
+}
+
+class _ShopScreenState extends State<ShopScreen> {
+  _Tab _tab = _Tab.avatars;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  Future<void> _sync() async {
+    try {
+      await syncCosmetics(widget.cosmetics);
+    } catch (e) {
+      // Bez serwera widać rzeczy znane z ostatniego połączenia.
+      if (kDebugMode) debugPrint('Nakama: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: PaperBackground(
+          child: SafeArea(
+            child: ListenableBuilder(
+              listenable: gameSettings,
+              builder: (context, _) => ListView(
+                padding: const EdgeInsets.fromLTRB(marginX + 12, 4, 20, 24),
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Back',
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.arrow_back, color: inkA),
+                      ),
+                      Semantics(header: true, child: Text('Shop', style: hand(34, color: inkA))),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  CircledChoice<_Tab>(
+                    options: const [(_Tab.avatars, 'Avatars'), (_Tab.emotes, 'Emotes'), (_Tab.boards, 'Boards')],
+                    value: _tab,
+                    onChanged: (t) => setState(() => _tab = t),
+                  ),
+                  const SizedBox(height: 14),
+                  ...switch (_tab) {
+                    _Tab.avatars => _avatars(),
+                    _Tab.emotes => _emotes(),
+                    _Tab.boards => _boards(),
+                  },
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  static String _note({required bool owned, required bool active}) =>
+      active ? 'In use' : (owned ? 'Owned' : 'Coming soon');
+
+  Widget _wrap(List<Widget> tiles) => Wrap(spacing: 12, runSpacing: 14, children: tiles);
+
+  List<Widget> _avatars() => [
+        _wrap([
+          for (var i = 0; i < avatarCount; i++)
+            _tile(
+              label: 'Avatar: ${avatarNames[i]}',
+              owned: gameSettings.cosmetics.hasAvatar(i) || i == currentAvatar,
+              active: i == currentAvatar,
+              width: 88,
+              onTap: () => chooseAvatar(widget.profile, i),
+              child: DoodleAvatar(index: i, size: 68),
+            ),
+        ]),
+      ];
+
+  List<Widget> _emotes() => [
+        Text('Pick your six in your profile, or tap one here.', style: hand(20, color: pencil)),
+        for (final c in EmoteCategory.values) ...[
+          const SizedBox(height: 16),
+          Semantics(header: true, child: Text(c.label, style: hand(24, color: inkB))),
+          const SizedBox(height: 6),
+          _wrap([
+            for (final e in c.emotes)
+              _tile(
+                label: 'Emote: ${e.text}',
+                owned: gameSettings.cosmetics.hasEmote(e),
+                active: gameSettings.cosmetics.emotes.contains(e),
+                onTap: () => chooseEmote(widget.cosmetics, e),
+                child: EmoteSample(e),
+              ),
+          ]),
+        ],
+      ];
+
+  List<Widget> _boards() => [
+        Text('Only you see your board.', style: hand(20, color: pencil)),
+        const SizedBox(height: 12),
+        _wrap([
+          for (final b in BoardPaper.values)
+            _tile(
+              label: 'Board: ${b.label}',
+              title: b.label,
+              owned: gameSettings.cosmetics.hasBoard(b),
+              active: gameSettings.cosmetics.board == b,
+              width: 120,
+              onTap: () => chooseBoard(widget.cosmetics, b),
+              child: BoardSample(b, size: 104),
+            ),
+        ]),
+      ];
+
+  Widget _tile({
+    required String label,
+    required bool owned,
+    required bool active,
+    required VoidCallback onTap,
+    required Widget child,
+    String? title,
+    double? width,
+  }) {
+    final note = _note(owned: owned, active: active);
+    return PickTile(
+      label: label,
+      note: title == null ? note : '$title\n$note',
+      selected: active,
+      width: width,
+      onTap: owned ? onTap : null,
+      child: child,
+    );
+  }
+}
