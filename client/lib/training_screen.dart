@@ -20,11 +20,12 @@ import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
 import 'ui/tap_button.dart';
+import 'ui/tutorial_note.dart';
 
 enum Phase { countdown, fight, finale, end }
 
 class TrainingScreen extends StatefulWidget {
-  const TrainingScreen({super.key, this.combo = false, this.botSigmaMs = 70, this.botFace = BotFace.neutral, this.avatar = 0});
+  const TrainingScreen({super.key, this.combo = false, this.botSigmaMs = 70, this.botFace = BotFace.neutral, this.avatar = 0, this.quick = false});
 
   /// Tryb Combo zamiast Momentu: duża plansza i mnożnik za serię PERFECTÓW (ADR 0019).
   final bool combo;
@@ -38,6 +39,9 @@ class TrainingScreen extends StatefulWidget {
   /// Awatar gracza wybrany w menu.
   final int avatar;
 
+  /// Mecz rozgrzewki z „Quick match” (ADR 0028). Po ostatnim „Next match” zamyka ekran z [AfterMatch.next].
+  final bool quick;
+
   @override
   State<TrainingScreen> createState() => _TrainingScreenState();
 }
@@ -47,6 +51,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   static const fightMs = 30000;
   static const momentGrowthEveryMs = 600;
   static const announceAheadMs = 500;
+  static const _tapSize = 150.0;
+  static const _lateTapMs = 800; // tak długo po objaśnionym Momencie tap to jeszcze spóźnienie
 
   final _rng = Random();
   late final Ticker _ticker;
@@ -54,6 +60,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   late List<MomentSpec> moments;
   Phase phase = Phase.countdown;
   int _t = 0; // ms od startu walki (ujemne w trakcie odliczania)
+  int _from = 0; // _t, od którego Ticker liczy; pauza na karteczkę zatrzymuje Ticker i przesuwa ten punkt
   int _lastGrowth = 0;
   int _nextResolve = 0;
   (int, int) _streaks = (0, 0); // Combo: serie PERFECTÓW gracza i bota
@@ -65,6 +72,13 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   Color? lastResultColor; // null = kolor gracza
   MatchOutcome? _outcome;
   Timer? _resultCard;
+
+  // Samouczek (ADR 0028).
+  TutorialNote? _note; // karteczka, na której stoi mecz
+  int? _explained; // id Momentu objaśnionego karteczką „ring”
+  String? _tip; // podpowiedź po objaśnionym Momencie
+  int _tipAt = 0;
+  bool _lastTip = false; // przy podwójnym Momencie pokaże się karteczka „last”
 
   final _myChat = ChatController();
   final _botChat = ChatController();
@@ -92,9 +106,40 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     _outcome = null;
     _resultCard?.cancel();
     _botReply?.cancel(); // spóźniona odpowiedź bota nie wchodzi w rewanż
-    if (_ticker.isActive) _ticker.stop();
-    _ticker.start();
+    _note = startNote(widget.combo ? TutorialNote.combo : TutorialNote.moment);
+    _explained = null;
+    _tip = null;
+    _lastTip = _note != TutorialNote.moment && !gameSettings.noteSeen(TutorialNote.last);
+    _runFrom(-countdownMs);
     setState(() {});
+  }
+
+  /// Ustawia zegar meczu na [t] i puszcza go, chyba że czeka karteczka.
+  void _runFrom(int t) {
+    _t = _from = t;
+    if (_ticker.isActive) _ticker.stop();
+    if (_note == null) _ticker.start();
+  }
+
+  void _closeNote() {
+    final note = _note!;
+    gameSettings.markNote(note);
+    setState(() {
+      _note = null;
+      // Okrąg rusza od zapowiedzi. Plansza nie urośnie drugi raz, bo _lastGrowth stoi na starcie okręgu.
+      _runFrom(note == TutorialNote.ring ? moments[_nextResolve].startAt - announceAheadMs : -countdownMs);
+    });
+  }
+
+  /// Pierwszy okrąg: mecz staje dokładnie na jego starcie.
+  void _pauseForRing() {
+    if (gameSettings.noteSeen(TutorialNote.ring) || _nextResolve >= moments.length) return;
+    final m = moments[_nextResolve];
+    if (_t < m.startAt) return;
+    _note = TutorialNote.ring;
+    _explained = m.id;
+    _playerTap.remove(m.id); // tap z zapowiedzi, sprzed objaśnienia, nie jest falstartem
+    _runFrom(m.startAt);
   }
 
   /// Bieżący Moment, w którym tap gracza się liczy (zapowiedź, zaciskanie, okno oceny).
@@ -108,14 +153,14 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   Iterable<MomentSpec> get _pending => moments.skip(_nextResolve);
 
   void _onTick(Duration elapsed) {
-    final ms = elapsed.inMilliseconds; // Ticker liczy od zera po każdym start()
     setState(() {
-      _t = ms - countdownMs;
+      _t = _from + elapsed.inMilliseconds; // Ticker liczy od zera po każdym start()
       if (phase == Phase.countdown) gameFeedback.countdown(-_t);
       if (phase == Phase.countdown && _t >= 0) {
         phase = Phase.fight;
         gameFeedback.fightStart();
       }
+      _pauseForRing();
       if (phase == Phase.fight || phase == Phase.finale) _step();
     });
   }
@@ -159,6 +204,14 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       board.claimMany(playerB, out.bonus[1]);
       lastResult = describeMoment(
           mine: a, theirs: b, iWon: out.winner == null ? null : out.winner == 0, cells: gained, who: 'Bot');
+      if (m.id == _explained) {
+        _tip = tapTip(m, _playerTap[m.id], iWon: out.winner == null ? null : out.winner == 0);
+        _tipAt = _t;
+      }
+      if (_lastTip && m.multiplier > 1) {
+        _lastTip = false;
+        gameSettings.markNote(TutorialNote.last);
+      }
       lastResultColor = out.winner == 1 ? context.palette.inkB : context.palette.inkA;
       if (phase == Phase.finale) {
         _finish(
@@ -192,6 +245,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
 
   void _onTap() {
     final m = _current;
+    // Okno oceny już minęło, ale gracz tapnął, tylko za późno.
+    if (m == null && _tip == noTapTip && _t - _tipAt < _lateTapMs) _tip = tooLateTip;
     if (m == null || _playerTap.containsKey(m.id)) return; // poza Momentem tap nic nie robi
     gameFeedback.tap();
     // Trening ocenia lokalnie, więc PERFECT! czuć od razu po tapie. Ocena jest ta sama co przy rozstrzygnięciu.
@@ -211,6 +266,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   void _finish(MatchOutcome outcome, String how) {
     phase = Phase.end;
     _outcome = outcome;
+    gameSettings.countBotMatch();
     gameFeedback.matchEnd(won: outcome == MatchOutcome.draw ? null : outcome == MatchOutcome.win);
     _ticker.stop();
     // Kartka z wynikiem chwilę po końcu, żeby było widać ostatni stan planszy.
@@ -219,6 +275,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
 
   Future<void> _showResult(MatchOutcome outcome, String how) async {
     if (!mounted) return;
+    final ready = widget.quick && gameSettings.warmupDone;
     final choice = await showMatchResult(
       context,
       outcome: outcome,
@@ -227,13 +284,14 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       theirScore: board.score(playerB),
       myAvatar: DoodleAvatar(index: widget.avatar, size: 44),
       rivalAvatar: BotAvatar(face: widget.botFace, size: 44),
+      note: ready ? warmupDoneLine : null,
     );
     if (!mounted) return;
-    // „Następny mecz” offline: nowy mecz z tym samym poziomem bota.
-    if (choice == AfterMatch.next) {
-      setState(_start);
+    // „Następny mecz” offline: nowy mecz z tym samym poziomem bota. Po rozgrzewce rywala szuka już menu.
+    if (choice == AfterMatch.next && !ready) {
+      _start();
     } else {
-      Navigator.pop(context);
+      Navigator.pop(context, choice);
     }
   }
 
@@ -283,12 +341,19 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
             ),
             overlay: Stack(fit: StackFit.expand, children: [
               DoodleCountdown(
-                leftMs: phase == Phase.countdown ? -_t : null,
+                leftMs: phase == Phase.countdown && _note == null ? -_t : null,
                 sinceStartMs: phase == Phase.fight ? _t : null,
               ),
               ComboFlash(multiplier: _combo, sinceMs: _comboAt == null ? null : _t - _comboAt!),
+              if (_tip case final tip? when phase != Phase.end && _t - _tipAt < tapTipMs)
+                IgnorePointer(
+                  child: Align(
+                    alignment: const Alignment(0, -0.3),
+                    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: StickyNote(tip)),
+                  ),
+                ),
             ]),
-            bottomHeight: 150 + 8 + resultSlotHeight,
+            bottomHeight: _tapSize + 8 + resultSlotHeight,
             bottom: MatchBottomBar(
               result: MatchResultText(end?.$1 ?? lastResult ?? '',
                   style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor ?? context.palette.inkA)),
@@ -298,9 +363,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
               onSend: _onSend,
               combo: _combo,
               nextCombo: comboNext(_streaks.$1),
-              actionSize: 150,
+              tip: _lastTip && (m?.multiplier ?? 1) > 1 ? const TutorialCard(TutorialNote.last) : null,
+              actionSize: _tapSize,
               action: DoodleTapButton(
-                size: 150,
+                size: _tapSize,
                 onTap: _onTap,
                 active: phase != Phase.end && m != null && !_playerTap.containsKey(m.id),
                 ring: phase == Phase.end ? null : ring,
@@ -308,6 +374,11 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                 combo: comboNext(_streaks.$1),
               ),
             ),
+            cover: switch (_note) {
+              null => null,
+              final note => TutorialPause(note,
+                  onClose: _closeNote, tapSize: note == TutorialNote.ring ? _tapSize : null),
+            },
           ),
         ),
       ),

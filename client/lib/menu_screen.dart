@@ -28,10 +28,12 @@ import 'shop_screen.dart';
 import 'training_screen.dart';
 import 'ui/avatars.dart';
 import 'ui/energy.dart';
+import 'ui/match_hud.dart' show AfterMatch;
 import 'ui/mode_choice.dart';
 import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
+import 'ui/tutorial_note.dart';
 
 /// Adres serwera Nakamy. Można go nadpisać: flutter run --dart-define=NAKAMA_HOST=192.168.1.10
 /// Szyfrowanie, porty i klucz wynikają z adresu: net/server_endpoint.dart.
@@ -94,12 +96,17 @@ class _MenuScreenState extends State<MenuScreen> {
   /// Zaproszenia do znajomych czekające na odpowiedź.
   int _invites = 0;
 
+  /// Czy to nowy gracz (ADR 0028); trwa, dopóki serwer nie odpowie.
+  late Future<void> _veteranCheck;
+  bool _starting = false; // „Quick match” już działa: drugi klik nic nie robi
+
   @override
   void initState() {
     super.initState();
     _loadPoints();
     _loadEnergy();
     _loadInvites();
+    _veteranCheck = _checkVeteran();
   }
 
   @override
@@ -172,10 +179,68 @@ class _MenuScreenState extends State<MenuScreen> {
     if (mounted) _loadEnergy();
   }
 
+  /// Punkty w którymkolwiek trybie: gracz sprzed samouczka albo na nowym telefonie nie potrzebuje rozgrzewki.
+  Future<void> _checkVeteran() async {
+    if (gameSettings.warmupDone) return;
+    final ranking = _current().$1;
+    Future<void> check(GameMode mode) async {
+      try {
+        if (await ranking.myPoints(mode) > 0) await gameSettings.skipTutorial();
+      } catch (e) {
+        // Bez serwera rozgrzewka zostaje.
+        if (kDebugMode) debugPrint('Nakama: $e');
+      }
+    }
+
+    await Future.wait(GameMode.values.map(check));
+  }
+
+  /// Dwa pierwsze mecze są z botem w telefonie (ADR 0028), następne z ludźmi.
+  Future<void> _quickMatch() async {
+    if (_starting) return;
+    _starting = true;
+    final mode = _mode;
+    try {
+      if (!gameSettings.warmupDone) {
+        await _veteranCheck.timeout(const Duration(milliseconds: 1500), onTimeout: () {});
+        // W czasie czekania gracz mógł otworzyć inny ekran.
+        if (!mounted || !ModalRoute.of(context)!.isCurrent) return;
+      }
+      if (!gameSettings.warmupDone) {
+        final choice = await _open(_botMatch(mode, 'easy', quick: true));
+        if (choice != AfterMatch.next || !mounted) return;
+      }
+      await _onlineMatch(mode);
+    } finally {
+      _starting = false;
+    }
+  }
+
   /// Bez energii od razu kartka; ostatecznie i tak decyduje serwer przy wejściu do kolejki.
-  void _quickMatch() => _energy?.empty ?? false
-      ? _openEnergy()
-      : _open(OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: _mode));
+  Future<void> _onlineMatch(GameMode mode) async {
+    if (_energy?.empty ?? false) return _openEnergy();
+    // Meczu na serwerze nie da się zatrzymać, więc karteczki są przed nim.
+    final notes = switch (mode) {
+      GameMode.moment => const [TutorialNote.moment, TutorialNote.ring],
+      GameMode.frenzy => const [TutorialNote.frenzy],
+      GameMode.combo => const [TutorialNote.combo, TutorialNote.ring],
+    };
+    for (final note in notes) {
+      if (gameSettings.noteSeen(note)) continue;
+      if (!await showTutorialNote(context, note) || !mounted) return;
+    }
+    await _open(OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: mode));
+  }
+
+  Widget _botMatch(GameMode mode, String level, {bool quick = false}) => mode == GameMode.frenzy
+      ? FrenzyTrainingScreen(
+          botTapsPerS: frenzyBotTapsPerS[level]!, botFace: botFaceForLevel[level]!, avatar: _avatar, quick: quick)
+      : TrainingScreen(
+          combo: mode == GameMode.combo,
+          botSigmaMs: botSigmaMs[level]!,
+          botFace: botFaceForLevel[level]!,
+          avatar: _avatar,
+          quick: quick);
 
   void _setMode(GameMode mode) {
     setState(() => _mode = mode);
@@ -183,12 +248,14 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   /// Po powrocie z innego ekranu punkty, energia i zaproszenia mogły się zmienić.
-  Future<void> _open(Widget screen) async {
-    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
-    if (!mounted) return;
+  Future<AfterMatch?> _open(Widget screen) async {
+    final choice = await Navigator.push(context, MaterialPageRoute<AfterMatch>(builder: (_) => screen));
+    if (!mounted) return choice;
     _loadPoints();
     _loadEnergy();
     _loadInvites();
+    _veteranCheck = _checkVeteran();
+    return choice;
   }
 
   @override
@@ -227,20 +294,11 @@ class _MenuScreenState extends State<MenuScreen> {
                             seed: 11,
                             onPressed: _quickMatch,
                           ),
-                          const SizedBox(height: 22),
+                          const _WarmupLine(),
                           InkButton(
                             label: 'Play vs bot',
                             seed: 23,
-                            onPressed: () => _open(_mode == GameMode.frenzy
-                                ? FrenzyTrainingScreen(
-                                    botTapsPerS: frenzyBotTapsPerS[_botLevel]!,
-                                    botFace: botFaceForLevel[_botLevel]!,
-                                    avatar: _avatar)
-                                : TrainingScreen(
-                                    combo: _mode == GameMode.combo,
-                                    botSigmaMs: botSigmaMs[_botLevel]!,
-                                    botFace: botFaceForLevel[_botLevel]!,
-                                    avatar: _avatar)),
+                            onPressed: () => _open(_botMatch(_mode, _botLevel)),
                           ),
                           const SizedBox(height: 14),
                           CircledChoice<String>(
@@ -274,6 +332,26 @@ class _MenuScreenState extends State<MenuScreen> {
             ),
           ),
         ),
+      );
+}
+
+/// Odstęp pod „Quick match”, a w rozgrzewce dopisek, że to jeszcze mecz z botem.
+class _WarmupLine extends StatelessWidget {
+  const _WarmupLine();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: gameSettings,
+        builder: (context, _) => gameSettings.warmupDone
+            ? const SizedBox(height: 22)
+            : Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 14),
+                child: Transform.rotate(
+                  angle: -0.03,
+                  child: Text('warm-up vs bot · ${gameSettings.warmupMatches + 1} of $warmupGoal',
+                      textAlign: TextAlign.center, style: hand(20, color: context.palette.pencil)),
+                ),
+              ),
       );
 }
 

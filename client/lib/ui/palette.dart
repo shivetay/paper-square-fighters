@@ -19,6 +19,7 @@ class GamePalette extends ThemeExtension<GamePalette> {
     required this.pencil,
     required this.marker,
     required this.onMarker,
+    required this.noteRed,
     required this.highlight,
     required this.gridLine,
     required this.marginLine,
@@ -52,6 +53,9 @@ class GamePalette extends ThemeExtension<GamePalette> {
   /// Główna akcja: wypełnienie przycisku i napis na nim.
   final Color marker;
   final Color onMarker;
+
+  /// Wyróżnione słowo na karteczce samouczka, czyli na [marker].
+  final Color noteRed;
 
   /// Zakreślenie własnego wiersza w tabeli; tekst na nim to [inkA] i [pencil].
   final Color highlight;
@@ -91,6 +95,7 @@ const _notebook = GamePalette(
   pencil: Color(0xFF5A5A5A),
   marker: Color(0xFFFFE36E),
   onMarker: Color(0xFF1E4FD8),
+  noteRed: Color(0xFFB3161C), // ciemniejszy niż inkB, bo na żółtym potrzebuje 4,5:1
   highlight: Color.from(alpha: 0.8, red: 1, green: 0xE3 / 255, blue: 0x6E / 255), // marker, przez który widać kratkę
   gridLine: Color(0xFFBCD6EE),
   marginLine: Color(0xFFE88C8C),
@@ -112,6 +117,7 @@ const _chalkboard = GamePalette(
   pencil: Color(0xFFCBD6CF),
   marker: Color(0xFFF5E07C),
   onMarker: Color(0xFF1F3329),
+  noteRed: Color(0xFF9E1218),
   highlight: Color(0x15F5E07C),
   gridLine: Color(0x29FFFFFF),
   marginLine: Color(0x66FFA89B),
@@ -134,6 +140,7 @@ const _wood = GamePalette(
   pencil: Color(0xFF553417),
   marker: Color(0xFFF4CE55),
   onMarker: Color(0xFF0C389B),
+  noteRed: Color(0xFF8A0F0F),
   highlight: Color(0x99F4CE55),
   gridLine: Color(0x52693C14),
   marginLine: Color(0x668A3A1E),
@@ -155,6 +162,7 @@ const _brick = GamePalette(
   pencil: Color(0xFFDDD2CB),
   marker: Color(0xFFF1E9DC),
   onMarker: Color(0xFF2B1A15),
+  noteRed: Color(0xFFA8141A),
   highlight: Color(0x801C5A96),
   gridLine: Color(0x3DFFFFFF),
   marginLine: Color(0x59EBCB6B),

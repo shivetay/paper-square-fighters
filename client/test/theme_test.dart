@@ -103,6 +103,7 @@ void main() {
       final row = Color.alphaBlend(p.highlight, p.paper);
       for (final (name, color, bg) in [
         ('przycisk', p.onMarker, p.marker),
+        ('wyróżnienie na karteczce', p.noteRed, p.marker),
         ('własny wiersz', p.inkA, row),
         ('miejsce w tabeli', p.pencil, row),
         ('Combo ×4', p.combo4.ink, p.combo4.fill),
@@ -118,7 +119,7 @@ void main() {
         final all = Path()..addRect(const Rect.fromLTWH(0, 0, 400, 300));
         for (final (name, color, inks) in [
           ('okno', p.paper, [p.inkA, p.inkB, p.pencil, p.text]),
-          ('główny przycisk', p.marker, [p.onMarker]),
+          ('główny przycisk i karteczka', p.marker, [p.onMarker, p.noteRed]),
           ('Combo ×4', p.combo4.fill, [p.combo4.ink, p.pencil]),
           ('Combo ×8', p.combo8.fill, [p.combo8.ink, p.pencil]),
         ]) {

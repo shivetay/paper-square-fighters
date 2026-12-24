@@ -136,11 +136,15 @@ Kratka zabrana przeciwnikowi zmienia kolor od razu. Jeśli przez to fragment ter
 
 | Tryb | Opis | Ranking |
 |---|---|---|
-| Szybki mecz | Matchmaking z pierwszym wolnym rywalem. Przełącznik „Moment / Szał / Combo” w menu | Tak: roczna tablica punktów, osobna dla Momentu, Szału i Combo; numer 1 roku trafia do Hall of Fame ([ADR 0024](adr/0024-hall-of-fame.md)) ([ADR 0011](adr/0011-ranking-punktowy-roczny.md), [ADR 0019](adr/0019-tryb-combo.md)) |
+| Szybki mecz | Matchmaking z pierwszym wolnym rywalem; dwa pierwsze mecze nowego gracza są z botem ([Samouczek](#samouczek)). Przełącznik „Moment / Szał / Combo” w menu | Tak: roczna tablica punktów, osobna dla Momentu, Szału i Combo; numer 1 roku trafia do Hall of Fame ([ADR 0024](adr/0024-hall-of-fame.md)) ([ADR 0011](adr/0011-ranking-punktowy-roczny.md), [ADR 0019](adr/0019-tryb-combo.md)) |
 | Wyzwanie | Prywatny mecz przez link lub z listy znajomych | Nie (osobny bilans z każdym znajomym) |
 | Trening | Bot o regulowanej precyzji, offline. Przełącznik „Moment / Szał / Combo” w menu | Nie |
 
 Gdy w kolejce nikogo nie ma przez 10 s, gracz dostaje bota o precyzji dopasowanej do jego poziomu (sposób doboru do ustalenia), wyraźnie oznaczonego jako bot. Mecze z botem nie wpływają na ranking.
+
+## Samouczek
+
+Nowy gracz uczy się w meczu, nie z instrukcji ([ADR 0028](adr/0028-samouczek-dwa-mecze-z-botem.md)). Pierwsze dwa mecze z „Quick match” są z łatwym botem w telefonie, bez energii. Krótkie karteczki pokazują się raz: cel trybu przed odliczaniem, okrąg przy pierwszym Momencie (mecz wtedy stoi), wynik pierwszego tapu, nokaut w następnym meczu i podwójny Moment Finałowy. Gracz z punktami w rankingu nie widzi ani rozgrzewki, ani karteczek.
 
 ## Tryb Szał
 

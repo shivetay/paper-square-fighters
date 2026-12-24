@@ -236,7 +236,7 @@ class BoardDoodlePainter extends CustomPainter {
         final sy = flip ? board.h - 1 - y : y;
         final rect = Rect.fromLTWH(f.left + sx * cell, f.top + sy * cell, cell, cell);
         if (board.bases[owner] == Point(x, y)) {
-          _base(canvas, rect, owner == me ? palette.inkA : palette.inkB, sx * 31 + sy);
+          paintBase(canvas, rect, owner == me ? palette.inkA : palette.inkB, sx * 31 + sy, palette, dim: dim);
           continue;
         }
         void draw(int who, {double opacity = 1, double progress = 1}) => doodles
@@ -267,35 +267,35 @@ class BoardDoodlePainter extends CustomPainter {
     }
   }
 
-  /// Baza: zamalowana w całości, podwójny krzywy obrys i gwiazdka.
-  void _base(Canvas canvas, Rect rect, Color ink, int seed) {
-    final r = rect.deflate(rect.width * 0.08);
-    canvas.drawPath(wobblyRect(r, seed), Paint()..color = ink.withValues(alpha: dim));
-    final outline = Paint()
-      ..color = ink.withValues(alpha: dim)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    canvas.drawPath(wobblyRect(r.inflate(2), seed + 1), outline);
-    canvas.drawPath(wobblyRect(r.inflate(3.5), seed + 2), outline);
-    canvas.drawPath(
-        _star(r.center, r.width * 0.3),
-        Paint()
-          ..color = palette.paper.withValues(alpha: dim)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = max(1.2, r.width * 0.07)
-          ..strokeJoin = StrokeJoin.round);
-  }
-
-  static Path _star(Offset c, double radius) {
-    final path = Path();
-    for (var k = 0; k < 5; k++) {
-      final a = -pi / 2 + k * 4 * pi / 5; // co drugi wierzchołek: gwiazdka jednym pociągnięciem
-      final p = c + Offset(cos(a), sin(a)) * radius;
-      k == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
-    }
-    return path..close();
-  }
-
   @override
   bool shouldRepaint(BoardDoodlePainter old) => true; // plansza zmienia się w miejscu (ten sam obiekt)
+}
+
+/// Baza: zamalowana w całości, podwójny krzywy obrys i gwiazdka.
+void paintBase(Canvas canvas, Rect rect, Color ink, int seed, GamePalette palette, {double dim = 1}) {
+  final r = rect.deflate(rect.width * 0.08);
+  canvas.drawPath(wobblyRect(r, seed), Paint()..color = ink.withValues(alpha: dim));
+  final outline = Paint()
+    ..color = ink.withValues(alpha: dim)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.5;
+  canvas.drawPath(wobblyRect(r.inflate(2), seed + 1), outline);
+  canvas.drawPath(wobblyRect(r.inflate(3.5), seed + 2), outline);
+  canvas.drawPath(
+      _star(r.center, r.width * 0.3),
+      Paint()
+        ..color = palette.paper.withValues(alpha: dim)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = max(1.2, r.width * 0.07)
+        ..strokeJoin = StrokeJoin.round);
+}
+
+Path _star(Offset c, double radius) {
+  final path = Path();
+  for (var k = 0; k < 5; k++) {
+    final a = -pi / 2 + k * 4 * pi / 5; // co drugi wierzchołek: gwiazdka jednym pociągnięciem
+    final p = c + Offset(cos(a), sin(a)) * radius;
+    k == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+  }
+  return path..close();
 }
