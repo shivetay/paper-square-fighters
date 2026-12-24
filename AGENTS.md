@@ -62,6 +62,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/online_screen.dart` | Ekran meczu online (stan tylko z serwera) |
 | `client/lib/training_screen.dart` | Trening offline z botem w telefonie |
 | `client/lib/frenzy_training_screen.dart` | Trening offline w trybie Szał |
+| `client/lib/ui/tutorial_note.dart` | Karteczki samouczka i pauza meczu z botem; postęp w `feedback/settings.dart` ([ADR 0028](docs/adr/0028-samouczek-dwa-mecze-z-botem.md)) |
 | `client/lib/ui/board_view.dart` | Plansza (obrócona tak, by własna baza była na dole) |
 | `client/lib/ui/tap_button.dart` | Okrąg Momentu (przycisk TAP) |
 | `client/tool/online_smoke.dart` | Dwóch klientów bez ekranu gra przez serwer |

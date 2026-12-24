@@ -82,6 +82,7 @@ class MatchLayout extends StatelessWidget {
     required this.bottom,
     this.topHeight = 76,
     required this.bottomHeight,
+    this.cover,
   });
 
   final Widget top;
@@ -93,6 +94,9 @@ class MatchLayout extends StatelessWidget {
   final double topHeight;
   final double bottomHeight;
 
+  /// Warstwa nad wszystkim, z karteczką samouczka. Zabiera dotyk.
+  final Widget? cover;
+
   @override
   Widget build(BuildContext context) => Stack(
         children: [
@@ -100,6 +104,7 @@ class MatchLayout extends StatelessWidget {
           if (overlay case final o?) Positioned(left: 0, right: 0, top: topHeight, bottom: bottomHeight, child: o),
           Positioned(left: 0, right: 0, bottom: 0, height: bottomHeight, child: bottom),
           Positioned(left: 0, right: 0, top: 0, height: topHeight, child: top),
+          if (cover case final c?) Positioned.fill(child: c),
         ],
       );
 }
@@ -454,6 +459,9 @@ class MatchTopBar extends StatelessWidget {
       );
 }
 
+/// Odstęp pola [MatchBottomBar.action] od prawego dolnego rogu paska.
+const tapInset = EdgeInsets.only(right: 12, bottom: 8);
+
 /// Pasek u dołu: wynik ostatniego Momentu nad paskiem, awatar gracza z wiadomościami w lewym dolnym rogu
 /// Wysokość miejsca na wynik Momentu nad przyciskiem TAP: dwa wiersze `hand(19)` przy skali tekstu 1,3.
 const resultSlotHeight = 60.0;
@@ -481,6 +489,7 @@ class MatchBottomBar extends StatefulWidget {
     this.onSend,
     this.combo = 1,
     this.nextCombo = 1,
+    this.tip,
     required this.action,
     required this.actionSize,
   });
@@ -494,6 +503,9 @@ class MatchBottomBar extends StatefulWidget {
   /// Combo: mnożnik ostatniego PERFECTA gracza (1 = combo nie trwa) i mnożnik następnego.
   final int combo;
   final int nextCombo;
+
+  /// Karteczka samouczka obok pola TAP, w miejscu kartonika Combo.
+  final Widget? tip;
   final Widget action;
   final double actionSize;
 
@@ -506,7 +518,7 @@ class _MatchBottomBarState extends State<MatchBottomBar> {
 
   @override
   Widget build(BuildContext context) {
-    final MatchBottomBar(:result, :avatar, :chat, :emotes, :onSend, :combo, :nextCombo, :action, :actionSize) = widget;
+    final MatchBottomBar(:result, :avatar, :chat, :emotes, :onSend, :combo, :nextCombo, :tip, :action, :actionSize) = widget;
     return Column(
       children: [
         Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: result)),
@@ -515,7 +527,7 @@ class _MatchBottomBarState extends State<MatchBottomBar> {
           height: actionSize + 8,
           child: Stack(clipBehavior: Clip.none, children: [
             // Wolne miejsce nad awatarem, obok pola TAP. Pod wierszem, więc dymek wiadomości go zasłania.
-            if (combo > 1)
+            if (tip != null || combo > 1)
               Positioned(
                 left: 16,
                 right: actionSize + 16,
@@ -525,7 +537,7 @@ class _MatchBottomBarState extends State<MatchBottomBar> {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: ComboCard(multiplier: combo, next: nextCombo),
+                    child: tip ?? ComboCard(multiplier: combo, next: nextCombo),
                   ),
                 ),
               ),
@@ -544,7 +556,7 @@ class _MatchBottomBarState extends State<MatchBottomBar> {
                   ),
                   const Spacer(),
                   Padding(
-                    padding: const EdgeInsets.only(right: 12, bottom: 8),
+                    padding: tapInset,
                     child: SizedBox(width: actionSize, height: actionSize, child: Center(child: action)),
                   ),
                 ],
@@ -573,7 +585,7 @@ const matchHowText = {'ko': 'by knockout', 'cells': 'on squares', 'final': 'in t
 enum AfterMatch { menu, next }
 
 /// Kartka po meczu: wynik, sposób, kratki obu stron, w meczu rankingowym [points] („+3 · 42 pts”)
-/// i przyciski „Menu” oraz „Następny mecz”.
+/// albo zdanie [note] i przyciski „Menu” oraz „Następny mecz”.
 /// W turnieju ([tournament]) jest tylko powrót do drabinki. Nie zamyka się cofnięciem.
 /// Pod kartką stoi baner reklamowy (ADR 0016).
 Future<AfterMatch?> showMatchResult(
@@ -585,6 +597,7 @@ Future<AfterMatch?> showMatchResult(
   required Widget myAvatar,
   required Widget rivalAvatar,
   String? points,
+  String? note,
   bool tournament = false,
 }) {
   final (title, color) = matchOutcomeTitle(outcome, context.palette);
@@ -619,6 +632,10 @@ Future<AfterMatch?> showMatchResult(
             excludeSemantics: true,
             child: Text(points, style: bigHand(context.palette, 26, color: context.palette.inkA)),
           ),
+        ],
+        if (note != null) ...[
+          const SizedBox(height: 8),
+          Text(note, style: hand(22, color: context.palette.inkA)),
         ],
       ],
     ),

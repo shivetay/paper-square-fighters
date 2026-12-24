@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:paper_square_fighters/feedback/settings.dart';
 import 'package:paper_square_fighters/ads/ad_banner.dart';
 import 'package:paper_square_fighters/ads/game_ads.dart';
 import 'package:paper_square_fighters/frenzy_training_screen.dart';
@@ -31,6 +32,8 @@ class OfflineProfile implements ProfileSource {
 }
 
 void main() {
+  setUpAll(gameSettings.skipTutorial); // bez karteczek; samouczek sprawdza tutorial_test.dart
+
   late FakeSdk sdk;
 
   setUpAll(() async {

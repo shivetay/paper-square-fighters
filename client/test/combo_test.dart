@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paper_square_fighters/feedback/settings.dart';
 import 'package:paper_square_fighters/game/board.dart';
 import 'package:paper_square_fighters/game/combo.dart';
 import 'package:paper_square_fighters/game/moment.dart';
@@ -17,6 +18,8 @@ import 'package:paper_square_fighters/ui/match_hud.dart';
 import 'package:paper_square_fighters/ui/tap_button.dart';
 
 void main() {
+  setUpAll(gameSettings.skipTutorial); // bez karteczek; samouczek sprawdza tutorial_test.dart
+
   setUpAll(() async {
     final font = FontLoader('PatrickHand')..addFont(rootBundle.load('assets/fonts/PatrickHand-Regular.ttf'));
     await font.load();

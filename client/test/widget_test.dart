@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paper_square_fighters/feedback/settings.dart';
 import 'package:paper_square_fighters/main.dart';
 import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/menu_screen.dart';
@@ -25,6 +26,8 @@ import 'package:paper_square_fighters/ui/tap_button.dart';
 final _notebook = paletteOf(GameTheme.notebook);
 
 void main() {
+  setUpAll(gameSettings.skipTutorial); // bez karteczek; samouczek sprawdza tutorial_test.dart
+
   setUpAll(() async {
     registerFontLicenses();
     // Prawdziwy Patrick Hand zamiast fontu testowego, żeby szerokości tekstu były jak na telefonie.

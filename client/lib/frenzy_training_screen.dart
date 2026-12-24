@@ -19,9 +19,10 @@ import 'ui/match_hud.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
 import 'ui/tap_button.dart';
+import 'ui/tutorial_note.dart';
 
 class FrenzyTrainingScreen extends StatefulWidget {
-  const FrenzyTrainingScreen({super.key, this.botTapsPerS = 7, this.botFace = BotFace.neutral, this.avatar = 0});
+  const FrenzyTrainingScreen({super.key, this.botTapsPerS = 7, this.botFace = BotFace.neutral, this.avatar = 0, this.quick = false});
 
   /// Tempo bota w tapach na sekundę (łatwy 5, normalny 7, trudny 9).
   final int botTapsPerS;
@@ -31,6 +32,9 @@ class FrenzyTrainingScreen extends StatefulWidget {
 
   /// Awatar gracza wybrany w menu.
   final int avatar;
+
+  /// Mecz rozgrzewki z „Quick match” (ADR 0028). Po ostatnim „Next match” zamyka ekran z [AfterMatch.next].
+  final bool quick;
 
   @override
   State<FrenzyTrainingScreen> createState() => _FrenzyTrainingScreenState();
@@ -47,6 +51,7 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
   int _clockMs = 0; // czas Tickera, do licznika tapów/s
   MatchOutcome? _outcome;
   Timer? _resultCard;
+  TutorialNote? _note; // karteczka samouczka, na której stoi mecz
   final _myChat = ChatController();
   final _botChat = ChatController();
 
@@ -65,8 +70,15 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
     _rate.clear();
     _resultCard?.cancel();
     if (_ticker.isActive) _ticker.stop();
-    _ticker.start();
+    _note = startNote(TutorialNote.frenzy);
+    if (_note == null) _ticker.start();
     setState(() {});
+  }
+
+  void _closeNote() {
+    gameSettings.markNote(_note!);
+    setState(() => _note = null);
+    _ticker.start();
   }
 
   bool get _fighting => _t >= 0 && match.result == null;
@@ -101,6 +113,7 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
             ? MatchOutcome.loss
             : MatchOutcome.draw;
     _outcome = outcome;
+    gameSettings.countBotMatch();
     gameFeedback.matchEnd(won: outcome == MatchOutcome.draw ? null : outcome == MatchOutcome.win);
     _ticker.stop();
     // Kartka z wynikiem chwilę po końcu, żeby było widać ostatni stan planszy.
@@ -109,6 +122,7 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
 
   Future<void> _showResult(MatchOutcome outcome, String how) async {
     if (!mounted) return;
+    final ready = widget.quick && gameSettings.warmupDone;
     final choice = await showMatchResult(
       context,
       outcome: outcome,
@@ -117,12 +131,14 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
       theirScore: match.board.score(playerB),
       myAvatar: DoodleAvatar(index: widget.avatar, size: 44),
       rivalAvatar: BotAvatar(face: widget.botFace, size: 44),
+      note: ready ? warmupDoneLine : null,
     );
     if (!mounted) return;
-    if (choice == AfterMatch.next) {
-      setState(_start);
+    // Po rozgrzewce rywala szuka już menu.
+    if (choice == AfterMatch.next && !ready) {
+      _start();
     } else {
-      Navigator.pop(context);
+      Navigator.pop(context, choice);
     }
   }
 
@@ -161,7 +177,7 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
             ),
             board: (field) => BoardView(
                 board: board, field: field, paper: gameSettings.cosmetics.board, myPen: gameSettings.cosmetics.pen),
-            overlay: DoodleCountdown(leftMs: _t < 0 ? -_t : null, sinceStartMs: _t >= 0 ? _t : null),
+            overlay: DoodleCountdown(leftMs: _t < 0 && _note == null ? -_t : null, sinceStartMs: _t >= 0 ? _t : null),
             bottomHeight: 170 + 8 + resultSlotHeight,
             bottom: MatchBottomBar(
               result: MatchResultText(end?.$1 ?? rate,
@@ -172,6 +188,7 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
               actionSize: 170,
               action: DoodleTapButton(size: 170, onTap: _onTap, active: _fighting),
             ),
+            cover: _note == null ? null : TutorialPause(_note!, onClose: _closeNote),
           ),
         ),
       ),
