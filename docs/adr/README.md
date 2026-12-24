@@ -35,3 +35,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0024 | [Hall of Fame, numer 1 każdego roku](0024-hall-of-fame.md) | przyjęty | 2026-12-23 |
 | 0025 | [Motywy całej gry](0025-motywy-gry.md) | przyjęty | 2026-12-23 |
 | 0026 | [Znajomi i dodawanie ich do grup](0026-znajomi.md) | przyjęty | 2026-12-23 |
+| 0027 | [Raporty awarii w Crashlytics, statystyki z własnego serwera](0027-raporty-awarii-i-statystyki.md) | przyjęty | 2026-12-24 |
