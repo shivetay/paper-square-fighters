@@ -9,7 +9,7 @@
 
 - Tryb Moment: wzrost automatyczny, zaciskający się okrąg, ocena tapu, rozstrzyganie Momentu.
 - Logika planszy i Momentu w Dart i TS + wspólne przypadki testowe.
-- Tryb lokalny: dwóch graczy na jednym telefonie (góra/dół) i gracz vs bot o regulowanej precyzji.
+- Trening offline: gracz vs bot o regulowanej precyzji.
 - Haptics, dźwięk, animacja zamalowywania i oceny. Dźwięk i wibracje są (syntetyczne efekty z `tools/sounds.py`, przełączniki w ustawieniach); docelowe dźwięki do podmiany.
 - **W toku: tryb Szał** (ciągłe tapowanie, ranking punktowy od etapu 2, [ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md), [ADR 0011](adr/0011-ranking-punktowy-roczny.md), wypełnianie kartki i szpica: [ADR 0020](adr/0020-szal-wypelnianie-i-szpica.md)): zasady i testy na serwerze, port Dart, prototyp, przełącznik „Moment / Szał” i ekran z licznikiem tapów/s w kliencie. Dźwięk Szału: krótki tik przy każdym tapie. Testy z graczami obejmują też Szał.
 - **Tryb Combo** ([ADR 0019](adr/0019-tryb-combo.md)): seria PERFECT z mnożnikiem, plansza A3 (19×26) tylko w tym trybie, tablica `combo_points`. Serwer, port Dart, prototyp i ekrany są gotowe; serwer wdrażamy przed aplikacją. Zostały testy z graczami i sprawdzenie na telefonie.
