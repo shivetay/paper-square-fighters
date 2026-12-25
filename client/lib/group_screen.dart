@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'crash/crash_place.dart';
 import 'net/friends.dart';
 import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
@@ -108,6 +109,7 @@ class _GroupScreenState extends State<GroupScreen> {
     await Navigator.push(
         context,
         MaterialPageRoute<void>(
+            settings: const CrashPlace(CrashScreen.tournament),
             builder: (_) => TournamentScreen(
                 source: widget.source, groupId: g.id, initial: g.tournaments, match: widget.match, mode: _mode)));
     if (mounted) await _refresh();

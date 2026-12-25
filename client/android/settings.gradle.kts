@@ -21,6 +21,9 @@ plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "9.3.1" apply false
     id("org.jetbrains.kotlin.android") version "2.4.20" apply false
+    // Raporty awarii (ADR 0027): dane projektu z app/google-services.json i mapa R8 do czytelnych stosów.
+    id("com.google.gms.google-services") version "4.6.0" apply false
+    id("com.google.firebase.crashlytics") version "3.0.8" apply false
 }
 
 include(":app")

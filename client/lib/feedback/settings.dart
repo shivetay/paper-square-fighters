@@ -1,5 +1,5 @@
-// Ustawienia gracza zapisane na urządzeniu: dźwięk, wibracje, wybrany awatar, kosmetyki i postęp samouczka
-// (działają też offline).
+// Ustawienia gracza zapisane na urządzeniu: dźwięk, wibracje, zgoda na raporty awarii, wybrany awatar,
+// kosmetyki i postęp samouczka (działają też offline).
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +15,8 @@ enum TutorialNote { moment, frenzy, combo, ko, ring, last }
 class GameSettings extends ChangeNotifier {
   static const _soundKey = 'sound';
   static const _vibrationKey = 'vibration';
+  static const _crashReportsKey = 'crash_reports';
+  static const _crashCleanupKey = 'crash_reports_cleanup';
   static const _avatarKey = 'avatar';
   static const _ownedKey = 'cosmetics_owned';
   static const _emotesKey = 'cosmetics_emotes';
@@ -27,6 +29,8 @@ class GameSettings extends ChangeNotifier {
   SharedPreferences? _prefs;
   bool _sound = true;
   bool _vibration = true;
+  bool? _crashReports;
+  bool _crashCleanup = false;
   int? _avatar;
   Cosmetics? _cosmetics;
   int _warmupMatches = 0;
@@ -34,6 +38,12 @@ class GameSettings extends ChangeNotifier {
 
   bool get sound => _sound;
   bool get vibration => _vibration;
+
+  /// Zgoda na raporty awarii (ADR 0027); null = gracz jeszcze nie odpowiedział.
+  bool? get crashReports => _crashReports;
+
+  /// Po wycofaniu zgody: na telefonie zostały raporty do skasowania przy następnym starcie.
+  bool get crashCleanup => _crashCleanup;
 
   /// null, dopóki gracz nic nie wybrał.
   int? get avatar => _avatar;
@@ -54,6 +64,8 @@ class GameSettings extends ChangeNotifier {
     _prefs = await SharedPreferences.getInstance();
     _sound = _prefs!.getBool(_soundKey) ?? true;
     _vibration = _prefs!.getBool(_vibrationKey) ?? true;
+    _crashReports = _prefs!.getBool(_crashReportsKey);
+    _crashCleanup = _prefs!.getBool(_crashCleanupKey) ?? false;
     _avatar = _prefs!.getInt(_avatarKey);
     final emotes = _prefs!.getStringList(_emotesKey);
     _cosmetics = emotes == null
@@ -81,6 +93,18 @@ class GameSettings extends ChangeNotifier {
     _vibration = on;
     notifyListeners();
     await _prefs?.setBool(_vibrationKey, on);
+  }
+
+  Future<void> setCrashReports(bool on) async {
+    _crashReports = on;
+    notifyListeners();
+    await _prefs?.setBool(_crashReportsKey, on);
+  }
+
+  Future<void> setCrashCleanup(bool needed) async {
+    if (_crashCleanup == needed) return;
+    _crashCleanup = needed;
+    await _prefs?.setBool(_crashCleanupKey, needed);
   }
 
   /// null kasuje wybór (po usunięciu konta).

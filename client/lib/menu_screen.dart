@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'ads/ad_banner.dart';
+import 'crash/crash_place.dart';
+import 'crash/crash_reports.dart';
 import 'frenzy_training_screen.dart';
 import 'feedback/settings.dart';
 import 'game/frenzy.dart';
@@ -207,7 +209,7 @@ class _MenuScreenState extends State<MenuScreen> {
         if (!mounted || !ModalRoute.of(context)!.isCurrent) return;
       }
       if (!gameSettings.warmupDone) {
-        final choice = await _open(_botMatch(mode, 'easy', quick: true));
+        final choice = await _open(CrashPlace(CrashScreen.training, mode), _botMatch(mode, 'easy', quick: true));
         if (choice != AfterMatch.next || !mounted) return;
       }
       await _onlineMatch(mode);
@@ -229,7 +231,7 @@ class _MenuScreenState extends State<MenuScreen> {
       if (gameSettings.noteSeen(note)) continue;
       if (!await showTutorialNote(context, note) || !mounted) return;
     }
-    await _open(OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: mode));
+    await _open(CrashPlace(CrashScreen.online, mode), OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: mode));
   }
 
   Widget _botMatch(GameMode mode, String level, {bool quick = false}) => mode == GameMode.frenzy
@@ -248,13 +250,16 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   /// Po powrocie z innego ekranu punkty, energia i zaproszenia mogły się zmienić.
-  Future<AfterMatch?> _open(Widget screen) async {
-    final choice = await Navigator.push(context, MaterialPageRoute<AfterMatch>(builder: (_) => screen));
+  Future<AfterMatch?> _open(CrashPlace place, Widget screen) async {
+    final choice =
+        await Navigator.push(context, MaterialPageRoute<AfterMatch>(settings: place, builder: (_) => screen));
     if (!mounted) return choice;
     _loadPoints();
     _loadEnergy();
     _loadInvites();
     _veteranCheck = _checkVeteran();
+    // Po „Next match” od razu rusza następny mecz, więc pytanie o raporty awarii czeka na powrót z niego.
+    if (choice != AfterMatch.next) unawaited(crashReports.askIfDue());
     return choice;
   }
 
@@ -267,12 +272,12 @@ class _MenuScreenState extends State<MenuScreen> {
                 _TopBar(
                   points: _points,
                   mode: _mode,
-                  onRanking: () => _open(RankingScreen(source: _current().$1, mode: _mode)),
+                  onRanking: () => _open(const CrashPlace(CrashScreen.ranking), RankingScreen(source: _current().$1, mode: _mode)),
                   avatar: _avatar,
-                  onAvatar: () => _open(ProfileScreen(
+                  onAvatar: () => _open(const CrashPlace(CrashScreen.profile), ProfileScreen(
                       source: _current().$2, cosmetics: _current().$5, googleToken: appGoogleToken)),
                   energy: _showEnergy ? EnergyBadge(energy: _energy, onTap: _openEnergy) : null,
-                  onSettings: () => _open(SettingsScreen(host: _host, profile: () => _current().$2)),
+                  onSettings: () => _open(const CrashPlace(CrashScreen.settings), SettingsScreen(host: _host, profile: () => _current().$2)),
                 ),
                 Expanded(
                   child: Center(
@@ -298,7 +303,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           InkButton(
                             label: 'Play vs bot',
                             seed: 23,
-                            onPressed: () => _open(_botMatch(_mode, _botLevel)),
+                            onPressed: () => _open(CrashPlace(CrashScreen.training, _mode), _botMatch(_mode, _botLevel)),
                           ),
                           const SizedBox(height: 14),
                           CircledChoice<String>(
@@ -313,14 +318,14 @@ class _MenuScreenState extends State<MenuScreen> {
                           InkButton(
                             label: _invites == 0 ? 'Groups' : 'Groups · $_invites new',
                             seed: 29,
-                            onPressed: () => _open(GroupsScreen(
+                            onPressed: () => _open(const CrashPlace(CrashScreen.groups), GroupsScreen(
                                 source: _current().$3, friends: _current().$6, mode: _mode, match: _tournamentMatch)),
                           ),
                           const SizedBox(height: 14),
                           InkButton(
                             label: 'Shop',
                             seed: 31,
-                            onPressed: () => _open(ShopScreen(profile: _current().$2, cosmetics: _current().$5)),
+                            onPressed: () => _open(const CrashPlace(CrashScreen.shop), ShopScreen(profile: _current().$2, cosmetics: _current().$5)),
                           ),
                         ],
                       ),

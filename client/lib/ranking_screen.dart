@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'crash/crash_place.dart';
 import 'hall_of_fame_screen.dart';
 import 'net/nakama_service.dart' show GameMode;
 import 'net/ranking.dart';
@@ -106,6 +107,7 @@ class _RankingScreenState extends State<RankingScreen> {
                   onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
+                          settings: const CrashPlace(CrashScreen.hallOfFame),
                           builder: (_) => HallOfFameScreen(source: widget.source, mode: _mode))),
                 ),
               ),

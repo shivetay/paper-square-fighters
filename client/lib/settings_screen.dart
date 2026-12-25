@@ -1,11 +1,11 @@
-// Ustawienia: dźwięk, wibracje, polityka i regulamin, zgoda na reklamy, licencje, usuwanie konta,
+// Ustawienia: dźwięk, wibracje, raporty awarii, polityka i regulamin, zgoda na reklamy, licencje, usuwanie konta,
 // a w buildzie debug także adres serwera.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'ads/game_ads.dart';
+import 'crash/crash_reports.dart';
 import 'feedback/settings.dart';
 import 'legal_links.dart';
 import 'net/account.dart';
@@ -28,20 +28,6 @@ class SettingsScreen extends StatelessWidget {
 
   /// Otwiera stronę w przeglądarce i mówi, czy się udało; w testach atrapa.
   final Future<bool> Function(Uri)? openLink;
-
-  Future<void> _open(BuildContext context, Uri uri) async {
-    var opened = false;
-    try {
-      opened = await (openLink ?? _browser)(uri);
-    } catch (e) {
-      if (kDebugMode) debugPrint('Link: ${e.runtimeType}');
-    }
-    if (!opened && context.mounted) {
-      await showNote(context, title: 'Could not open the page', message: 'Visit $uri in your browser.');
-    }
-  }
-
-  static Future<bool> _browser(Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
 
   /// Dwa potwierdzenia, potem usunięcie konta na serwerze i danych na urządzeniu.
   Future<void> _deleteAccount(BuildContext context) async {
@@ -130,6 +116,13 @@ class SettingsScreen extends StatelessWidget {
                         value: gameSettings.vibration,
                         onChanged: gameSettings.setVibration,
                       ),
+                      // Zgoda z ADR 0027; tylko tam, gdzie raporty w ogóle są.
+                      if (crashReports.available)
+                        _Toggle(
+                          label: 'Crash reports',
+                          value: gameSettings.crashReports ?? false,
+                          onChanged: crashReports.setAllowed,
+                        ),
                     ],
                   ),
                 ),
@@ -142,8 +135,8 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 24),
-                _Link(label: 'Privacy Policy', onPressed: () => _open(context, privacyPolicyUrl)),
-                _Link(label: 'Terms of Service', onPressed: () => _open(context, termsUrl)),
+                _Link(label: 'Privacy Policy', onPressed: () => openPage(context, privacyPolicyUrl, openLink: openLink)),
+                _Link(label: 'Terms of Service', onPressed: () => openPage(context, termsUrl, openLink: openLink)),
                 ListenableBuilder(
                   listenable: gameAds,
                   builder: (context, _) => gameAds.privacyOptions

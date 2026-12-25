@@ -83,6 +83,12 @@ Sprawdzenie na teście wewnętrznym (potrzebne dwa kolejne wydania z tym kodem):
 4. Zaktualizuj i sprawdź, że gra startuje bez blokady.
 5. Przy kolejnym wydaniu wróć do gry z tła w trakcie treningu: blokada ma się pokazać dopiero w menu.
 
+## Raporty awarii
+
+Wersja release wysyła je do projektu Firebase z `client/android/app/google-services.json`, za zgodą gracza
+([ADR 0027](adr/0027-raporty-awarii-i-statystyki.md)). Plik nie jest sekretem i leży w repozytorium, bez niego
+Android się nie zbuduje. Budowa release wysyła do Firebase także mapę nazw R8, więc potrzebuje internetu.
+
 ## Jednorazowa konfiguracja
 
 Robi ją właściciel. Nic z tego nie trafia do repozytorium.
