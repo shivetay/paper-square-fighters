@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'crash/crash_reports.dart';
 import 'feedback/game_feedback.dart';
 import 'feedback/settings.dart';
 import 'game/board.dart';
@@ -114,6 +115,7 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
             : MatchOutcome.draw;
     _outcome = outcome;
     gameSettings.countBotMatch();
+    crashReports.matchPlayed();
     gameFeedback.matchEnd(won: outcome == MatchOutcome.draw ? null : outcome == MatchOutcome.win);
     _ticker.stop();
     // Kartka z wynikiem chwilę po końcu, żeby było widać ostatni stan planszy.

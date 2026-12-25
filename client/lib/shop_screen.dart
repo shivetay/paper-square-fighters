@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'cosmetics_choice.dart';
+import 'crash/crash_place.dart';
 import 'feedback/settings.dart';
 import 'net/account.dart';
 import 'net/cosmetics.dart';
@@ -189,6 +190,7 @@ class _ShopScreenState extends State<ShopScreen> {
     final use = await Navigator.push(
         context,
         MaterialPageRoute<bool>(
+            settings: const CrashPlace(CrashScreen.themePreview),
             builder: (_) => ThemePreviewScreen(theme: t, owned: gameSettings.cosmetics.hasTheme(t))));
     if (use ?? false) await chooseTheme(widget.cosmetics, t);
   }

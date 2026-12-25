@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'crash/crash_place.dart';
 import 'feedback/game_feedback.dart';
 import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
@@ -145,7 +146,10 @@ class _TournamentScreenState extends State<TournamentScreen> {
     _away = true;
     gameFeedback.opponentFound();
     final mode = _all.current!.mode;
-    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => widget.match(matchId, mode)));
+    await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+            settings: CrashPlace(CrashScreen.online, mode), builder: (_) => widget.match(matchId, mode)));
     _away = false;
     if (mounted) await _send();
   }

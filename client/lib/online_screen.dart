@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'ads/ad_banner.dart';
+import 'crash/crash_place.dart';
+import 'crash/crash_reports.dart';
 import 'feedback/game_feedback.dart';
 import 'feedback/settings.dart';
 import 'game/board.dart';
@@ -239,6 +241,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
                   ? MatchOutcome.win
                   : MatchOutcome.loss;
           outcome = result;
+          crashReports.matchPlayed();
           gameFeedback.matchEnd(won: winner == null ? null : winner == net.userId);
           phase = 'end';
           moment = null;
@@ -283,6 +286,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       Navigator.pushReplacement(
           context,
           MaterialPageRoute<void>(
+              settings: CrashPlace(CrashScreen.online, widget.mode),
               builder: (_) => OnlineScreen(host: widget.host, avatar: widget.avatar, mode: widget.mode)));
     } else {
       Navigator.pop(context);

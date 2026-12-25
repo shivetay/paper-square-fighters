@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Mecz online i ranking. Bez tego wersja ze sklepu nie połączy się z serwerem. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Bez kopii zapasowej: klucz z Keystore nie przenosi się na nowy telefon, więc zapisany identyfikator
@@ -39,6 +40,21 @@
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${adMobAppId}" />
+        <!-- Raporty awarii tylko za zgodą (ADR 0027): Firebase nie startuje sam, robi to dopiero crash_reports.dart. -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
+        <meta-data
+            android:name="firebase_data_collection_default_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
+        <!-- Bez liczenia sesji: wysyłamy awarie, nie to, kiedy gracz gra. -->
+        <meta-data
+            android:name="firebase_sessions_enabled"
+            android:value="false" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

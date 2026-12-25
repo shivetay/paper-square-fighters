@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'ads/game_ads.dart';
+import 'crash/crash_place.dart';
+import 'crash/crash_reports.dart';
 import 'feedback/game_feedback.dart';
 import 'feedback/settings.dart';
 import 'menu_gate.dart';
@@ -18,6 +20,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
   await gameSettings.load();
+  crashReports.start(); // za zgodą, w tle (ADR 0027)
   unawaited(gameFeedback.init()); // dźwięki ładują się w tle, menu nie czeka
   unawaited(gameAds.init()); // zgoda i reklamy też w tle (ADR 0016, ADR 0018)
   runApp(const PaperSquareFightersApp());
@@ -45,7 +48,7 @@ class PaperSquareFightersApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: gameThemeData(gameSettings.cosmetics.theme),
           themeAnimationStyle: AnimationStyle.noAnimation,
-          navigatorObservers: [menuGate],
+          navigatorObservers: [menuGate, crashPlace],
           home: home,
         ),
         child: const MenuScreen(),

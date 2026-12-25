@@ -16,6 +16,11 @@ a formularz zgody z [ADR 0018](0018-zgoda-na-reklamy.md) dotyczy tylko reklam.
 - **Raporty awarii:** Firebase Crashlytics w kliencie, także dla błędów Darta, które nie zamykają aplikacji.
 - **Zgoda:** gra pyta raz, a w ustawieniach jest przełącznik. Bez zgody Crashlytics nic nie wysyła.
 - **Treść raportu:** błąd, wersja gry, model telefonu, tryb i ekran. Bez nicku, ID konta i tokenów.
+- **Skąd:** tylko z wersji release na Androidzie. Debug, przeglądarka i iOS nie mają ani raportów, ani pytania.
+- **Kiedy gra pyta:** raz, w menu po pierwszym rozegranym meczu. Zamknięcie okna bez wyboru to odmowa.
+- **Przed zgodą Firebase nie startuje.** Raporty sprzed zgody i zostawione po jej wycofaniu są kasowane.
+- **Bez treści wyjątków:** raport ma typ błędu i stos, bo treść może zawierać adres z tokenem sesji.
+- **Bez liczenia sesji** (`firebase_sessions_enabled=false`): SDK nie wysyła osobnych zdarzeń o sesjach.
 - **Statystyki:** liczy je nasz serwer. Firebase Analytics nie dodajemy.
 - **Dane gracza:** przy koncie zapisujemy tylko dni aktywności. Znikają razem z kontem.
 - **Reszta to dzienne sumy** bez powiązania z graczem:
@@ -39,6 +44,12 @@ a formularz zgody z [ADR 0018](0018-zgoda-na-reklamy.md) dotyczy tylko reklam.
 ## Konsekwencje
 
 - Nowe zależności klienta: `firebase_core` i `firebase_crashlytics`. Projekt Firebase zakłada właściciel.
+- **BoM Firebase jest przypięty do 35.1.0** (`client/android/build.gradle.kts`). Crashlytics od 21.1.0 umie wysłać
+  na Androidzie 17+ zrzut pamięci, a w nim token sesji. Przed podniesieniem wersji trzeba sprawdzić, czy da się to
+  wyłączyć w aplikacji.
+- SDK dokłada do raportu własne dane: losowe identyfikatory instalacji i sesji oraz dane techniczne telefonu.
+- Bez liczenia sesji konsola nie pokaże odsetka graczy bez awarii.
+- Błędy sprzed startu Fluttera nie trafią do raportów, bo Firebase rusza dopiero z kodu Darta.
 - Crashlytics nie działa w przeglądarce, więc wersja webowa go pomija.
 - Serwer nie widzi treningu offline ani kliknięć w menu. Długości sesji na razie nie mierzymy, bo zna ją
   tylko w przybliżeniu.

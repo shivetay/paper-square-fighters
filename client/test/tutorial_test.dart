@@ -5,6 +5,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paper_square_fighters/crash/crash_place.dart';
+import 'package:paper_square_fighters/crash/crash_reports.dart';
 import 'package:paper_square_fighters/feedback/settings.dart';
 import 'package:paper_square_fighters/frenzy_training_screen.dart';
 import 'package:paper_square_fighters/game/board.dart';
@@ -27,6 +29,7 @@ import 'package:paper_square_fighters/ui/tutorial_note.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_cosmetics.dart';
+import 'fake_crash_sdk.dart';
 import 'fake_friends.dart';
 
 class _Ranking implements RankingSource {
@@ -71,6 +74,12 @@ Widget _menu({FutureOr<int> Function(GameMode mode)? points, int energy = 25}) {
       ),
     ),
   );
+}
+
+/// Ta wersja gry ma raporty awarii, więc po meczu pyta o zgodę (ADR 0027).
+void _withCrashReports() {
+  crashReports = CrashReports(FakeCrashSdk(), gameSettings, crashPlace, menuGate);
+  addTearDown(() => crashReports = CrashReports(null, gameSettings, crashPlace, menuGate));
 }
 
 Future<void> _warmup(int matches) async {
@@ -261,6 +270,7 @@ void main() {
     for (final mode in ['Moment', 'Frenzy']) {
       testWidgets('$mode: po 1. meczu znów bot, po 2. „You’re ready!” i ludzie', (tester) async {
         _phone(tester);
+        _withCrashReports();
         await tester.pumpWidget(_menu());
         await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel(mode));
@@ -283,6 +293,25 @@ void main() {
         await tester.pump();
         expect(find.byType(OnlineScreen), findsOneWidget);
         expect(form, isFalse);
+        expect(find.text('Send crash reports?'), findsNothing);
+        await _leave(tester);
+      });
+
+      testWidgets('$mode: po powrocie z pierwszego meczu menu pyta o raporty awarii', (tester) async {
+        _phone(tester);
+        _withCrashReports();
+        await tester.pumpWidget(_menu());
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel(mode));
+        await tester.pumpAndSettle();
+        await _press(tester, 'Play vs bot');
+        await _playToEnd(tester);
+        expect(find.text('Send crash reports?'), findsNothing);
+        await tester.tap(find.text('Menu'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('No, thanks'));
+        await tester.pumpAndSettle();
+        expect(gameSettings.crashReports, isFalse);
         await _leave(tester);
       });
     }

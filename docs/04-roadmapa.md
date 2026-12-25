@@ -13,7 +13,7 @@
 - Haptics, dźwięk, animacja zamalowywania i oceny. Dźwięk i wibracje są (syntetyczne efekty z `tools/sounds.py`, przełączniki w ustawieniach); docelowe dźwięki do podmiany.
 - **W toku: tryb Szał** (ciągłe tapowanie, ranking punktowy od etapu 2, [ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md), [ADR 0011](adr/0011-ranking-punktowy-roczny.md), wypełnianie kartki i szpica: [ADR 0020](adr/0020-szal-wypelnianie-i-szpica.md)): zasady i testy na serwerze, port Dart, prototyp, przełącznik „Moment / Szał” i ekran z licznikiem tapów/s w kliencie. Dźwięk Szału: krótki tik przy każdym tapie. Testy z graczami obejmują też Szał.
 - **Tryb Combo** ([ADR 0019](adr/0019-tryb-combo.md)): seria PERFECT z mnożnikiem, plansza A3 (19×26) tylko w tym trybie, tablica `combo_points`. Serwer, port Dart, prototyp i ekrany są gotowe; serwer wdrażamy przed aplikacją. Zostały testy z graczami i sprawdzenie na telefonie.
-- Raporty awarii w Crashlytics, za zgodą gracza, przed testami z graczami (#27, [ADR 0027](adr/0027-raporty-awarii-i-statystyki.md)).
+- Raporty awarii w Crashlytics, za zgodą gracza, przed testami z graczami: gotowe w kliencie, do sprawdzenia w wersji ze sklepu (#27, [ADR 0027](adr/0027-raporty-awarii-i-statystyki.md)).
 - **Test:** 5–10 osób gra po 10 meczów. Pytanie: chcesz jeszcze? Strojenie: tempo wzrostu, częstotliwość Momentów, progi ocen, siła, prędkość okręgu, tempo bota i dogrywka w Szale, mnożniki i limit serii w Combo.
 
 ## Etap 2. Online (2–3 tygodnie)

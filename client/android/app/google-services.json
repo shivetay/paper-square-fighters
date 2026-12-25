@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "57045877168",
+    "project_id": "paper-square-fighters",
+    "storage_bucket": "paper-square-fighters.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:57045877168:android:7d002008aae52ce75e5675",
+        "android_client_info": {
+          "package_name": "com.papersquare.paper_square_fighters"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "57045877168-7jlenjb2qpf63pcn7212k95becpt3u3o.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCyYShaVYXC7b4_0YCz9LGHQAxlXzt4ZFY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "57045877168-7jlenjb2qpf63pcn7212k95becpt3u3o.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:57045877168:android:44ed7b36831af3c75e5675",
+        "android_client_info": {
+          "package_name": "com.papersquare.paper_square_fighters.debug"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "57045877168-7jlenjb2qpf63pcn7212k95becpt3u3o.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCyYShaVYXC7b4_0YCz9LGHQAxlXzt4ZFY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "57045877168-7jlenjb2qpf63pcn7212k95becpt3u3o.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

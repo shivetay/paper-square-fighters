@@ -3,6 +3,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'crash/crash_place.dart';
 import 'group_screen.dart';
 import 'net/friends.dart';
 import 'net/groups.dart';
@@ -115,6 +116,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
   Future<void> _open(String id, [GroupDetails? group]) async {
     await Navigator.push(context,
         MaterialPageRoute<void>(
+            settings: const CrashPlace(CrashScreen.group),
             builder: (_) => 
                 GroupScreen(
                     source: widget.source, friends: widget.friends, id: id, initial: group, match: widget.match, mode: widget.mode)));
