@@ -37,3 +37,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0026 | [Znajomi i dodawanie ich do grup](0026-znajomi.md) | przyjęty | 2026-12-23 |
 | 0027 | [Raporty awarii w Crashlytics, statystyki z własnego serwera](0027-raporty-awarii-i-statystyki.md) | przyjęty | 2026-12-24 |
 | 0028 | [Samouczek: dwa pierwsze mecze z botem i karteczki](0028-samouczek-dwa-mecze-z-botem.md) | przyjęty | 2026-12-24 |
+| 0029 | [Wyzwanie przez link: pokój z kodem na 24 godziny](0029-wyzwanie-przez-link.md) | przyjęty | 2026-12-25 |

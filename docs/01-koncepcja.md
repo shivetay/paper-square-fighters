@@ -137,7 +137,7 @@ Kratka zabrana przeciwnikowi zmienia kolor od razu. Jeśli przez to fragment ter
 | Tryb | Opis | Ranking |
 |---|---|---|
 | Szybki mecz | Matchmaking z pierwszym wolnym rywalem; dwa pierwsze mecze nowego gracza są z botem ([Samouczek](#samouczek)). Przełącznik „Moment / Szał / Combo” w menu | Tak: roczna tablica punktów, osobna dla Momentu, Szału i Combo; numer 1 roku trafia do Hall of Fame ([ADR 0024](adr/0024-hall-of-fame.md)) ([ADR 0011](adr/0011-ranking-punktowy-roczny.md), [ADR 0019](adr/0019-tryb-combo.md)) |
-| Wyzwanie | Prywatny mecz przez link lub z listy znajomych | Nie (osobny bilans z każdym znajomym) |
+| Wyzwanie | Prywatny mecz przez link do pokoju ważnego 24 godziny ([ADR 0029](adr/0029-wyzwanie-przez-link.md)) lub z listy znajomych | Nie (osobny bilans z każdym znajomym) |
 | Trening | Bot o regulowanej precyzji, offline. Przełącznik „Moment / Szał / Combo” w menu | Nie |
 
 Gdy w kolejce nikogo nie ma przez 10 s, gracz dostaje bota o precyzji dopasowanej do jego poziomu (sposób doboru do ustalenia), wyraźnie oznaczonego jako bot. Mecze z botem nie wpływają na ranking.

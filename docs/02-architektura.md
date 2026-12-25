@@ -40,7 +40,7 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 3. **Tap ze znacznikiem czasu.** Klient wysyła `TAP {momentId, at}`, gdzie `at` to czas tapu w zegarze serwera (z dokładnością do ramki ekranu, mierzony w `onTapDown`).
 4. **Okno odbioru.** Serwer czeka na tapy do `perfectAt + 200 ms + 250 ms` (margines na transport), potem rozstrzyga i rozsyła `MOMENT_RESULT` (opcode 8).
 5. **Weryfikacja wiarygodności.** Serwer odrzuca `at`, które jest w przyszłości względem czasu odbioru (tolerancja 25 ms na błąd synchronizacji) albo starsze niż czas odbioru minus zmierzony RTT minus 150 ms. Taki tap liczy się jako PUDŁO. RTT mierzy serwer pingiem co sekundę (`PING` → `PONG`), mediana z 5 ostatnich próbek, najwyżej 300 ms. Tap liczy się tylko dla ogłoszonego, jeszcze nierozstrzygniętego Momentu. Od jednego gracza serwer przyjmuje najwyżej 8 wiadomości na sekundę po 128 bajtów (TAP w trybie Szał ma osobny limit 12/s, [ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)). Reguły: `server/src/tap.ts`.
-6. **Kto wchodzi do meczu.** Mecz z matchmakera wpuszcza tylko sparowanych graczy, a mecz z botem tylko swojego twórcę. Wyzwanie z linku wpuszcza każdego, kto zna identyfikator, dopóki jest wolne miejsce.
+6. **Kto wchodzi do meczu.** Mecz z matchmakera wpuszcza tylko sparowanych graczy, a mecz z botem tylko swojego twórcę. Wyzwanie z linku ma wpuszczać tylko dwóch graczy z pokoju ([ADR 0029](adr/0029-wyzwanie-przez-link.md)); obecne, nieużywane RPC `create_challenge` wpuszcza każdego, kto zna identyfikator, i zniknie.
 
 ### Opcodes
 
@@ -125,7 +125,9 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
   - `list_friends` → `{friends, received, sent}`, każde to `[{userId, nick, avatar}]`.
   - `update_friends` `{action: invite, nick}` albo `{action: accept | remove | block, userId}` → to samo co `list_friends`. Odmowa: `{error: invalid | not_found | self | already | limit | sent_limit | unavailable}`.
   - `add_group_friend` `{id, userId}` (każdy członek, tylko własny znajomy) → grupa jak `get_group`. Dodatkowe odmowy: `not_friend | friend_limit`.
-- **Wyzwanie przez link:** klient tworzy prywatny mecz (RPC `create_challenge`) i dostaje kod. Link `https://<domena>/c/<kod>` otwiera aplikację (App Links / Universal Links) albo sklep, jeśli gry nie ma.
+- **Wyzwanie przez link** ([ADR 0029](adr/0029-wyzwanie-przez-link.md), #23, jeszcze niezrobione): link `https://paperfighters.com/c/<kod>` prowadzi do pokoju ważnego 24 godziny. Otwiera aplikację (App Links, iOS później) albo stronę z kodem i linkiem do sklepu, jeśli gry nie ma.
+  - Ekran pokoju odpytuje serwer co 2 s, a obecność wygasa po 5 s. Serwer tworzy mecz dopiero, gdy obaj gracze są w pokoju; tak samo działa rewanż.
+  - Limit: jeden aktywny pokój i 10 nowych na godzinę na gracza. Nowe RPC pokoju zastąpią `create_challenge`, które dziś jest nieużywane.
 - Powiadomienie push do znajomego (Nakama notifications + FCM/APNs).
 - Bilans z każdym znajomym (np. „Ty 12 : 9 Marek”) zapisywany w storage Nakamy.
 
@@ -178,6 +180,6 @@ Logika planszy i Momentu istnieje w dwóch językach (TS na serwerze, Dart w kli
 | Apple Developer Program | 99 USD / rok |
 | Google Play Console | 25 USD jednorazowo |
 | VPS pod Nakamę: Hostinger KVM 2 (2 vCPU, 8 GB) | ok. 876 zł / rok przy odnowieniu ([ADR 0001](adr/0001-hosting-hostinger-vps.md)) |
-| Domena pod linki wyzwań | ok. 50 zł / rok |
+| Domena `paperfighters.com` (strona, serwer, linki wyzwań) | ok. 50 zł / rok |
 
 Szacunek, nie pomiar: jedna instancja Nakamy na KVM 2 obsłuży kilka setek równoczesnych meczów 1v1 przy 10 Hz (ok. 500–1000 graczy online). Do potwierdzenia testem obciążeniowym przed wydaniem ([ADR 0001](adr/0001-hosting-hostinger-vps.md)).

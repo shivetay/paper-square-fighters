@@ -29,7 +29,8 @@
 
 - Grupy graczy ([ADR 0014](adr/0014-grupy-graczy.md)): zakładanie, wejście kodem i członkowie (#79, zrobione), ranking grupy (#81, zrobione), turniej w grupie (#84, zrobione, [ADR 0015](adr/0015-turniej-w-grupie.md)), wyzwania w grupie (#80).
 - Lista znajomych, zaproszenia po nicku i dodawanie do grup (#22, zrobione, [ADR 0026](adr/0026-znajomi.md)).
-- Wyzwanie przez link (deep links), push.
+- Wyzwanie przez link (#23, [ADR 0029](adr/0029-wyzwanie-przez-link.md)): pokój z kodem na 24 godziny, najpierw Android.
+- Push o wyzwaniu (#24).
 - Bilans z każdym znajomym.
 
 ## Etap 4. Beta zamknięta (2–4 tygodnie)
@@ -49,12 +50,12 @@
 
 - Sklep kosmetyków, „Bez reklam”. Zakładka Shop powstaje wcześniej, bez płatności ([ADR 0022](adr/0022-sklep-z-kosmetykami.md), [ADR 0023](adr/0023-plansze-i-style-rysowania.md)). Motywy gry (Notebook, Chalkboard, Wood, Brick wall) w zakładce Themes, zakupy dopiero po #34 ([ADR 0025](adr/0025-motywy-gry.md)). Awatary i emotki do motywów to następna zmiana.
 - Rankingi krajowe.
+- Przed wydaniem: sprawdzenie nazwy „Paper Square Fighters” w bazach EUIPO i UPRP ([ADR 0029](adr/0029-wyzwanie-przez-link.md)).
 - Mediacja reklam, karnet sezonowy.
 - Cztery miejsca na reklamy bez nagród powstały wcześniej i działają na Androidzie, iOS czeka ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
 
 ## Otwarte pytania
 
-- Ostateczna nazwa i domena pod linki wyzwań.
 - Tempo wzrostu i rytm Momentów na planszy A4 (13×18) — rozstrzygnie prototyp.
 - Czy Momenty mają mieć zmyłki (okrąg zwalnia) już w wersji 1.
 - Czy dodać tryb 2v2 w przyszłości (wymaga przemyślenia zasad).
