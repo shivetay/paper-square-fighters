@@ -1,8 +1,9 @@
 #!/bin/bash
 # Wdrożenie na VPS z tego komputera (Git Bash). Opis: deploy/README.md
-# Użycie: PSF_VPS=root@adres deploy/deploy.sh test|prod|caddy|site
+# Użycie: PSF_VPS=root@adres deploy/deploy.sh test|prod|caddy|site|backup|restore-test <klucz>
 set -euo pipefail
 : "${PSF_VPS:?ustaw PSF_VPS=root@adres}"
+key=${2:+$(realpath "$2")} # tylko restore-test; ścieżka względem katalogu wywołania
 cd "$(dirname "$0")"
 # Na Windows klucz trzyma agent systemowy, którego ssh z Git Bash nie widzi.
 win_ssh=/c/Windows/System32/OpenSSH/ssh.exe
@@ -42,7 +43,26 @@ case "${1:-}" in
       mv new current
       rm -rf old'
     exit ;;
-  *) echo "Użycie: deploy.sh test|prod|caddy|site" >&2; exit 2 ;;
+  backup)
+    # Nocna kopia produkcji; na koniec od razu robi pierwszą. Niczego nie restartuje.
+    tar cf - -C backup backup.sh restore-test.sh psf-backup.service psf-backup.timer | ssh "$PSF_VPS" 'set -e
+      cd /opt/paper-square-fighters
+      [ -s backup.env ] || { echo "Najpierw utwórz /opt/paper-square-fighters/backup.env (deploy/README.md)" >&2; exit 1; }
+      chmod 600 backup.env
+      tar xf - --no-same-owner
+      mv psf-backup.service psf-backup.timer /etc/systemd/system/
+      apt-get update -q </dev/null
+      DEBIAN_FRONTEND=noninteractive apt-get install -yq age rclone </dev/null
+      systemctl daemon-reload
+      systemctl enable --now psf-backup.timer
+      systemctl start psf-backup.service || { journalctl -u psf-backup -n 30 --no-pager; exit 1; }
+      journalctl -u psf-backup -n 5 --no-pager'
+    exit ;;
+  restore-test)
+    [ -s "$key" ] || { echo "Podaj plik z kluczem prywatnym age" >&2; exit 2; }
+    ssh "$PSF_VPS" 'bash /opt/paper-square-fighters/restore-test.sh' <"$key"
+    exit ;;
+  *) echo "Użycie: deploy.sh test|prod|caddy|site|backup|restore-test <klucz>" >&2; exit 2 ;;
 esac
 
 (cd ../server && npm run build)

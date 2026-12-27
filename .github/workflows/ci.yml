@@ -27,6 +27,17 @@ jobs:
       - name: Wersja zgodna w pubspec.yaml i CHANGELOG.md
         run: python3 tools/version.py check
 
+  backup:
+    name: Kopie zapasowe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -yq age rclone
+      - run: shellcheck -x -e SC1091 deploy/backup/*.sh
+      - name: Kopia i odtworzenie na prawdziwej bazie
+        run: sudo bash deploy/backup/test.sh
+
   server:
     name: Serwer (Nakama, TypeScript)
     runs-on: ubuntu-24.04
