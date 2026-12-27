@@ -22,6 +22,15 @@ class Op {
   static const pong = 10;
   static const ready = 11; // „Gotowy!” przed meczem z matchmakera; serwer odsyła {ready: userId[]}
   static const emote = 12; // {emote}: od gracza do serwera, od serwera tylko do rywala
+  static const snapshot = 13; // pełny stan meczu po powrocie (ADR 0031)
+  static const rival = 14; // {away}: rywal stracił połączenie albo wrócił
+}
+
+/// Połączenie z trwającym meczem (ADR 0031).
+enum MatchLink {
+  online,
+  reconnecting, // cisza z serwera: aplikacja sama próbuje wrócić
+  lost, // nie udało się wrócić na czas albo mecz już się skończył
 }
 
 /// Tryb gry: wartość `mode` w kolejce matchmakera i w RPC (ADR 0009, 0019).
@@ -61,10 +70,23 @@ class NakamaService {
     return [for (var i = 0; i < 16; i++) rng.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
   }
 
-  late final NakamaBaseClient _client;
-  late final NakamaWebsocketClient _socket;
-  late final Session session;
+  /// Serwer wysyła PING co sekundę, więc taka cisza to zerwane połączenie.
+  static const _silence = Duration(milliseconds: 2500);
+
+  /// Tyle ciszy znosi serwer (RETURN_S w match.ts); próba zaczęta później jest ostatnia.
+  static const _returnLimit = Duration(seconds: 10);
+  static const _stepTimeout = Duration(seconds: 3);
+
+  late final String _device;
+  late NakamaWebsocketClient _socket;
+  late Session session;
   String? matchId;
+
+  final _links = StreamController<MatchLink>.broadcast();
+  Stream<MatchLink> get links => _links.stream;
+  Timer? _watch; // działa w trakcie meczu, poza powrotem
+  bool _reconnecting = false;
+  DateTime _lastPing = DateTime.now();
 
   /// Przesunięcie zegara: czas serwera = czas lokalny + offset.
   int clockOffsetMs = 0;
@@ -72,30 +94,114 @@ class NakamaService {
   final _messages = StreamController<MatchMessage>.broadcast();
   Stream<MatchMessage> get messages => _messages.stream;
   final List<_SyncSample> _sync = [];
-  final List<StreamSubscription<dynamic>> _subs = [];
+  StreamSubscription<MatchData>? _data;
 
   String get userId => session.userId;
   int get serverNow => DateTime.now().millisecondsSinceEpoch + clockOffsetMs;
 
   Future<void> connect() async {
+    final client = ServerEndpoint(host).client();
+    _device = await _deviceId();
+    session = await client.authenticateDevice(deviceId: _device, create: true);
+    _openSocket();
+  }
+
+  void _openSocket() {
     final server = ServerEndpoint(host);
-    _client = server.client();
-    session = await _client.authenticateDevice(deviceId: await _deviceId(), create: true);
-    _socket = NakamaWebsocketClient.init(
-      // Osobne gniazdo na każdy mecz: biblioteka trzyma gniazda pod kluczem i oddaje istniejące.
-      key: 'match-${DateTime.now().microsecondsSinceEpoch}',
-      host: host,
-      port: server.httpPort,
-      ssl: server.ssl,
-      token: session.token,
-    );
-    _subs.add(_socket.onMatchData.listen((d) {
+    final zone = Zone.current;
+    late final NakamaWebsocketClient socket;
+    void closed() => zone.run(() {
+          if (identical(socket, _socket)) _reconnect();
+        });
+    // Nieudane połączenie zgłasza też błąd, którego biblioteka nie pozwala obsłużyć; bez strefy byłby to raport awarii.
+    socket = runZonedGuarded(
+      () => NakamaWebsocketClient.init(
+        // Osobne gniazdo na każde połączenie: biblioteka trzyma gniazda pod kluczem i oddaje istniejące.
+        key: 'match-${DateTime.now().microsecondsSinceEpoch}',
+        host: host,
+        port: server.httpPort,
+        ssl: server.ssl,
+        token: session.token,
+        onDone: closed,
+        onError: (_) => closed(),
+      ),
+      (_, __) {},
+    )!;
+    _socket = socket;
+    _data = socket.onMatchData.listen((d) {
       if (d.matchId != matchId) return;
       final body = jsonDecode(utf8.decode(d.data ?? const [])) as Map<String, dynamic>;
       if (d.opCode == Op.sync) return _onSync(body);
-      if (d.opCode == Op.ping) return _send(Op.pong, {'s': body['s']});
+      if (d.opCode == Op.ping) {
+        _lastPing = DateTime.now();
+        return _send(Op.pong, {'s': body['s']});
+      }
+      // Koniec meczu: dalsza cisza jest w porządku.
+      if (d.opCode == Op.result || (d.opCode == Op.phase && body['phase'] == 'dropped')) _stopWatch();
       _messages.add(MatchMessage(d.opCode, body));
-    }));
+    });
+  }
+
+  /// Pilnuje ciszy od PING, bo ten idzie tylko do bieżącej sesji gracza: gdy go nie ma, serwer uważa gracza
+  /// za nieobecnego, nawet jeśli dochodzą inne wiadomości meczu.
+  void _startWatch() {
+    _stopWatch();
+    _lastPing = DateTime.now();
+    _watch = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (DateTime.now().difference(_lastPing) >= _silence) _reconnect();
+    });
+  }
+
+  void _stopWatch() {
+    _watch?.cancel();
+    _watch = null;
+  }
+
+  /// Wraca do meczu nowym gniazdem. Bez `leaveMatch` na starym: to byłby walkower.
+  Future<void> _reconnect() async {
+    final id = matchId;
+    if (id == null || _watch == null) return;
+    _stopWatch();
+    _reconnecting = true;
+    _links.add(MatchLink.reconnecting);
+    for (var last = false; !last;) {
+      // Po powrocie aplikacji z tła limit mógł już minąć: i tak jest jeszcze jedna próba.
+      last = DateTime.now().difference(_lastPing) >= _returnLimit;
+      final joined = await _tryReturn(id);
+      if (matchId != id) return; // gracz wyszedł w trakcie
+      if (joined == true) {
+        _reconnecting = false;
+        _startWatch();
+        _links.add(MatchLink.online);
+        unawaited(syncClock());
+        return;
+      }
+      if (joined == false) break;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (matchId != id) return;
+    }
+    matchId = null;
+    _links.add(MatchLink.lost);
+  }
+
+  /// Jedna próba powrotu: true = w meczu, false = serwer odmówił (mecz się skończył), null = brak połączenia.
+  Future<bool?> _tryReturn(String id) async {
+    _dropSocket();
+    try {
+      // Token żyje krócej niż mecz z kolejką, a klient API może trzymać martwe połączenie, stąd nowe logowanie.
+      session = await ServerEndpoint(host).freshClient().authenticateDevice(deviceId: _device, create: false).timeout(_stepTimeout);
+      if (matchId != id) return null;
+      _openSocket();
+      return (await _socket.joinMatch(id).timeout(_stepTimeout)).matchId.isNotEmpty;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Odpina gniazdo i zamyka je w tle: martwe zamyka się kilka sekund.
+  void _dropSocket() {
+    _data?.cancel();
+    _socket.close().ignore();
   }
 
   /// Szybki mecz: kolejka trybu [mode], a bez przeciwnika po [wait] mecz z botem na serwerze.
@@ -147,6 +253,7 @@ class NakamaService {
       matchId = null;
       throw StateError('server refused to join the match');
     }
+    _startWatch();
     await syncClock();
   }
 
@@ -186,21 +293,24 @@ class NakamaService {
 
   void _send(int op, Map<String, dynamic> body) {
     final id = matchId;
-    if (id == null) return;
+    if (id == null || _reconnecting) return; // zaległe tapy przepadają, serwer i tak by je odrzucił
     _socket.sendMatchData(matchId: id, opCode: op, data: utf8.encode(jsonEncode(body)));
   }
 
+  /// Celowe wyjście: w trakcie meczu to od razu walkower.
   Future<void> leave() async {
     final id = matchId;
     matchId = null;
-    if (id != null) await _socket.leaveMatch(id);
+    _stopWatch();
+    // Na martwym gnieździe odpowiedź nigdy nie przyjdzie.
+    if (id != null) await _socket.leaveMatch(id).timeout(const Duration(seconds: 2), onTimeout: () {});
   }
 
   Future<void> close() async {
-    for (final s in _subs) {
-      await s.cancel();
-    }
-    await _socket.close();
+    matchId = null;
+    _stopWatch();
+    _dropSocket();
+    await _links.close();
     await _messages.close();
   }
 }

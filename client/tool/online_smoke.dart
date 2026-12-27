@@ -13,6 +13,8 @@
 // Ranking (ADR 0011): mecz z matchmakera daje zwycięzcy 3 punkty w RESULT, mecz z botem nie daje punktów.
 // Energia (ADR 0017): rozegrany mecz z człowiekiem kosztuje 1, mecz przepadnięty przed startem nic.
 // Nowe konto nie może samo zapisać sobie energii w storage.
+// Powrót do meczu (ADR 0031): gracz za proxy TCP traci ruch na 4 s, potem całe połączenie, i za każdym razem wraca
+// sam na tę samą planszę co rywal. Zamrożony na stałe przegrywa walkowerem po ok. 10 s, a celowe wyjście od razu.
 // Wymaga działającego serwera (server/run-local.ps1). Użycie: dart run tool/online_smoke.dart [host]
 // Serwer z internetu wymaga klucza: dart run -DNAKAMA_SERVER_KEY=... tool/online_smoke.dart <host>
 
@@ -29,6 +31,11 @@ import 'package:paper_square_fighters/net/ranking.dart';
 
 Future<void> main(List<String> args) async {
   final host = args.isNotEmpty ? args.first : '127.0.0.1';
+  // Gracz powrotu łączy się już teraz: do swojego meczu dojdzie z tokenem starszym niż 60 s, czyli wygasłym.
+  final proxy = host == '127.0.0.1' ? await _Proxy.start(host) : null;
+  final returning = proxy == null ? null : _Player('wracający', NakamaService(_Proxy.host), 0);
+  await returning?.net.connect();
+  final connectedAt = DateTime.now();
   final device = NakamaService.newDeviceId();
   final players = [_Player('precyzyjny', NakamaService(host, deviceId: () async => device), 0), _Player('oszust', NakamaService(host), 400, backdate: true)];
   for (final p in players) {
@@ -81,6 +88,14 @@ Future<void> main(List<String> args) async {
   await _frenzyBotScenario(host);
   await _comboScenario(host);
   await _comboBotScenario(host);
+  if (proxy == null) {
+    stdout.writeln('powrót do meczu: tylko na serwerze lokalnym, pominięte');
+  } else {
+    stdout.writeln('token gracza powrotu ma ${DateTime.now().difference(connectedAt).inSeconds} s');
+    await _returnScenario(host, proxy, returning!);
+    await _frozenScenario(host, proxy);
+    await _leaveScenario(host);
+  }
   stdout.writeln('OK');
   exit(0);
 }
@@ -244,6 +259,147 @@ Future<void> _comboBotScenario(String host) async {
   await p.net.close();
 }
 
+/// Zamrożenie ruchu na 4 s, a potem zerwanie połączenia: gracz wraca sam i dogrywa mecz.
+Future<void> _returnScenario(String host, _Proxy proxy, _Player back) async {
+  final rival = _Player('rywal', NakamaService(host), 60);
+  await rival.net.connect();
+  await _startFight([back, rival]);
+  final token = back.net.session.token;
+
+  await Future<void>.delayed(const Duration(seconds: 2));
+  proxy.freeze();
+  await Future<void>.delayed(const Duration(seconds: 4));
+  if (back.links.join(',') != 'reconnecting') _fail('po 4 s ciszy: ${back.links}');
+  proxy.resume();
+  await _until(() => back.links.length == 2 && back.snapshots.length == 1, 'gracz nie wrócił po odmrożeniu');
+  if (back.net.session.token == token) _fail('powrót ze starym tokenem');
+  await _until(() => rival.rivalAway.length == 2, 'rywal nie dowiedział się o powrocie');
+  stdout.writeln('powrót po 4 s bez ruchu: ${back.links}, rywal widzi ${rival.rivalAway}: OK');
+
+  if (back.result.isCompleted) _fail('mecz skończył się przed zerwaniem połączenia');
+  final cutAt = DateTime.now();
+  proxy.cut();
+  await _until(() => back.links.length == 4 && back.snapshots.length == 2, 'gracz nie wrócił po zerwaniu');
+  stdout.writeln('powrót po zerwaniu połączenia w ${DateTime.now().difference(cutAt).inMilliseconds} ms: OK');
+
+  final results = await Future.wait([back, rival].map((p) => p.result.future)).timeout(const Duration(seconds: 60));
+  if (results.first['reason'] == 'forfeit') _fail('zerwane połączenie dało walkower mimo powrotu');
+  if (back.cells.join() != rival.cells.join()) _fail('wracający ma inną planszę niż rywal');
+  if (back.links.length != 4) _fail('zbędne próby powrotu: ${back.links}');
+  stdout.writeln('po powrocie obaj mają tę samą planszę (${results.first['reason']}): OK');
+  await back.net.close();
+  await rival.net.close();
+}
+
+/// Gracz bez ruchu do końca: rywal wygrywa walkowerem po ok. 10 s, a gracz dowiaduje się, że stracił mecz.
+Future<void> _frozenScenario(String host, _Proxy proxy) async {
+  final gone = _Player('zamrożony', NakamaService(_Proxy.host), 0);
+  final rival = _Player('rywal', NakamaService(host), 0);
+  await gone.net.connect();
+  await rival.net.connect();
+  await _startFight([gone, rival]);
+  final at = DateTime.now();
+  proxy.freeze();
+  final result = await rival.result.future.timeout(const Duration(seconds: 20));
+  final after = DateTime.now().difference(at).inMilliseconds;
+  if (result['reason'] != 'forfeit' || result['winner'] != rival.net.userId) _fail('zamrożony gracz nie przegrał walkowerem: $result');
+  if (after < 8500 || after > 11500) _fail('walkower po $after ms zamiast ok. 10 s');
+  await _until(() => gone.links.join(',') == 'reconnecting,lost', 'gracz nie dowiedział się, że stracił mecz: ${gone.links}');
+  proxy.resume();
+  stdout.writeln('bez powrotu: walkower po $after ms: OK');
+  await gone.net.close();
+  await rival.net.close();
+}
+
+/// Celowe wyjście w trakcie walki.
+Future<void> _leaveScenario(String host) async {
+  final players = [_Player('wychodzący', NakamaService(host), 0), _Player('rywal', NakamaService(host), 0)];
+  for (final p in players) {
+    await p.net.connect();
+  }
+  await _startFight(players);
+  final at = DateTime.now();
+  await players[0].net.leave();
+  final result = await players[1].result.future.timeout(const Duration(seconds: 20));
+  final after = DateTime.now().difference(at).inMilliseconds;
+  if (result['reason'] != 'forfeit' || result['winner'] != players[1].net.userId) _fail('wyjście nie dało walkowera: $result');
+  if (after > 1000) _fail('walkower po celowym wyjściu dopiero po $after ms');
+  stdout.writeln('celowe wyjście: walkower po $after ms: OK');
+  for (final p in players) {
+    await p.net.close();
+  }
+}
+
+Future<void> _startFight(List<_Player> players) async {
+  for (final p in players) {
+    p.listen();
+  }
+  final vsBot = await Future.wait(players.map((p) => p.net.findMatch()));
+  if (vsBot.any((b) => b)) _fail('matchmaker nie sparował graczy');
+  await _until(() => players.every((p) => p.sawFight), 'walka się nie zaczęła');
+}
+
+Future<void> _until(bool Function() ready, String problem) async {
+  for (var i = 0; i < 150; i++) {
+    if (ready()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  _fail(problem);
+}
+
+/// Przekazuje porty Nakamy z drugiego adresu lokalnego. Zamrożenie zatrzymuje ruch bez zamykania połączeń,
+/// jak telefon bez zasięgu.
+class _Proxy {
+  static const host = '127.0.0.2';
+
+  final _sockets = <Socket>{};
+  final _flows = <StreamSubscription<void>>{};
+  bool _frozen = false;
+
+  static Future<_Proxy> start(String target) async {
+    final proxy = _Proxy();
+    for (final port in [7349, 7350]) {
+      (await ServerSocket.bind(host, port)).listen((client) async {
+        final server = await Socket.connect(target, port);
+        proxy
+          .._pipe(client, server)
+          .._pipe(server, client);
+      });
+    }
+    return proxy;
+  }
+
+  void _pipe(Socket from, Socket to) {
+    _sockets.add(from);
+    from.done.ignore();
+    final flow = from.listen(to.add, onError: (_) => to.destroy(), onDone: to.destroy);
+    _flows.add(flow);
+    if (_frozen) flow.pause();
+  }
+
+  void freeze() {
+    _frozen = true;
+    for (final f in _flows) {
+      f.pause();
+    }
+  }
+
+  void resume() {
+    _frozen = false;
+    for (final f in _flows) {
+      f.resume();
+    }
+  }
+
+  void cut() {
+    for (final s in _sockets) {
+      s.destroy();
+    }
+    _sockets.clear();
+    _flows.clear();
+  }
+}
+
 class _FrenzyPlayer {
   _FrenzyPlayer(this.name, this.net, {required this.every, required this.n});
 
@@ -301,6 +457,10 @@ class _Player {
   Map<String, dynamic> avatars = {};
   Map<String, dynamic> pens = {};
   bool sawFight = false;
+  final links = <String>[]; // przerwy i powroty tego gracza
+  final snapshots = <Map<String, dynamic>>[];
+  final rivalAway = <bool>[];
+  final cells = List.filled(13 * 18, 0)..[17 * 13 + 6] = 1..[6] = 2; // plansza Momentu złożona z wiadomości serwera
   final dropped = Completer<Map<String, dynamic>>();
   int side = 0;
   final log = <String>[];
@@ -309,10 +469,28 @@ class _Player {
   int maxY = 0;
   final result = Completer<Map<String, dynamic>>();
 
+  void _tapIn(Map<String, dynamic> b) {
+    // Tap w zegarze serwera dokładnie w idealnej chwili (+ spóźnienie), przeliczony na czas lokalny.
+    final perfectAt = (b['perfectAt'] as num).toInt();
+    final delay = perfectAt + lateMs - net.serverNow;
+    final id = (b['id'] as num).toInt();
+    Timer(Duration(milliseconds: delay), () {
+      final local = backdate ? perfectAt - net.clockOffsetMs : DateTime.now().millisecondsSinceEpoch;
+      net.tap(id, local);
+    });
+  }
+
   void listen() {
+    net.links.listen((l) => links.add(l.name));
     net.messages.listen((m) {
       final b = m.body;
       switch (m.op) {
+        case Op.snapshot:
+          snapshots.add(b);
+          cells.setAll(0, (b['cells'] as String).split('').map(int.parse));
+          if (b['moment'] case final Map<String, dynamic> open when open['tapped'] == false) _tapIn(open);
+        case Op.rival:
+          rivalAway.add(b['away'] as bool);
         case Op.phase:
           final sides = b['sides'] as Map<String, dynamic>? ?? {};
           if (sides[net.userId] != null) side = (sides[net.userId] as num).toInt();
@@ -329,14 +507,7 @@ class _Player {
         case Op.emote:
           received.add(b['emote'] as String);
         case Op.moment:
-          // Tap w zegarze serwera dokładnie w idealnej chwili (+ spóźnienie), przeliczony na czas lokalny.
-          final perfectAt = (b['perfectAt'] as num).toInt();
-          final delay = perfectAt + lateMs - net.serverNow;
-          final id = (b['id'] as num).toInt();
-          Timer(Duration(milliseconds: delay), () {
-            final local = backdate ? perfectAt - net.clockOffsetMs : DateTime.now().millisecondsSinceEpoch;
-            net.tap(id, local);
-          });
+          _tapIn(b);
         case Op.momentResult:
           final key = side == 1 ? 'A' : 'B';
           log.add('${b['grades'][key]} ${b['offsets'][key]}ms');
@@ -345,8 +516,10 @@ class _Player {
           }
         case Op.stateDelta:
           for (final c in (b['changes'] as List).cast<List<dynamic>>()) {
-            maxX = max(maxX, (c[0] as num).toInt());
-            maxY = max(maxY, (c[1] as num).toInt());
+            final (x, y) = ((c[0] as num).toInt(), (c[1] as num).toInt());
+            maxX = max(maxX, x);
+            maxY = max(maxY, y);
+            if (x < 13 && y < 18) cells[y * 13 + x] = (c[2] as num).toInt();
           }
         case Op.result:
           if (!result.isCompleted) result.complete(b);
