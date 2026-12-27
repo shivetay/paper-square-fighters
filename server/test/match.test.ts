@@ -773,8 +773,9 @@ test('błąd odczytu kosmetyków nie zatrzymuje meczu', () => {
 
 /** Ten sam gracz po ponownym połączeniu: nowa sesja Nakamy. */
 const again = (p: nkruntime.Presence) => ({ ...p, sessionId: `${p.sessionId}-2` }) as nkruntime.Presence;
-const left = (p: nkruntime.Presence) => ({ ...p, reason: 3 }) as nkruntime.Presence; // LeaveMatch
-const cut = (p: nkruntime.Presence) => ({ ...p, reason: 4 }) as nkruntime.Presence; // zerwane gniazdo
+// Nakama 3.43 podaje `reason` jako obiekt opakowujący liczbę, nie jako liczbę.
+const left = (p: nkruntime.Presence) => ({ ...p, reason: Object(3) }) as nkruntime.Presence; // LeaveMatch
+const cut = (p: nkruntime.Presence) => ({ ...p, reason: Object(4) }) as nkruntime.Presence; // zerwane gniazdo
 const only = (m: ReturnType<typeof setup>, op: number) => m.sent.filter((s) => s.op === op);
 const result = (m: ReturnType<typeof setup>) => only(m, OP.RESULT)[0]?.body;
 

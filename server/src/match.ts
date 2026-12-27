@@ -256,7 +256,8 @@ export function matchLeave(_ctx: Ctx, _logger: Log, _nk: Nk, _d: Disp, tick: num
     const slot = currentSlot(state, p);
     if (!slot) continue;
     slot.disconnectedAtTick = tick;
-    if (p.reason === REASON_LEAVE && started(state)) slot.left = true;
+    // Number: Nakama podaje `reason` jako obiekt opakowujący liczbę, więc samo === nigdy nie pasuje.
+    if (Number(p.reason) === REASON_LEAVE && started(state)) slot.left = true;
   }
   return { state };
 }
