@@ -23,6 +23,7 @@ sql() { docker compose exec -T postgres psql -U postgres -d nakama -v ON_ERROR_S
 sql "INSERT INTO users (id, username) VALUES (gen_random_uuid(), 'backup_test')"
 
 mkdir store
+copies() { find store -type f | wc -l; }
 touch ping
 age-keygen -o key.txt 2>/dev/null
 age-keygen -o other.txt 2>/dev/null
@@ -35,7 +36,7 @@ V
 
 if bash restore-test.sh <key.txt; then fail "pusty magazyn powinien dać błąd"; fi
 bash backup.sh
-[ "$(ls store | wc -l)" = 1 ] || fail "w magazynie powinna być jedna kopia"
+[ "$(copies)" = 1 ] || fail "w magazynie powinna być jedna kopia"
 if grep -qaE 'backup_test|SERVER_KEY' store/*; then fail "kopia nie jest zaszyfrowana"; fi
 [ ! -e .backup-tmp ] || fail "zostały jawne dane po kopii"
 
@@ -52,5 +53,5 @@ mv store/* store/psf-prod-20200101T030000Z.tar.age
 if bash restore-test.sh <key.txt; then fail "stara kopia powinna dać błąd"; fi
 docker compose stop postgres
 if bash backup.sh; then fail "kopia bez działającej bazy powinna dać błąd"; fi
-[ "$(ls store | wc -l)" = 1 ] || fail "nieudana kopia trafiła do magazynu"
+[ "$(copies)" = 1 ] || fail "nieudana kopia trafiła do magazynu"
 echo "TEST: OK"
