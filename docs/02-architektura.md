@@ -58,6 +58,8 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 | 10 `PONG` | klient → serwer | `{s}` odesłane od razu |
 | 11 `READY` | klient ↔ serwer | klient bez treści: „Gotowy!” (raz, tylko w fazie `ready`); serwer `{ready: userId[]}` |
 | 12 `EMOTE` | klient → serwer → rywal | `{emote}`: nazwa z gotowej listy, od startu odliczania. Serwer przekazuje tylko darmowe i posiadane, najwyżej 3 w 10 s (z zapasem 0,5 s na sieć); reszta po cichu przepada ([ADR 0022](adr/0022-sklep-z-kosmetykami.md)) |
+| 13 `SNAPSHOT` | serwer → wracający gracz | pola `PHASE` oraz `{leftMs, cells, scores, moment, rivalAway, combo?}`: pełny stan meczu. `cells` to cyfra na kratkę (0 pusta, 1 = A, 2 = B), rzędami od góry; `moment` to trwający Moment jak w opcode 7 z polem `tapped` albo `null` ([ADR 0031](adr/0031-powrot-do-meczu.md)) |
+| 14 `RIVAL` | serwer → rywal | `{away}`: przeciwnik stracił połączenie albo wrócił ([ADR 0031](adr/0031-powrot-do-meczu.md)) |
 
 ### Potwierdzenie gotowości
 
@@ -68,8 +70,13 @@ w 10 s, mecz przepada bez wyniku i walkowera (`PHASE dropped`). Do kolejki wraca
 
 ### Rozłączenie
 
-- Do 5 s przerwy: mecz trwa, Momenty rozłączonego liczą się jako PUDŁO.
-- Powyżej 5 s lub opuszczenie meczu: walkower dla przeciwnika.
+Zasady od startu odliczania ([ADR 0031](adr/0031-powrot-do-meczu.md)):
+
+- Serwer liczy ciszę od ostatniej wiadomości z bieżącej sesji gracza (`PONG` przychodzi co sekundę), nie od `matchLeave`, które przy braku zasięgu przychodzi po ok. 25 s.
+- Do 10 s ciszy mecz trwa: Momenty nieobecnego liczą się jako PUDŁO, a w Szale nie przybywa mu kratek.
+- Powyżej 10 s albo po celowym wyjściu (od razu): walkower dla przeciwnika. Gdy obaj zamilkli w tym samym ticku, remis.
+- Aplikacja po 2,5 s bez `PING` sama wraca nową sesją i dostaje `SNAPSHOT`. Wiadomości i `matchLeave` ze starej sesji serwer pomija.
+- Rywal dostaje `RIVAL` po 3 s ciszy albo od razu po zerwaniu połączenia, a potem po powrocie.
 
 ## Antycheat
 

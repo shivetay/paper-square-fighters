@@ -45,7 +45,7 @@ sprawdza.
 6. **Ranking zmienia tylko serwer.** Tablice punktów (`moment_points`, `frenzy_points`, [ADR 0011](../../../docs/adr/0011-ranking-punktowy-roczny.md))
    aktualizuje serwer w `finish`, raz na mecz. Mecze z botem i prywatne (wyzwania) nie wpływają
    na ranking; flaga `private` i `botSigmaMs` są ustawiane przez serwer przy tworzeniu meczu,
-   nie przez klienta. Walkower liczy serwer z rozłączenia, nie z wiadomości klienta.
+   nie przez klienta. Walkower liczy serwer z ciszy gracza albo wyjścia z meczu, nie z wiadomości klienta.
 7. **Statystyka zamiast natychmiastowego bana.** Serwer zapisuje odchylenia tapów; PERFEKT
    z odchyleniem < 5 ms w większości Momentów przez wiele meczów, albo rozkład odchyleń zbyt wąski
    jak na człowieka, daje flagę do przeglądu, nie automatyczny ban. W trybie Szał: najwyżej 12 tapów/s
@@ -57,8 +57,10 @@ sprawdza.
    na serwerze, a dobór po ratingu czyta rating z serwera. Gracz nie może trafić sam na siebie
    (dwa urządzenia, jedno konto) w meczu rankingowym.
 9. **Rozłączenie nie jest furtką.** Celowe rozłączenie przed przegranym Momentem nie anuluje go:
-   Momenty rozłączonego liczą się jako PUDŁO, a powyżej 5 s jest walkower. Rewanż nie resetuje
-   wyniku poprzedniego meczu.
+   Momenty rozłączonego liczą się jako PUDŁO, a po 10 s ciszy liczonej przez serwer od ostatniej
+   wiadomości gracza jest walkower; celowe wyjście to walkower od razu ([ADR 0031](../../../docs/adr/0031-powrot-do-meczu.md)).
+   Stan po powrocie (`SNAPSHOT`) nie zdradza ziarna, przyszłych Momentów ani tapu rywala, a drugi tap
+   na ten sam Moment nadal się nie liczy. Rewanż nie resetuje wyniku poprzedniego meczu.
 10. **Nagrody i zakupy** przyznaje tylko weryfikacja po stronie serwera (paragon, SSV reklam
     z dziennym limitem). Klient nie zgłasza „obejrzałem reklamę”.
 
