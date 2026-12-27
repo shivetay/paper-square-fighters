@@ -55,7 +55,8 @@ znikają po 30 dniach. Serwer testowy nie ma kopii. Dziennik na VPS: `journalctl
 ### Uruchomienie (raz)
 
 1. **Polityka prywatności** na stronie gry musi już wymieniać Cloudflare i 30 dni.
-2. **Klucz**, na swoim komputerze i poza repo: `winget install FiloSottile.age`, potem `age-keygen -o psf-backup.key`.
+2. **Klucz**, na swoim komputerze i poza repo: `winget install FiloSottile.age`, potem `age-keygen -pq=false -o psf-backup.key`
+   (`age` na VPS nie zna nowszych kluczy `age1pq`).
    Plik zapisz w menedżerze haseł i w drugim miejscu poza VPS. **Bez niego kopii nie da się odczytać.**
 3. **Cloudflare R2:** prywatny bucket `psf-backup` z jurysdykcją EU. W ustawieniach bucketu:
    - reguła blokady (*bucket lock*) na 29 dni: świeżej kopii nie skasuje nawet ktoś z dostępem do VPS,
