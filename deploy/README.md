@@ -117,5 +117,4 @@ czytelna, sprawdź, których kont już w niej nie ma, i usuń je ponownie.
 
 ## Czego brakuje przed prawdziwymi graczami
 
-- Uruchomienie kopii na VPS i pierwszy test odtworzenia (kroki wyżej).
 - Szyfrowanie dysku (ADR 0002) i monitoring (ADR 0001).
