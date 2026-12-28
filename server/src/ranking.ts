@@ -11,14 +11,15 @@ export type MatchKind = 'ranked' | 'group' | 'challenge' | 'bot';
 export const LEADERBOARDS: { [m in Mode]: string } = {
   moment: 'moment_points', frenzy: 'frenzy_points', combo: 'combo_points',
 };
-/** Zerowanie o północy z 31.12 na 01.01 czasu polskiego (31.12 zawsze CET, UTC+1). */
-export const RESET_SCHEDULE = '0 23 31 12 *';
+/** Zerowanie o północy z 31.12 na 01.01 czasu polskiego (31.12 zawsze CET, UTC+1), pierwszy raz na koniec 2027 (ADR 0035). */
+export const RESET_SCHEDULE = '0 23 31 12 * 2027-2099';
 
 /**
  * Tworzy tablice trybów: zapis tylko z serwera (authoritative), punkty i wygrane (subscore) się sumują,
  * zerowanie raz w roku, miejsca włączone (bez nich Nakama zwraca rank 0 dla własnego rekordu i sąsiadów).
  * Wartości enumów jako tekst: const enum z typów Nakamy nie istnieje w runtime JS.
- * leaderboardCreate nie zmienia istniejącej tablicy: tablicę utworzoną bez miejsc trzeba usunąć ręcznie.
+ * leaderboardCreate nie zmienia istniejącej tablicy: tablicę utworzoną bez miejsc trzeba usunąć ręcznie,
+ * a harmonogram zmienić w bazie przy zatrzymanej Nakamie (deploy/ranking-2026.sql).
  */
 export function createLeaderboards(nk: nkruntime.Nakama, logger: nkruntime.Logger): void {
   for (const id of MODES.map((m) => LEADERBOARDS[m])) {
