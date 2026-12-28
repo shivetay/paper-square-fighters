@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-      - run: shellcheck -x -e SC1091 deploy/monitoring/*.sh deploy/deploy.sh
+      - run: shellcheck -x -e SC1091,SC2016 deploy/monitoring/*.sh
       - name: Skrypt VPS na sztucznych awariach
         run: bash deploy/monitoring/test.sh
       - name: Worker

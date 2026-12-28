@@ -47,7 +47,7 @@ monitor() { rm -f sent; PATH="$dir/bin:$PATH" STATE_DIRECTORY="$dir/state" PROC=
 ok() { monitor || fail "$1: błąd skryptu"; [ "$(cat sent)" = https://hc.example/abc ] || fail "$1: jest alarm: $(cat sent)"; }
 alarm() {
   monitor || fail "$1: błąd skryptu"
-  [ "$(cat sent)" = "https://hc.example/abc/fail"$'\n'"$1" ] || fail "oczekiwany alarm „$1”, jest: $(cat sent)"
+  [ "$(cat sent)" = "https://hc.example/abc/fail"$'\n'"$1" ] || fail "oczekiwany alarm: $1, jest: $(cat sent)"
 }
 
 healthy; ok 'zdrowy serwer na granicy progów'
