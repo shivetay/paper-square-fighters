@@ -52,7 +52,7 @@ zakupów: debug APK ma inną nazwę paczki niż aplikacja w sklepie.
 
 1. **Play Console:** profil płatności, a w aplikacji `com.papersquare.paper_square_fighters` jednorazowe produkty o ID
    `remove_ads` i `group_places_6` z cenami. Produkt musi być aktywny, a wersja gry z zakupami wgrana co najmniej na test
-   wewnętrzny. Przy `group_places_6` nie włączaj zakupu wielu sztuk naraz: jeden zakup zawsze daje jeden pakiet. Aktywuj go
+   wewnętrzny. Przy `group_places_6` nie włączaj zakupu wielu sztuk naraz: serwer odrzuca taki zakup. Aktywuj go
    dopiero, gdy serwer z obsługą miejsc działa na produkcji.
 2. **Google Cloud:** włącz *Google Play Android Developer API* i *Cloud Pub/Sub API*, utwórz konto usługi i jego klucz JSON.
    W Play Console (*Użytkownicy i uprawnienia*) zaproś adres tego konta z dostępem tylko do tej aplikacji: podgląd
