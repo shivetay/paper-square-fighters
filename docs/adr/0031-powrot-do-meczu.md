@@ -22,10 +22,14 @@ Dwa fakty z Nakamy 3.43 zmieniają sposób liczenia:
 
 - Gracz ma **10 s** na powrót. Po dłuższej ciszy przegrywa walkowerem.
 - Ciszę liczy serwer od ostatniej wiadomości z bieżącej sesji gracza. Aplikacja odpowiada na `PING` co sekundę, więc
-  gracz, który gra, nigdy nie milczy.
+  gracz, który gra, nigdy nie milczy. Liczenie zaczyna się od startu odliczania: cisza z poczekalni turnieju albo
+  karty gotowości się nie liczy.
 - Mecz trwa dalej: Momenty nieobecnego to PUDŁO, a w Szale nie przybywa mu kratek.
-- **Celowe wyjście** od startu odliczania to walkower od razu.
-- Gdy milczą obaj, przegrywa ten, kto zamilkł wcześniej. Gdy zamilkli w tym samym ticku, jest remis.
+- **Celowe wyjście** od startu odliczania to walkower od razu, także gdy rywal milczy.
+- Gdy milczą obaj, przegrywa ten, kto zamilkł wcześniej. Gdy zamilkli w odstępie **poniżej 1 s**, jest **remis**:
+  `PONG` przychodzi raz na sekundę, więc przy wspólnej awarii sieci taki odstęp nic nie mówi. Serwer czeka wtedy
+  z decyzją, aż drugi też przekroczy 10 s. Gdy drugi się odezwie, pierwszy przegrywa walkowerem, a gdy wróci
+  pierwszy, mecz trwa.
 - Wiadomości i `matchLeave` ze starej sesji się nie liczą, gdy gracz wrócił już nową.
 - Wracający, i tylko on, dostaje pełny stan meczu (`SNAPSHOT`, opcode 13). Nie ma w nim ziarna, przyszłych Momentów ani
   tapu rywala.

@@ -72,9 +72,9 @@ w 10 s, mecz przepada bez wyniku i walkowera (`PHASE dropped`). Do kolejki wraca
 
 Zasady od startu odliczania ([ADR 0031](adr/0031-powrot-do-meczu.md)):
 
-- Serwer liczy ciszę od ostatniej wiadomości z bieżącej sesji gracza (`PONG` przychodzi co sekundę), nie od `matchLeave`, które przy braku zasięgu przychodzi po ok. 25 s.
+- Serwer liczy ciszę od ostatniej wiadomości z bieżącej sesji gracza (`PONG` przychodzi co sekundę), nie od `matchLeave`, które przy braku zasięgu przychodzi po ok. 25 s. Cisza sprzed odliczania się nie liczy.
 - Do 10 s ciszy mecz trwa: Momenty nieobecnego liczą się jako PUDŁO, a w Szale nie przybywa mu kratek.
-- Powyżej 10 s albo po celowym wyjściu (od razu): walkower dla przeciwnika. Gdy obaj zamilkli w tym samym ticku, remis.
+- Powyżej 10 s albo po celowym wyjściu (od razu): walkower dla przeciwnika. Gdy obaj zamilkli w odstępie poniżej 1 s i żaden nie wrócił, remis.
 - Aplikacja po 2,5 s bez `PING` sama wraca nową sesją i dostaje `SNAPSHOT`. Wiadomości i `matchLeave` ze starej sesji serwer pomija.
 - Rywal dostaje `RIVAL` po 3 s ciszy albo od razu po zerwaniu połączenia, a potem po powrocie.
 

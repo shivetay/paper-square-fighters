@@ -855,6 +855,100 @@ test('powrót: gdy milczą obaj, przegrywa ten, kto zamilkł wcześniej', () => 
   assert.equal(result(m).winner, 'b');
 });
 
+/** Walka, w której A odzywa się ostatni raz, a B [gap] ticków po nim. */
+function silentApart(gap: number) {
+  const m = fight();
+  m.loop([msg(A, OP.PONG)]);
+  for (let i = 1; i < gap; i++) m.loop();
+  m.loop([msg(B, OP.PONG)]);
+  assert.equal(m.state.players.b.lastSeenTick - m.state.players.a.lastSeenTick, gap);
+  return m;
+}
+const quiet = (m: ReturnType<typeof setup>, ticks: number) => {
+  for (let i = 0; i < ticks && !m.ended; i++) m.loop();
+};
+const RETURN_TICKS = 10 * TICK_RATE;
+
+test('powrót: obaj zamilkli w odstępie poniżej 1 s, więc po 10 s ciszy drugiego jest remis', () => {
+  for (const gap of [1, 9]) {
+    const m = silentApart(gap);
+    quiet(m, RETURN_TICKS);
+    assert.equal(m.ended, false, 'pierwszy przekroczył 10 s, drugi jeszcze nie');
+    m.loop();
+    assert.deepEqual(result(m), { winner: null, reason: 'draw' });
+  }
+});
+
+test('powrót: przy odstępie równym 1 s pierwszy przegrywa od razu po swoich 10 s', () => {
+  const m = silentApart(10);
+  quiet(m, RETURN_TICKS - 10);
+  assert.equal(m.ended, false);
+  m.loop();
+  assert.deepEqual(result(m), { winner: 'b', reason: 'forfeit' });
+});
+
+test('powrót w trakcie czekania na drugiego: rywal wraca albo się odzywa, więc pierwszy przegrywa', () => {
+  for (const back of [(m: ReturnType<typeof setup>) => m.join(again(B)), (m: ReturnType<typeof setup>) => m.loop([msg(B, OP.PONG)])]) {
+    const m = silentApart(5);
+    quiet(m, RETURN_TICKS - 2);
+    assert.equal(m.ended, false);
+    back(m);
+    m.loop();
+    assert.deepEqual(result(m), { winner: 'b', reason: 'forfeit' });
+  }
+});
+
+test('powrót w trakcie czekania na drugiego: pierwszy wraca, więc mecz trwa, a drugi ma swoje 10 s', () => {
+  const m = silentApart(5);
+  quiet(m, RETURN_TICKS - 2);
+  m.join(again(A));
+  quiet(m, 2);
+  assert.equal(m.ended, false);
+  m.loop();
+  assert.deepEqual(result(m), { winner: 'a', reason: 'forfeit' });
+});
+
+test('powrót: celowe wyjście rozstrzyga od razu, także gdy rywal milczy', () => {
+  // Rywal dłużej milczy, ale jeszcze może wrócić; potem to samo w trakcie czekania na drugiego.
+  for (const ticks of [50, RETURN_TICKS - 2]) {
+    const m = silentApart(5);
+    quiet(m, ticks);
+    m.leave(left(B));
+    m.loop();
+    assert.deepEqual(result(m), { winner: 'a', reason: 'forfeit' });
+  }
+});
+
+test('powrót: cisza sprzed odliczania się nie liczy, gracz z poczekalni turnieju ma pełne 10 s', () => {
+  for (const away of [false, true]) {
+    const { m } = tournamentMatch();
+    m.join(A);
+    if (away) m.leave(cut(A));
+    m.run(12, ['a']);
+    m.join(B);
+    m.run(10, ['a']);
+    assert.equal(m.ended, false);
+    m.join(again(A));
+    m.run(5);
+    assert.equal(m.ended, false);
+    const late = tournamentMatch().m;
+    late.join(A);
+    late.run(12, ['a']);
+    late.join(B);
+    late.run(10.1, ['a']);
+    assert.equal(result(late).winner, 'b');
+  }
+});
+
+test('powrót: odliczanie po READY też zeruje ciszę', () => {
+  const m = setup(ranked);
+  m.join(A, B);
+  m.loop([msg(A, OP.READY)]);
+  m.run(3, ['a']);
+  m.loop([msg(B, OP.READY)]);
+  assert.equal(m.state.players.a.lastSeenTick, m.state.phaseStartTick);
+});
+
 test('SNAPSHOT dostaje tylko wracający, z planszą, wynikiem i czasem; nowy gracz go nie dostaje', () => {
   const m = fight('frenzy');
   assert.equal(only(m, OP.SNAPSHOT).length, 0);

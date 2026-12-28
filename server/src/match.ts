@@ -76,7 +76,7 @@ interface PlayerSlot {
   presence: nkruntime.Presence | null; // null = bot na serwerze
   side: Owner;
   disconnectedAtTick: number | null;
-  lastSeenTick: number; // ostatnia wiadomość z bieżącej sesji
+  lastSeenTick: number; // ostatnia wiadomość z bieżącej sesji, nie wcześniej niż start odliczania
   left: boolean; // sam wyszedł z rozpoczętego meczu
   away: boolean; // stan podany rywalowi w RIVAL
   ready: boolean; // potwierdził gotowość (tylko mecz z matchmakera)
@@ -339,12 +339,20 @@ export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, 
   }
 
   if (started(state)) {
-    // Walkower: gracz sam wyszedł albo milczy za długo. Gdy dotyczy to obu, przegrywa ten, kto zamilkł wcześniej.
-    const gone = slots
-      .filter((s) => s.presence && (s.left || tick - s.lastSeenTick > RETURN_S * TICK_RATE))
-      .sort((a, b) => a.lastSeenTick - b.lastSeenTick);
-    if (gone.length === 2 && gone[0].lastSeenTick === gone[1].lastSeenTick) return finish(env, d, tick, state, 0, 'draw');
-    if (gone.length) return finish(env, d, tick, state, opponent(gone[0].side), 'forfeit');
+    const humans = slots.filter((s) => s.presence);
+    // Celowe wyjście rozstrzyga od razu, niezależnie od ciszy rywala.
+    const left = humans.filter((s) => s.left);
+    if (left.length === 2) return finish(env, d, tick, state, 0, 'draw');
+    if (left.length) return finish(env, d, tick, state, opponent(left[0].side), 'forfeit');
+    // Walkower po zbyt długiej ciszy. PONG przychodzi raz na sekundę, więc po wspólnej awarii sieci gracze milkną
+    // w odstępie poniżej 1 s: wtedy czekamy, czy drugi też przekroczy limit (remis), czy się odezwie (walkower).
+    const silent = (s: PlayerSlot) => tick - s.lastSeenTick > RETURN_S * TICK_RATE;
+    const [first, second] = humans.sort((a, b) => a.lastSeenTick - b.lastSeenTick);
+    if (silent(first)) {
+      const together = second && second.lastSeenTick - first.lastSeenTick < TICK_RATE;
+      if (!together) return finish(env, d, tick, state, opponent(first.side), 'forfeit');
+      if (silent(second)) return finish(env, d, tick, state, 0, 'draw');
+    }
     sendAway(d, tick, state);
   }
 
@@ -592,6 +600,8 @@ const scores = (state: State) => [score(state.board, PLAYER_A), score(state.boar
 function setPhase(d: nkruntime.MatchDispatcher, tick: number, state: State, phase: Phase, extra: object = {}) {
   state.phase = phase;
   state.phaseStartTick = tick;
+  // Cisza sprzed meczu się nie liczy: każdy ma pełny czas na powrót od startu odliczania.
+  if (phase === 'countdown') for (const s of Object.values(state.players)) s.lastSeenTick = tick;
   send(d, OP.PHASE, { ...phaseBody(state), ...extra });
 }
 
