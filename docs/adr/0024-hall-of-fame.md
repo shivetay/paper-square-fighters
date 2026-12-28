@@ -1,6 +1,6 @@
 # ADR 0024: Hall of Fame, numer 1 każdego roku
 
-- **Status:** przyjęty
+- **Status:** przyjęty; pierwsi mistrzowie to rok 2027, nie 2026 ([ADR 0035](0035-ranking-bez-zerowania-2026.md))
 - **Data:** 2026-12-23
 - **Issue:** #69
 

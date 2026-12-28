@@ -41,3 +41,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0030 | [Kopie zapasowe w Cloudflare R2, szyfrowane kluczem właściciela](0030-kopie-zapasowe.md) | przyjęty | 2026-12-27 |
 | 0031 | [Automatyczny powrót do meczu, 10 s od ostatniej odpowiedzi gracza](0031-powrot-do-meczu.md) | przyjęty | 2026-12-27 |
 | 0032 | [Alarmy o awarii serwera przez healthchecks.io](0032-alarmy-serwera.md) | przyjęty | 2026-12-28 |
+| 0035 | [Ranking nie zeruje się na koniec 2026](0035-ranking-bez-zerowania-2026.md) | przyjęty | 2026-12-28 |

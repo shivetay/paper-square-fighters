@@ -1,6 +1,6 @@
 # ADR 0011: Ranking punktowy zerowany raz w roku
 
-- **Status:** przyjęty
+- **Status:** przyjęty; pierwsze zerowanie dopiero 31.12.2027 ([ADR 0035](0035-ranking-bez-zerowania-2026.md))
 - **Data:** 2026-12-21
 - **Issue:** brak (powiązane: #15 matchmaking bez rankingu, #69 archiwum zwycięzców roku)
 
