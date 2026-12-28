@@ -9,7 +9,7 @@
 | Backend | **Nakama** (open source, Heroic Labs) | Gotowy matchmaking, mecze realtime liczone na serwerze, rankingi, znajomi, konta |
 | Logika meczu | Moduł TypeScript uruchamiany w Nakamie | Serwer jest jedynym źródłem prawdy |
 | Baza | PostgreSQL (lub CockroachDB) na VPS, w prywatnej sieci Dockera | Wymagana przez Nakamę; zasady bezpieczeństwa: [ADR 0002](adr/0002-bezpieczenstwo-postgres-i-sekretow.md); nocne kopie poza VPS: [ADR 0030](adr/0030-kopie-zapasowe.md) |
-| Hosting | VPS Hostinger (KVM) z Docker Compose: Nakama, PostgreSQL, Caddy (HTTPS); później Heroic Cloud | Tanio na starcie, dane w UE, prosta migracja; [ADR 0001](adr/0001-hosting-hostinger-vps.md), [deploy](../deploy/README.md). Klient łączy się z adresem spoza sieci lokalnej tylko po TLS na porcie 443 (`client/lib/net/server_endpoint.dart`) |
+| Hosting | VPS Hostinger (KVM) z Docker Compose: Nakama, PostgreSQL, Caddy (HTTPS); później Heroic Cloud | Tanio na starcie, dane w UE, prosta migracja; [ADR 0001](adr/0001-hosting-hostinger-vps.md), [deploy](../deploy/README.md), alarmy o awarii: [ADR 0032](adr/0032-alarmy-serwera.md). Klient łączy się z adresem spoza sieci lokalnej tylko po TLS na porcie 443 (`client/lib/net/server_endpoint.dart`) |
 | Reklamy | Google AdMob, później mediacja AppLovin MAX | Banery w czterech miejscach na Androidzie, w debug testowe: [ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md). Najpierw zgoda gracza: [ADR 0018](adr/0018-zgoda-na-reklamy.md); patrz też [monetyzacja](03-monetyzacja.md) |
 | Zakupy | `in_app_purchase` + walidacja paragonów w Nakamie; uprawnienia zapisuje tylko serwer | Nakama ma wbudowaną walidację Apple/Google; [ADR 0004](adr/0004-platnosci-sklepy-i-reklamy-ssv.md) |
 | Aktualizacje | Google Play In-App Updates (`in_app_update`), tylko release na Androidzie | Gra wymaga najnowszej wersji ze ścieżki gracza w sklepie; serwer nie sprawdza wersji: [ADR 0021](adr/0021-wymuszona-aktualizacja.md) |
@@ -175,7 +175,7 @@ server/
   src/tap.ts             walidacja tapów i limity wiadomości
   package.json, tsconfig.json
 docker-compose.yml       Nakama + PostgreSQL lokalnie
-deploy/                  serwery na VPS: produkcja i testy, Caddy, kopie zapasowe, skrypt wdrożenia
+deploy/                  serwery na VPS: produkcja i testy, Caddy, kopie zapasowe, alarmy, skrypt wdrożenia
 ```
 
 Logika planszy i Momentu istnieje w dwóch językach (TS na serwerze, Dart w kliencie dla trybu treningowego offline). Obie implementacje testujemy tym samym zestawem przypadków w JSON (`/shared/board-cases.json`, etap 1).
