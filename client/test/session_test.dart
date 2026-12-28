@@ -15,7 +15,7 @@ class _Client implements NakamaBaseClient {
   final Duration lifetime;
   int logins = 0;
   bool offline = false;
-  bool hangs = false; // martwe połączenie: ani odpowiedzi, ani błędu
+  Completer<void>? gate; // serwer odpowiada dopiero po jego zakończeniu
 
   @override
   Future<Session> authenticateDevice({
@@ -24,11 +24,12 @@ class _Client implements NakamaBaseClient {
     String? username,
     Map<String, String>? vars,
   }) async {
-    if (hangs) return Completer<Session>().future;
     if (offline) throw Exception('brak zasięgu');
+    final token = 'token-${++logins}';
+    await gate?.future;
     final expiresAt = DateTime.now().add(lifetime);
     return Session(
-      token: 'token-${++logins}',
+      token: token,
       refreshToken: '',
       created: false,
       vars: null,
@@ -92,17 +93,23 @@ void main() {
   });
 
   test('mecz online czeka na logowanie, które zaczęło menu, zamiast zakładać konto drugi raz', () async {
-    final client = _Client(const Duration(seconds: 60));
+    final client = _Client(const Duration(seconds: 60))..gate = Completer();
     final api = _Api(client);
     final net = NakamaService(api);
     addTearDown(net.close);
-    final (menu, _) = await (api.session(), net.connect()).wait;
+    final menu = api.session();
+    await pumpEventQueue();
     expect(client.logins, 1);
-    expect(net.session.token, menu.token);
+    final match = net.connect();
+    await pumpEventQueue();
+    client.gate!.complete();
+    await match;
+    expect(client.logins, 1);
+    expect(net.session.token, (await menu).token);
   });
 
-  testWidgets('logowanie bez odpowiedzi kończy się po 10 s i nie blokuje następnego', (tester) async {
-    final client = _Client(const Duration(seconds: 60))..hangs = true;
+  testWidgets('po 10 s bez odpowiedzi jest błąd, a następna próba czeka na to samo logowanie', (tester) async {
+    final client = _Client(const Duration(seconds: 60))..gate = Completer();
     final api = _Api(client);
     Object? error;
     unawaited(api.session().then<void>((_) {}, onError: (Object e) => error = e));
@@ -110,7 +117,32 @@ void main() {
     expect(error, isNull);
     await tester.pump(const Duration(seconds: 1));
     expect(error, isA<TimeoutException>());
-    client.hangs = false;
+
+    final retry = api.session();
+    await tester.pump();
+    expect(client.logins, 1, reason: 'pierwsze żądanie nadal może założyć konto');
+    client.gate!.complete();
+    expect((await retry).token, 'token-1');
+    expect((await api.session()).token, 'token-1');
+    expect(client.logins, 1);
+  });
+
+  testWidgets('spóźniona odpowiedź służy następnemu żądaniu, choć nikt już na nią nie czekał', (tester) async {
+    final client = _Client(const Duration(seconds: 60))..gate = Completer();
+    final api = _Api(client);
+    unawaited(api.session().then<void>((_) {}, onError: (_) {}));
+    await tester.pump(const Duration(seconds: 10));
+    client.gate!.complete();
+    await tester.pump();
+    expect((await api.session()).token, 'token-1');
+    expect(client.logins, 1);
+  });
+
+  test('po nieudanym logowaniu następna próba loguje od nowa', () async {
+    final client = _Client(const Duration(seconds: 60))..offline = true;
+    final api = _Api(client);
+    await expectLater(api.session(), throwsException);
+    client.offline = false;
     expect((await api.session()).token, 'token-1');
   });
 
