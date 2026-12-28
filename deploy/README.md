@@ -53,7 +53,7 @@ zakupów: debug APK ma inną nazwę paczki niż aplikacja w sklepie.
 
 1. **Play Console:** profil płatności, a w aplikacji `com.papersquare.paper_square_fighters` jednorazowe produkty o ID
    `remove_ads`, `group_places_6` i 8 pakietów z tabeli niżej, z cenami. Produkt musi być aktywny, a wersja gry z zakupami wgrana co najmniej na test
-   wewnętrzny. Przy `group_places_6` nie włączaj zakupu wielu sztuk naraz: jeden zakup zawsze daje jeden pakiet. Ten produkt
+   wewnętrzny. Przy `group_places_6` nie włączaj zakupu wielu sztuk naraz: serwer odrzuca taki zakup. Ten produkt
    i pakiety aktywuj dopiero, gdy serwer z ich obsługą działa na produkcji. Inaczej gracz zapłaci, a serwer odrzuci zakup.
 
    | ID pakietu | Zawartość | Cena |

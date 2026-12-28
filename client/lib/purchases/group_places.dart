@@ -100,7 +100,7 @@ class GroupPlacesPack extends StoreItem {
             idle,
             error == PurchaseError.refunded
                 ? 'This purchase was refunded.'
-                : 'Google Play did not confirm this purchase.');
+                : 'Google Play did not confirm this purchase. You can buy more after Google refunds it, within 3 days.');
       default:
         _keep(purchase, 'We could not confirm the purchase yet. Try again in a moment.');
     }

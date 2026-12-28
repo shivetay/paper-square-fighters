@@ -117,7 +117,11 @@ function fake() {
     },
     storageDelete: (keys: any[]) => keys.forEach((k) => storage.delete(id(k))),
     leaderboardRecordDelete: () => undefined,
-    accountDeleteId: () => undefined,
+    authenticateCustom: (customId: string) => ({ userId: `konto-${customId}`, username: customId, created: false }),
+    // Klucz obcy tabeli purchase: ON DELETE SET DEFAULT, czyli użytkownik zerowy, którego Nakama oddaje jako ''.
+    accountDeleteId(userId: string) {
+      for (const [t, row] of bought) if (row.endsWith(`:${userId}`)) bought.set(t, row.slice(0, -userId.length));
+    },
   } as unknown as nkruntime.Nakama;
   const add = (m: string) => lines.push(m);
   const log = { info: add, warn: add, error: add, debug: add } as unknown as nkruntime.Logger;
@@ -138,6 +142,10 @@ function fake() {
     refund: (i = 1, productId = 'group_places_6') => onGooglePurchaseNotification(
       ctx(), log, nk, { transactionId: token(i), productId } as nkruntime.ValidatedPurchase, '{}', 'REFUNDED' as nkruntime.IAPNotificationType,
     ),
+    /** Zwrot jak googleNotificationHandler w core_subscription.go 3.43.1: bez wiersza z profilem nie woła naszej funkcji. */
+    googleRefund(i = 1) {
+      if (bought.get(token(i))?.split(':')[1]) f.refund(i);
+    },
     /** Same pakiety, bez wierszy tokenów (te zostają na zawsze). */
     packs: () => [...storage.keys()].filter((k) => k.startsWith('group_places/')),
   };
@@ -232,7 +240,17 @@ test('token „Bez reklam” nie daje miejsc, a token miejsc nie wyłącza rekla
   assert.deepEqual(f.claim('a', g.id, 1), { error: 'invalid' });
   assert.deepEqual(f.claim('a', g.id, 2), { limit: 16 });
   assert.deepEqual(f.call(rpcClaimPurchase, 'b', { product: 'remove_ads', token: token(2), restore: true }), { error: 'invalid' });
-  assert.deepEqual([...f.bought.values()], ['remove_ads:a', 'group_places_6:a']);
+  assert.deepEqual([...f.bought.values()].map((row) => row.split(':')[0]), ['remove_ads', 'group_places_6']);
+});
+
+test('zakup kilku sztuk naraz nie daje pakietu, jedna sztuka daje', () => {
+  const f = fake();
+  const g = f.group();
+  f.google[token(1)] = { purchaseState: 0, quantity: 3 };
+  assert.deepEqual(f.claim('a', g.id), { error: 'invalid' });
+  assert.deepEqual([f.limit(g.id), f.bought.size], [10, 0]);
+  f.google[token(1)] = { purchaseState: 0, quantity: 1 };
+  assert.deepEqual(f.claim('a', g.id), { limit: 16 });
 });
 
 test('czekająca płatność, odmowa i błąd Google nie dają miejsc', () => {
@@ -301,15 +319,45 @@ test('skasowana grupa zabiera swoje pakiety, a tokenu nie da się użyć ponowni
   assert.deepEqual(f.packs(), []);
 });
 
-test('grupa skasowana w trakcie zapisu nie zostawia pakietów', () => {
+test('grupa skasowana w trakcie zgłoszenia: not_found, a zakup działa w innej grupie i tylko w jednej', () => {
+  for (const moment of ['beforeWrite', 'afterWrite'] as const) {
+    const f = fake();
+    const [gone, one, two] = [f.group('b'), f.group('b'), f.group('b')];
+    f.hooks[moment] = () => f.call(rpcDeleteGroup, 'a', { id: gone.id });
+    assert.deepEqual(f.claim('b', gone.id), { error: 'not_found' }, moment);
+    assert.deepEqual(f.packs(), []);
+    assert.deepEqual(f.claim('b', gone.id), { error: 'not_found' });
+    assert.deepEqual(f.claim('b', one.id), { limit: 16 });
+    assert.deepEqual(f.claim('b', two.id), { error: 'used' });
+    assert.deepEqual([f.limit(one.id), f.limit(two.id)], [16, 10]);
+  }
+});
+
+test('grupa skasowana w trakcie zgłoszenia, a zwrot przychodzi, zanim token się zwolni: zwrot wygrywa', () => {
   const f = fake();
-  const g = f.group('b');
-  f.hooks.afterWrite = () => f.call(rpcDeleteGroup, 'a', { id: g.id });
-  f.claim('b', g.id);
-  assert.deepEqual(f.packs(), []);
-  const before = f.group('b');
-  f.hooks.beforeWrite = () => f.call(rpcDeleteGroup, 'a', { id: before.id });
-  f.claim('b', before.id, 2);
+  const gone = f.group('b');
+  f.hooks.afterWrite = () => {
+    f.call(rpcDeleteGroup, 'a', { id: gone.id });
+    f.hooks.beforeWrite = () => f.refund();
+  };
+  assert.deepEqual(f.claim('b', gone.id), { error: 'refunded' });
+  assert.deepEqual(f.claim('b', f.group('b').id), { error: 'refunded' });
+});
+
+test('grupa skasowana w trakcie ponownego zgłoszenia: token, który dał jej miejsca, nie wraca do użycia', () => {
+  const f = fake();
+  const [gone, other] = [f.group('b'), f.group('b')];
+  f.claim('b', gone.id);
+  // Grupa znika między sprawdzeniem członków a odczytem limitu.
+  const list = f.nk.groupUsersList;
+  f.nk.groupUsersList = (id, ...rest) => {
+    const found = list(id, ...rest);
+    f.nk.groupUsersList = list;
+    f.call(rpcDeleteGroup, 'a', { id });
+    return found;
+  };
+  assert.deepEqual(f.claim('b', gone.id), { error: 'used' });
+  assert.deepEqual(f.claim('b', other.id), { error: 'used' });
   assert.deepEqual(f.packs(), []);
 });
 
@@ -326,6 +374,28 @@ test('kupujący odchodzi albo usuwa konto: miejsca zostają w grupie, a storage 
   assert.equal(f.limit(g.id), 22);
   f.refund(1);
   assert.equal(f.limit(g.id), 16);
+});
+
+test('zwrot zabiera pakiet także po usunięciu kont kupującego i kolejnych właścicieli', () => {
+  const f = fake();
+  const g = f.group('kupujacy', 'c', 'd');
+  assert.deepEqual(f.claim('kupujacy', g.id, 1), { limit: 16 });
+  assert.deepEqual(f.claim('kupujacy', g.id, 2), { limit: 22 });
+  assert.deepEqual(f.claim('kupujacy', g.id, 1), { limit: 22 }, 'ponowne zgłoszenie');
+  for (const id of ['kupujacy', 'a', 'c']) deletePlayer(f.nk, id);
+  assert.equal(f.limit(g.id, 'd'), 22);
+  f.googleRefund(1);
+  assert.equal(f.limit(g.id, 'd'), 16);
+  f.googleRefund(1);
+  f.googleRefund(2);
+  assert.equal(f.limit(g.id, 'd'), 10);
+});
+
+test('tabela zakupów Nakamy nie wskazuje kupującego ani nikogo z grupy', () => {
+  const f = fake();
+  const g = f.group('b');
+  f.claim('b', g.id);
+  assert.deepEqual([...f.bought.values()], ['group_places_6:konto-system.group_places']);
 });
 
 test('awaria między pakietem a limitem Nakamy: naprawia ją odczyt grupy, wejście albo ponowne zgłoszenie', () => {
