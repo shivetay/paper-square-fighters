@@ -496,6 +496,7 @@ void main() {
   });
 
   group('ostatni Moment', () {
+    // Bot zawsze pudłuje (botSigmaMs: 1e7), bo celny nokautuje nietapującego gracza przed ostatnim Momentem.
     Future<bool> shows(WidgetTester tester, Widget match) async {
       await tester.pumpWidget(MaterialApp(home: match));
       var seen = false;
@@ -516,15 +517,15 @@ void main() {
 
     testWidgets('dopiero w meczu bez karteczki „moment” i tylko raz', (tester) async {
       _phone(tester, const Size(320, 568), 1.3);
-      expect(await shows(tester, const TrainingScreen()), isFalse);
-      expect(await shows(tester, const TrainingScreen()), isTrue);
+      expect(await shows(tester, const TrainingScreen(botSigmaMs: 1e7)), isFalse);
+      expect(await shows(tester, const TrainingScreen(botSigmaMs: 1e7)), isTrue);
       expect(gameSettings.noteSeen(TutorialNote.last), isTrue);
-      expect(await shows(tester, const TrainingScreen()), isFalse);
+      expect(await shows(tester, const TrainingScreen(botSigmaMs: 1e7)), isFalse);
     });
 
     testWidgets('w Combo go nie ma', (tester) async {
       await _see([TutorialNote.combo]);
-      expect(await shows(tester, const TrainingScreen(combo: true)), isFalse);
+      expect(await shows(tester, const TrainingScreen(combo: true, botSigmaMs: 1e7)), isFalse);
       expect(gameSettings.noteSeen(TutorialNote.last), isFalse);
     });
   });
