@@ -1,6 +1,7 @@
 // Konto urządzenia i profil gracza (ADR 0003, 0012, 0013): sesja REST, nick, awatar, Google, usuwanie konta.
 // Bez Fluttera, bo używa go też tool/online_smoke.dart; zapis na urządzeniu jest w device_id.dart.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:nakama/nakama.dart';
@@ -30,7 +31,8 @@ class NakamaApi {
   /// tego samego konta baza odrzuca.
   Future<Session>? _login;
 
-  /// Martwe połączenie potrafi nie zgłosić błędu, a na to logowanie czekają też inne żądania.
+  /// Tyle żądanie czeka na logowanie: martwe połączenie potrafi nie zgłosić błędu. Samo logowanie trwa dalej, bo
+  /// serwer mógł je już dostać; następne żądanie czeka na nie, zamiast zakładać konto drugi raz.
   static const _loginTimeout = Duration(seconds: 10);
 
   /// Token żyje 60 s. Tyle przed końcem jest odnawiany, żeby na słabym zasięgu żądanie zdążyło dojść przed wygaśnięciem.
@@ -41,28 +43,35 @@ class NakamaApi {
     final device = await deviceId();
     final s = _session;
     if (s != null && !s.hasExpired(DateTime.now().add(_renewBefore)) && _sessionDevice == device) return s;
-    final running = _login;
-    if (running != null && _sessionDevice == device) return running;
-    if (_sessionDevice != device) _session = null;
-    _sessionDevice = device;
-    final login = _login = _authenticate(device);
-    try {
-      final fresh = await login;
-      if (identical(_login, login)) _session = fresh;
-      return fresh;
-    } finally {
-      if (identical(_login, login)) _login = null;
+    var login = _login;
+    if (login == null || _sessionDevice != device) {
+      if (_sessionDevice != device) _session = null;
+      _sessionDevice = device;
+      login = _login = _authenticate(device);
+      unawaited(_keep(login));
     }
-  }
-
-  /// Loguje urządzenie. Gdy się nie uda, a dotychczasowy token jeszcze działa, żądanie idzie z nim.
-  Future<Session> _authenticate(String device) async {
     try {
-      return await client.authenticateDevice(deviceId: device, create: true).timeout(_loginTimeout);
+      return await login.timeout(_loginTimeout);
     } catch (_) {
+      // Dotychczasowy token może jeszcze działać: wtedy żądanie idzie z nim.
       final current = _session;
       if (current != null && !current.isExpired && _sessionDevice == device) return current;
       rethrow;
+    }
+  }
+
+  // async, żeby także błąd adresu serwera trafił do czekających.
+  Future<Session> _authenticate(String device) async => client.authenticateDevice(deviceId: device, create: true);
+
+  /// Zapisuje wynik logowania, także spóźniony, gdy nikt już na niego nie czeka.
+  Future<void> _keep(Future<Session> login) async {
+    try {
+      final fresh = await login;
+      if (identical(_login, login)) _session = fresh;
+    } catch (_) {
+      // błąd dostają czekający w [session]
+    } finally {
+      if (identical(_login, login)) _login = null;
     }
   }
 
