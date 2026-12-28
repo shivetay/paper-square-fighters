@@ -1,0 +1,11 @@
+name = "psf-monitor"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false # bez publicznego adresu: uruchamia go tylko harmonogram
+preview_urls = false
+
+[triggers]
+crons = ["* * * * *"]
+
+[secrets]
+required = ["PING_URL"]

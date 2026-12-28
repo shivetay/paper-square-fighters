@@ -38,6 +38,24 @@ jobs:
       - name: Kopia i odtworzenie na prawdziwej bazie
         run: sudo bash deploy/backup/test.sh
 
+  monitoring:
+    name: Alarmy serwera
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: shellcheck -x -e SC1091 deploy/monitoring/*.sh deploy/deploy.sh
+      - name: Skrypt VPS na sztucznych awariach
+        run: bash deploy/monitoring/test.sh
+      - name: Worker
+        run: node --test deploy/monitoring/worker/index.test.mjs
+      - name: Konfiguracja Workera
+        run: npx --yes wrangler@4.177.0 deploy --dry-run
+        working-directory: deploy/monitoring/worker
+
   server:
     name: Serwer (Nakama, TypeScript)
     runs-on: ubuntu-24.04
