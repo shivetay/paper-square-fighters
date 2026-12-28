@@ -188,6 +188,13 @@ void main() {
       });
     }
 
+    test('Google nie potwierdza zakupu: gracz wie, że następny kupi dopiero po zwrocie', () async {
+      await ready();
+      server.refuse = PurchaseError.invalid;
+      await pay('g1', 't1');
+      expect(groupPlacesPack.message, contains('buy more after Google refunds it, within 3 days'));
+    });
+
     for (final error in [PurchaseError.refunded, PurchaseError.invalid]) {
       test('odmowa ${error.name}: bez zużycia, z powodem', () async {
         await ready();
