@@ -318,15 +318,45 @@ test('skasowana grupa zabiera swoje pakiety, a tokenu nie da się użyć ponowni
   assert.deepEqual(f.packs(), []);
 });
 
-test('grupa skasowana w trakcie zapisu nie zostawia pakietów', () => {
+test('grupa skasowana w trakcie zgłoszenia: not_found, a zakup działa w innej grupie i tylko w jednej', () => {
+  for (const moment of ['beforeWrite', 'afterWrite'] as const) {
+    const f = fake();
+    const [gone, one, two] = [f.group('b'), f.group('b'), f.group('b')];
+    f.hooks[moment] = () => f.call(rpcDeleteGroup, 'a', { id: gone.id });
+    assert.deepEqual(f.claim('b', gone.id), { error: 'not_found' }, moment);
+    assert.deepEqual(f.packs(), []);
+    assert.deepEqual(f.claim('b', gone.id), { error: 'not_found' });
+    assert.deepEqual(f.claim('b', one.id), { limit: 16 });
+    assert.deepEqual(f.claim('b', two.id), { error: 'used' });
+    assert.deepEqual([f.limit(one.id), f.limit(two.id)], [16, 10]);
+  }
+});
+
+test('grupa skasowana w trakcie zgłoszenia, a zwrot przychodzi, zanim token się zwolni: zwrot wygrywa', () => {
   const f = fake();
-  const g = f.group('b');
-  f.hooks.afterWrite = () => f.call(rpcDeleteGroup, 'a', { id: g.id });
-  f.claim('b', g.id);
-  assert.deepEqual(f.packs(), []);
-  const before = f.group('b');
-  f.hooks.beforeWrite = () => f.call(rpcDeleteGroup, 'a', { id: before.id });
-  f.claim('b', before.id, 2);
+  const gone = f.group('b');
+  f.hooks.afterWrite = () => {
+    f.call(rpcDeleteGroup, 'a', { id: gone.id });
+    f.hooks.beforeWrite = () => f.refund();
+  };
+  assert.deepEqual(f.claim('b', gone.id), { error: 'refunded' });
+  assert.deepEqual(f.claim('b', f.group('b').id), { error: 'refunded' });
+});
+
+test('grupa skasowana w trakcie ponownego zgłoszenia: token, który dał jej miejsca, nie wraca do użycia', () => {
+  const f = fake();
+  const [gone, other] = [f.group('b'), f.group('b')];
+  f.claim('b', gone.id);
+  // Grupa znika między sprawdzeniem członków a odczytem limitu.
+  const list = f.nk.groupUsersList;
+  f.nk.groupUsersList = (id, ...rest) => {
+    const found = list(id, ...rest);
+    f.nk.groupUsersList = list;
+    f.call(rpcDeleteGroup, 'a', { id });
+    return found;
+  };
+  assert.deepEqual(f.claim('b', gone.id), { error: 'used' });
+  assert.deepEqual(f.claim('b', other.id), { error: 'used' });
   assert.deepEqual(f.packs(), []);
 });
 

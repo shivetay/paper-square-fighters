@@ -22,7 +22,7 @@ const PLACES_COLLECTION = 'group_places';
 
 /** Grupa, która dostała pakiet (zostaje także po jej skasowaniu, więc token działa raz), i czy pieniądze wróciły. */
 interface PlacesPurchase {
-  groupId: string | null; // null = zwrot przyszedł przed zgłoszeniem
+  groupId: string | null; // null = zwrot przyszedł przed zgłoszeniem albo grupa zniknęła w jego trakcie
   refunded: boolean;
   userId?: unknown; // tylko w wierszu „Bez reklam”: ten token nie da miejsc
 }
@@ -69,12 +69,26 @@ export function deletePlaces(nk: nkruntime.Nakama, groupId: string): void {
   nk.storageDelete([{ collection: PLACES_COLLECTION, key: groupId, userId: SYSTEM_USER_ID }]);
 }
 
-/** Limit po zmianie pakietów. Grupa skasowana w trakcie nie zostawia po sobie pakietów. */
-function afterChange(nk: nkruntime.Nakama, groupId: string): number {
+/** Limit po zmianie pakietów; null = grupy już nie ma. Skasowana w trakcie nie zostawia po sobie pakietów. */
+function afterChange(nk: nkruntime.Nakama, groupId: string): number | null {
   const group = nk.groupsGetId([groupId])[0];
   if (group) return refreshLimit(nk, group);
   deletePlaces(nk, groupId);
-  return GROUP_PLACES;
+  return null;
+}
+
+/**
+ * Grupa zniknęła w trakcie zgłoszenia, które dopiero zapisało jej pakiet: token znów jest wolny. Wolno to zrobić tylko
+ * w tym zgłoszeniu, bo pakiet używany wcześniej znika razem z grupą. Identyfikator grupy nie wraca, więc jeden token
+ * nigdy nie daje miejsc dwóm istniejącym grupom.
+ */
+function release(nk: nkruntime.Nakama, hash: string, groupId: string): { error: PurchaseError } {
+  return withRetries(() => {
+    const { value, version } = readToken(nk, hash);
+    if (value.refunded) return { error: 'refunded' };
+    if (value.groupId === groupId) nk.storageWrite([purchaseWrite(hash, { groupId: null, refunded: false }, version)]);
+    return { error: 'not_found' };
+  });
 }
 
 /** Odpowiedź, gdy token już do czegoś posłużył; null = jest nowy. */
@@ -83,7 +97,8 @@ function settled(nk: nkruntime.Nakama, userId: string, groupId: string, purchase
   if (purchase.userId !== undefined) return { error: 'invalid' };
   if (!purchase.groupId) return null;
   if (purchase.groupId !== groupId || currentMembers(nk, groupId).indexOf(userId) < 0) return { error: 'used' };
-  return { limit: afterChange(nk, groupId) };
+  const limit = afterChange(nk, groupId);
+  return limit === null ? { error: 'used' } : { limit };
 }
 
 /** Dlaczego gracz nie może dodać tej grupie pakietu; null = może. */
@@ -117,6 +132,7 @@ export function claimPlaces(
   });
   if (refused) return refused;
   const limit = afterChange(nk, groupId);
+  if (limit === null) return release(nk, hash, groupId);
   logger.info('Zakup miejsc przypisany do grupy');
   return { limit };
 }
