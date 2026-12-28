@@ -10,6 +10,36 @@ a podsekcję (Dodane, Zmienione, Naprawione, Usunięte) wybiera prefiks gałęzi
 
 ## [Nieopublikowane]
 
+## [1.0.0] - 2026-12-28
+
+### Dodane
+
+- Kartonik combo rusza się i zmienia kolor wraz z mnożnikiem (#103)
+- Nowe plansze i style rysowania kratek w sklepie (#104)
+- Hall of Fame: mistrzowie każdego roku na tęczowych kartach (#105)
+- Motywy całej gry i tablica kredowa (#106)
+- Nowy gracz zaczyna od dwóch meczów z botem i karteczek z zasadami (#110)
+- Raporty awarii ze sklepowej wersji gry, za zgodą gracza (#111)
+- Nocne kopie zapasowe serwera i test odtworzenia (#21) (#113)
+- Gra sama wraca do meczu po utracie zasięgu (#19) (#116)
+- Powiadomienie, gdy serwer gry przestanie działać (#21) (#117)
+- Ranking nie zeruje się na koniec 2026 (#120)
+- Gracz może kupić „Bez reklam” (na razie wyłączone) (#119)
+- Miejsca w grupie i pakiety stylistyczne w sklepie (na razie wyłączone) (#121)
+
+### Zmienione
+
+- Changelog 0.2.0 wspomina o awatarze i emotkach rywala (#102)
+- Raporty awarii w Crashlytics i statystyki z własnego serwera (ADR 0027) (#109)
+- Wyzwanie przez link: ustalenia i zakres (ADR 0029) (#112)
+- Instrukcja kopii: klucz zgodny z serwerem (#21) (#114)
+- Kopie zapasowe działają: aktualna lista braków serwera (#21) (#115)
+- Alarmy serwera działają: aktualna instrukcja i lista braków (#21) (#118)
+
+### Naprawione
+
+- Gra nie traci sesji na słabym zasięgu (#123)
+
 ## [0.2.0] - 2026-12-23
 
 ### Dodane
