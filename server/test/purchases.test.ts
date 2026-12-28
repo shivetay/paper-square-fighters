@@ -219,6 +219,8 @@ test('stan zakupu bierzemy z odpowiedzi Google, bo Nakama sprawdza tylko pole od
   for (const [answer, error] of [
     [{ purchaseState: 1 }, 'invalid'],
     [{ purchaseState: 0, quantity: 2 }, 'invalid'],
+    [{ purchaseState: 0, obfuscatedExternalAccountId: 'x' }, 'invalid'],
+    [{ purchaseState: 0, obfuscatedExternalProfileId: 'x' }, 'invalid'],
     [{ purchaseState: 2 }, 'pending'],
     [{ purchaseState: undefined }, 'invalid'],
     [{ purchaseState: 0, productId: 'coins' }, 'invalid'],

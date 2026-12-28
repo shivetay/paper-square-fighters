@@ -70,6 +70,8 @@ export function askGoogle(
     if (google.purchaseState === 2) return { error: 'pending' };
     if (google.purchaseState !== 0 || (google.productId ?? product) !== product) return { error: 'invalid' };
     if (google.quantity > 1) return { error: 'invalid' }; // zakup daje zawsze jedną sztukę, a niepotwierdzony Google zwróci
+    // Gra nie wysyła tych pól. Z podrobionym identyfikatorem Nakama pominęłaby zwrot i zakup zostałby za darmo.
+    if (google.obfuscatedExternalAccountId || google.obfuscatedExternalProfileId) return { error: 'invalid' };
     return { purchaseTime: Math.floor(Number(google.purchaseTimeMillis) / 1000), environment: validated.environment };
   } catch (e) {
     // Treść wyjątku może mieć token zakupu, więc do logu idzie tylko kod odpowiedzi.
