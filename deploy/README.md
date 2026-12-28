@@ -136,7 +136,9 @@ Dwa alarmy produkcji w healthchecks.io. Każdy zgłasza, że jest dobrze, a powi
    Włącz też przypomnienia o trwającym alarmie: *Account Settings → Email Reports*.
 2. **Na VPS** plik `/opt/paper-square-fighters/monitor.env` z jedną linią `PING_URL=https://hc-ping.com/...` checku
    „PSF: VPS” (tylko tam, nigdy w repo). Potem `PSF_VPS=root@adres deploy/deploy.sh monitor`.
-3. **Cloudflare**, w `deploy/monitoring/worker`. Pierwsze polecenie zapyta o adres checku „PSF: gracze”:
+3. **Cloudflare**. Konto musi mieć subdomenę `workers.dev` (nasze ma `paperfighters.workers.dev`), bo bez niej harmonogram
+   się nie ustawi. Na nowym koncie zakłada ją pierwsze otwarcie zakładki *Workers* w panelu. Worker i tak nie ma publicznego
+   adresu. Potem w `deploy/monitoring/worker`; pierwsze polecenie zapyta o adres checku „PSF: gracze”:
 
    ```bash
    npx wrangler@4.177.0 secret put PING_URL
@@ -159,4 +161,4 @@ więc przy dłuższej przerwie zaznacz też w *Filtering Rules* ignorowanie zgł
 
 ## Czego brakuje przed prawdziwymi graczami
 
-- Uruchomienie alarmów (sekcja wyżej) i szyfrowanie dysku (ADR 0002).
+- Szyfrowanie dysku (ADR 0002).
