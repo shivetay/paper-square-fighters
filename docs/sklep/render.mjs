@@ -44,7 +44,7 @@ async function render(kind, width, height, ...files) {
 await render('icon', 512, 512, 'ikona-512.png');
 await render('icon', 120, 120, 'logo-120.png');
 await render('feature', 1024, 500, 'grafika-1024x500.png');
-for (let n = 1; n <= 6; n++) await render(n, 1080, 1920, `telefon-${n}.png`);
+for (let n = 1; n <= 7; n++) await render(n, 1080, 1920, `telefon-${n}.png`);
 const res = '../../client/android/app/src/main/res';
 for (const [name, k] of [['mdpi', 1], ['hdpi', 1.5], ['xhdpi', 2], ['xxhdpi', 3], ['xxxhdpi', 4]]) {
   await render('icon', 48 * k, 48 * k, `${res}/mipmap-${name}/ic_launcher.png`);

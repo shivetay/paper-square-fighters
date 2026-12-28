@@ -1,7 +1,7 @@
 # Strona w Google Play
 
 Teksty wklejane w Play Console (Strona główna sklepu). Grafiki obok: `ikona-512.png`,
-`grafika-1024x500.png`, `telefon-1..6.png`. `logo-120.png` jest na ekranie logowania w Google Cloud.
+`grafika-1024x500.png`, `telefon-1..7.png`. `logo-120.png` jest na ekranie logowania w Google Cloud.
 Po zmianie `grafiki.html` uruchom `node docs/sklep/render.mjs`.
 
 - Kategoria: Gra, Zręcznościowe
@@ -21,9 +21,10 @@ Remember the games you played at the back of your notebook? Paper Square Fighter
 
 Your ink spreads on its own. Your job is timing. When a Moment comes, a ring closes in on the button and you get one tap. Hit it at the right instant and your colour bursts across the page. Miss it and your rival takes the space.
 
-TWO WAYS TO PLAY
+THREE WAYS TO PLAY
 • Moment: one precise tap at a time. Perfect, good, OK or a miss, down to the millisecond.
 • Frenzy: no waiting, just tap as fast as you can and push your rival back.
+• Combo: PERFECT taps in a row multiply your squares, up to ×8, on a bigger page.
 
 SHORT MATCHES
 • A match takes less than a minute.
@@ -34,6 +35,7 @@ PLAY YOUR WAY
 • Training against a bot with three levels, also offline
 • Groups and tournaments with friends
 • A ranking for each mode
+• Lost signal? The game takes you back to your match
 
 FAIR BY DESIGN
 • No upgrades and no power-ups. Both players start equal.
@@ -55,9 +57,10 @@ Pamiętasz gry na ostatniej stronie zeszytu? Paper Square Fighters zamienia kart
 
 Twój atrament rozlewa się sam. Ty pilnujesz czasu. Gdy nadchodzi Moment, okrąg zbliża się do przycisku, a Ty masz jedno dotknięcie. Traf w odpowiedniej chwili, a Twój kolor zaleje kartkę. Spudłuj, a miejsce zajmie rywal.
 
-DWA TRYBY
+TRZY TRYBY
 • Moment: jedno precyzyjne dotknięcie naraz, oceniane co do milisekundy.
 • Szał (Frenzy): bez czekania, dotykaj jak najszybciej i spychaj rywala.
+• Combo: trafienia PERFECT z rzędu mnożą Twoje kratki nawet ×8, na większej kartce.
 
 KRÓTKIE MECZE
 • Mecz trwa mniej niż minutę.
@@ -68,6 +71,7 @@ GRAJ PO SWOJEMU
 • Trening z botem na trzech poziomach, także bez internetu
 • Grupy i turnieje ze znajomymi
 • Osobny ranking dla każdego trybu
+• Zgubisz zasięg? Gra sama wróci do meczu
 
 UCZCIWA GRA
 • Bez ulepszeń i wzmocnień. Obaj gracze zaczynają równo.

@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8">
-<!-- Źródło ikony i grafiki promocyjnej. ?k=icon | fg (przód ikony adaptacyjnej) | bg | feature | 1..6 (zrzuty z podpisem). Render: render.mjs. -->
+<!-- Źródło ikony i grafiki promocyjnej. ?k=icon | fg (przód ikony adaptacyjnej) | bg | feature | 1..7 (zrzuty z podpisem). Render: render.mjs. -->
 <style>@font-face{font-family:H;src:url(../../client/assets/fonts/PatrickHand-Regular.ttf)}body{margin:0;overflow:hidden}canvas{display:block}</style>
 <canvas id="c"></canvas><script>
 const k=new URLSearchParams(location.search).get('k'),W=innerWidth,H=innerHeight,c=document.getElementById('c');c.width=W;c.height=H;
@@ -18,7 +18,7 @@ function emblem(x,y,a){for(const[u,v]of[[0,0],[0,1],[0,2],[1,2]])cell(x+u*a,y+v*
  g.strokeStyle='#1E293B';g.lineWidth=a*.075;g.beginPath();g.arc(q+a/2,w+a/2,a*.25,.2,6.6);g.stroke();g.fillStyle='#1E293B';g.beginPath();g.arc(q+a/2,w+a/2,a*.095,0,7);g.fill()}
 function title(x,y,z){g.textBaseline='alphabetic';g.save();g.translate(x,y);g.rotate(-.035);g.fillStyle=BLUE;g.font=z+'px H';g.fillText('Paper Square',0,0);g.fillStyle=RED;g.font=z*1.42+'px H';g.fillText('FIGHTERS',0,z*1.22);
  g.strokeStyle=RED;g.lineWidth=z*.06;g.lineCap='round';g.beginPath();g.moveTo(-5,z*1.42);g.quadraticCurveTo(z*2.6,z*1.36,z*5.1,z*1.41);g.stroke();g.restore()}
-const NAPISY=['One tap. Perfect timing.','Take over the page','Frenzy: tap like crazy','Win by knockout','Real 1v1 duels','Matches under a minute'];
+const NAPISY=['One tap. Perfect timing.','Take over the page','Frenzy: tap like crazy','Win by knockout','Real 1v1 duels','Matches under a minute','Combo: up to ×8 squares'];
 async function zrzut(n){const i=new Image();i.src=`surowe/${n}.png`;await i.decode();paper(64,0);
  g.textAlign='center';g.textBaseline='middle';g.fillStyle=n%2?BLUE:RED;g.font='104px H';g.fillText(NAPISY[n-1],W/2,150);
  const w=880,h=w*i.height/i.width,x=(W-w)/2,y=290;g.fillStyle='rgba(30,79,216,.85)';g.fillRect(x+16,y+16,w,h);g.drawImage(i,x,y,w,h);
