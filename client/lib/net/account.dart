@@ -26,11 +26,14 @@ class NakamaApi {
   /// konta baza odrzuca.
   Future<Session>? _login;
 
+  /// Token żyje 60 s. Tyle przed końcem jest odnawiany, żeby na słabym zasięgu żądanie zdążyło dojść przed wygaśnięciem.
+  static const _renewBefore = Duration(seconds: 10);
+
   /// Ważna sesja. Po usunięciu konta identyfikator jest nowy, więc stara sesja nie wraca.
   Future<Session> session() async {
     final device = await _deviceId();
     final s = _session;
-    if (s != null && !s.isExpired && _sessionDevice == device) return s;
+    if (s != null && !s.hasExpired(DateTime.now().add(_renewBefore)) && _sessionDevice == device) return s;
     final running = _login;
     if (running != null && _sessionDevice == device) return running;
     _sessionDevice = device;
