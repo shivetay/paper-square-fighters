@@ -13,9 +13,10 @@ class _Server implements NakamaBaseClient {
   final sockets = <_Socket>[];
   int logins = 0;
   bool offline = false;
+  final gone = <String>{}; // mecze, do których serwer już nie wpuszcza
 
   NakamaWebsocketClient open(String host, String token, void Function() onClosed) {
-    final socket = _Socket(token, onClosed);
+    final socket = _Socket(this, token, onClosed);
     sockets.add(socket);
     return socket;
   }
@@ -44,8 +45,17 @@ class _Server implements NakamaBaseClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+const _user = MatchmakerUser(
+  presence: UserPresence(userId: 'aa-bb', sessionId: '', username: '', persistence: false, status: ''),
+  partyId: '',
+  stringProperties: {},
+  numericProperties: {},
+);
+
 class _Socket implements NakamaWebsocketClient {
-  _Socket(this.token, this.onClosed);
+  _Socket(this._server, this.token, this.onClosed);
+
+  final _Server _server;
 
   @override
   final String token;
@@ -57,6 +67,8 @@ class _Socket implements NakamaWebsocketClient {
   int botMatches = 0;
   bool dead = false; // nic nie odpowiada; o końcu gniazda mówi dopiero [cut]
   bool refusesQueue = false;
+
+  void match(String id) => _matched.add(MatchmakerMatched(ticket: 'bilet', matchId: id, token: '', users: const [], self: _user));
 
   void cut() {
     dead = true;
@@ -95,7 +107,7 @@ class _Socket implements NakamaWebsocketClient {
   @override
   Future<Match> joinMatch(String matchId, {String? token}) {
     if (!dead) joined.add(matchId);
-    return _answer(Match(matchId: matchId, authoritative: true, label: '', size: 1, presences: const []));
+    return _answer(Match(matchId: _server.gone.contains(matchId) ? '' : matchId, authoritative: true, label: '', size: 1, presences: const []));
   }
 
   @override
@@ -165,10 +177,45 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('połączenie milczy bez błędu: po czasie kolejki gracz i tak dostaje bota', (tester) async {
+  /// Rywal znaleziony, ale połączenie pada, zanim gracz wejdzie do meczu `human-1`.
+  Future<void> cutBeforeJoin(WidgetTester tester, {bool gone = false}) async {
+    await search(tester);
+    if (gone) server.gone.add('human-1');
+    await pass(tester, 1);
+    final socket = server.sockets.single..dead = true;
+    socket.match('human-1');
+    await tester.pump();
+    socket.cut();
+    await pass(tester, 1);
+  }
+
+  testWidgets('zerwanie po znalezieniu rywala: gracz wchodzi do tego samego meczu, bez kolejki i bez bota', (tester) async {
+    await cutBeforeJoin(tester);
+    expect(server.sockets.last.joined, ['human-1']);
+    expect(server.sockets.last.queries, isEmpty);
+    await pass(tester, 2);
+    expect(vsBot, isFalse);
+    expect(net.matchId, 'human-1');
+    expect(server.sockets.last.botMatches, 0);
+    await close(tester);
+  });
+
+  testWidgets('znaleziony mecz przepadł w czasie przerwy: gracz wraca do kolejki, a potem gra z botem', (tester) async {
+    await cutBeforeJoin(tester, gone: true);
+    await pass(tester, 2);
+    expect(server.sockets.last.queries, hasLength(1));
+    expect(vsBot, isNull);
+    await pass(tester, 8);
+    expect(vsBot, isTrue);
+    await close(tester);
+  });
+
+  testWidgets('połączenie milczy bez błędu: 10 s kolejki i najwyżej 5 s bez odpowiedzi, potem bot', (tester) async {
     await search(tester);
     server.sockets.single.dead = true;
-    await pass(tester, 18);
+    await pass(tester, 14);
+    expect(server.sockets, hasLength(1));
+    await pass(tester, 3);
     expect(vsBot, isTrue);
     expect(server.sockets.last.queries, isEmpty, reason: 'czas kolejki już minął');
     expect(server.sockets.last.botMatches, 1);

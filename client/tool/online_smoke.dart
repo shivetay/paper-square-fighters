@@ -16,7 +16,8 @@
 // Powrót do meczu (ADR 0031): gracz za proxy TCP traci ruch na 4 s, potem całe połączenie, i za każdym razem wraca
 // sam na tę samą planszę co rywal. Zamrożony na stałe przegrywa walkowerem po ok. 10 s, a celowe wyjście od razu.
 // Szukanie: telefon traci połączenie w kolejce, a serwer jeszcze o tym nie wie. Gracz wraca do kolejki nowym
-// połączeniem, nie trafia na własne stare zgłoszenie i po 10 s od startu gra z botem.
+// połączeniem, nie trafia na własne stare zgłoszenie i po 10 s od startu gra z botem. Gdy połączenie pada po znalezieniu
+// rywala, a przed wejściem, gracz wchodzi nowym do tego samego meczu.
 // Wymaga działającego serwera (server/run-local.ps1). Użycie: dart run tool/online_smoke.dart [host]
 // Serwer z internetu wymaga klucza: dart run -DNAKAMA_SERVER_KEY=... tool/online_smoke.dart <host>
 
@@ -97,7 +98,8 @@ Future<void> main(List<String> args) async {
     await _returnScenario(host, proxy, returning!);
     await _frozenScenario(host, proxy);
     await _leaveScenario(host);
-    await _searchScenario(proxy);
+    await _joinScenario(host, proxy);
+    await _searchScenario(proxy); // ostatni: jego martwe zgłoszenie stoi jeszcze w kolejce i zabrałoby komuś rywala
   }
   stdout.writeln('OK');
   exit(0);
@@ -352,6 +354,30 @@ Future<void> _searchScenario(_Proxy proxy) async {
   await net.close();
 }
 
+/// Ruch telefonu staje, gdy gracz czeka w kolejce, więc wiadomość o meczu dochodzi, a wejście do niego już nie.
+Future<void> _joinScenario(String host, _Proxy proxy) async {
+  final back = _Player('spóźniony', NakamaService.newPlayer(_Proxy.host), 0);
+  final rival = _Player('rywal', NakamaService.newPlayer(host), 0);
+  await back.net.connect();
+  await rival.net.connect();
+  back.listen();
+  rival.listen();
+  final late = back.net.findMatch();
+  await Future<void>.delayed(const Duration(milliseconds: 500));
+  proxy.freezeUplink();
+  final vsBot = rival.net.findMatch();
+  await _until(() => back.net.matchId != null, 'gracz nie dowiedział się o meczu');
+  final match = back.net.matchId;
+  proxy.dropClients();
+  if ((await Future.wait([late, vsBot])).any((b) => b)) _fail('zamiast rywala bot');
+  if (back.net.matchId != match || rival.net.matchId != match) _fail('gracz porzucił znaleziony mecz');
+  await _until(() => back.sawFight && rival.sawFight, 'walka się nie zaczęła');
+  stdout.writeln('zerwane połączenie przed wejściem: powrót do tego samego meczu: OK');
+  await back.net.leave();
+  await back.net.close();
+  await rival.net.close();
+}
+
 Future<void> _startFight(List<_Player> players) async {
   for (final p in players) {
     p.listen();
@@ -377,6 +403,7 @@ class _Proxy {
   final _sockets = <Socket>{};
   final _clients = <Socket>{};
   final _flows = <StreamSubscription<void>>{};
+  final _uplinks = <StreamSubscription<void>>{}; // od telefonu do serwera
   bool _frozen = false;
 
   static Future<_Proxy> start(String target) async {
@@ -398,12 +425,20 @@ class _Proxy {
     from.done.ignore();
     final flow = from.listen(to.add, onError: (_) => to.destroy(), onDone: to.destroy);
     _flows.add(flow);
+    if (_clients.contains(from)) _uplinks.add(flow);
     if (_frozen) flow.pause();
   }
 
   void freeze() {
     _frozen = true;
     for (final f in _flows) {
+      f.pause();
+    }
+  }
+
+  /// Zatrzymuje tylko to, co wysyła telefon, w połączeniach otwartych do tej pory.
+  void freezeUplink() {
+    for (final f in _uplinks) {
       f.pause();
     }
   }
@@ -421,6 +456,7 @@ class _Proxy {
       f.cancel();
     }
     _flows.clear();
+    _uplinks.clear();
     for (final c in _clients) {
       c.destroy();
     }

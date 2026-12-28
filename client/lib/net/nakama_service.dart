@@ -84,6 +84,11 @@ class _SocketLost implements Exception {
   const _SocketLost();
 }
 
+/// Serwer nie wpuścił do meczu: już przepadł albo jest dla innych graczy.
+class _JoinRefused implements Exception {
+  const _JoinRefused();
+}
+
 class NakamaService {
   /// Mecz na sesji [_api], tej samej co menu: osobne logowanie obok trwającego baza odrzuca, gdy konto dopiero powstaje.
   /// [openSocket] podstawia gniazdo w testach.
@@ -247,22 +252,26 @@ class NakamaService {
   }
 
   /// Szybki mecz: kolejka trybu [mode], a bez przeciwnika po [wait] mecz z botem na serwerze.
-  /// Po zerwaniu połączenia łączy się od nowa i szuka dalej; [wait] liczy się od początku szukania.
+  /// Po zerwaniu połączenia łączy się od nowa: wchodzi do znalezionego meczu albo szuka dalej; [wait] liczy się od początku szukania.
   /// Rzuca [QueueRefused], gdy serwer odmówi wejścia do kolejki, a inny błąd, gdy połączenie nie wraca.
   Future<bool> findMatch({GameMode mode = GameMode.moment, Duration wait = const Duration(seconds: 10)}) async {
     final waited = Completer<void>();
     final waitTimer = Timer(wait, waited.complete);
     var giveUp = false;
     Timer? limit;
+    String? rival; // znaleziony mecz z człowiekiem; rywal już w nim czeka
     try {
       for (;;) {
         // Po powrocie aplikacji z tła limit mógł już minąć: i tak jest jeszcze jedna próba.
         final last = giveUp;
         try {
           if (_lost.isCompleted) await _reopen();
-          final rival = waited.isCompleted ? null : await _queue(mode, waited.future);
+          if (rival == null && !waited.isCompleted) rival = await _queue(mode, waited.future);
           await _join(rival ?? await createBotMatch('normal', mode: mode));
           return rival == null;
+        } on _JoinRefused {
+          if (rival == null) rethrow;
+          rival = null; // przepadł w czasie przerwy
         } on _SocketLost {
           if (_closed || last) rethrow;
           limit ??= Timer(_returnLimit, () => giveUp = true);
@@ -329,7 +338,7 @@ class NakamaService {
     try {
       // Biblioteka nie zgłasza błędu, gdy serwer odmówi wejścia: zwraca wtedy pusty mecz.
       final match = await _request((socket) => socket.joinMatch(id));
-      if (match.matchId.isEmpty) throw StateError('server refused to join the match');
+      if (match.matchId.isEmpty) throw const _JoinRefused();
     } catch (_) {
       matchId = null;
       rethrow;
