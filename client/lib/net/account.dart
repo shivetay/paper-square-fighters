@@ -36,14 +36,26 @@ class NakamaApi {
     if (s != null && !s.hasExpired(DateTime.now().add(_renewBefore)) && _sessionDevice == device) return s;
     final running = _login;
     if (running != null && _sessionDevice == device) return running;
+    if (_sessionDevice != device) _session = null;
     _sessionDevice = device;
-    final login = _login = client.authenticateDevice(deviceId: device, create: true);
+    final login = _login = _authenticate(device);
     try {
       final fresh = await login;
       if (identical(_login, login)) _session = fresh;
       return fresh;
     } finally {
       if (identical(_login, login)) _login = null;
+    }
+  }
+
+  /// Loguje urządzenie. Gdy się nie uda, a dotychczasowy token jeszcze działa, żądanie idzie z nim.
+  Future<Session> _authenticate(String device) async {
+    try {
+      return await client.authenticateDevice(deviceId: device, create: true);
+    } catch (_) {
+      final current = _session;
+      if (current != null && !current.isExpired && _sessionDevice == device) return current;
+      rethrow;
     }
   }
 
