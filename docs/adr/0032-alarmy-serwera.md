@@ -24,7 +24,7 @@ włącza brak zgłoszenia. Awaria samego sprawdzania też jest więc widoczna.
   - średnie obciążenie z 15 minut przekracza 80% rdzeni,
   - certyfikat wygasa za mniej niż 14 dni.
 - **Drugie sprawdzenie:** skrypt na VPS potwierdza problem po minucie, zanim go zgłosi, więc wdrożenie nie włącza alarmu.
-- **Powiadomienia:** e-mail i push na telefon (Telegram albo inna aplikacja obsługiwana przez healthchecks.io).
+- **Powiadomienia:** tylko e-mail, jak przy kopiach. Bez Telegrama i innych aplikacji.
 - **Dane:** poza serwer wychodzi tylko nazwa problemu. Bez danych graczy i logów.
 
 ## Rozważane opcje

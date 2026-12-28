@@ -126,7 +126,7 @@ Dwa alarmy produkcji w healthchecks.io. Każdy zgłasza, że jest dobrze, a powi
 
 ### Uruchomienie (raz)
 
-1. **healthchecks.io**, dwa checki z powiadomieniami na e-mail i telefon (zakładka *Integrations*):
+1. **healthchecks.io**, dwa checki z powiadomieniem na e-mail (zakładka *Integrations*):
 
    | Nazwa | Period | Grace |
    |---|---|---|
@@ -144,7 +144,7 @@ Dwa alarmy produkcji w healthchecks.io. Każdy zgłasza, że jest dobrze, a powi
    ```
 
    Harmonogram rusza do 15 minut po wdrożeniu.
-4. **Próba:** w healthchecks.io wyślij testowe powiadomienie z każdej integracji i sprawdź, że oba checki są zielone.
+4. **Próba:** w healthchecks.io wyślij testowy e-mail (*Integrations*), sprawdź też spam i to, że oba checki są zielone.
 
 Przed przerwą dłuższą niż 3 minuty (np. restart VPS) wstrzymaj oba checki przyciskiem *Pause*. Wznowi je pierwsze zgłoszenie,
 więc przy dłuższej przerwie zaznacz też w *Filtering Rules* ignorowanie zgłoszeń wstrzymanego checku i wznów go ręcznie.
