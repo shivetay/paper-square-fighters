@@ -58,9 +58,36 @@ class QueueRefused implements Exception {
   const QueueRefused();
 }
 
+/// Otwiera gniazdo na serwerze [host] z tokenem [token]; [onClosed] zgłasza jego koniec albo błąd.
+typedef SocketOpener = NakamaWebsocketClient Function(String host, String token, void Function() onClosed);
+
+NakamaWebsocketClient _openWebsocket(String host, String token, void Function() onClosed) {
+  final server = ServerEndpoint(host);
+  // Nieudane połączenie zgłasza też błąd, którego biblioteka nie pozwala obsłużyć; bez strefy byłby to raport awarii.
+  return runZonedGuarded(
+    () => NakamaWebsocketClient.init(
+      // Osobne gniazdo na każde połączenie: biblioteka trzyma gniazda pod kluczem i oddaje istniejące.
+      key: 'match-${DateTime.now().microsecondsSinceEpoch}',
+      host: host,
+      port: server.httpPort,
+      ssl: server.ssl,
+      token: token,
+      onDone: onClosed,
+      onError: (_) => onClosed(),
+    ),
+    (_, __) {},
+  )!;
+}
+
+/// Gniazdo padło albo nie odpowiada.
+class _SocketLost implements Exception {
+  const _SocketLost();
+}
+
 class NakamaService {
   /// Mecz na sesji [_api], tej samej co menu: osobne logowanie obok trwającego baza odrzuca, gdy konto dopiero powstaje.
-  NakamaService(this._api);
+  /// [openSocket] podstawia gniazdo w testach.
+  NakamaService(this._api, {SocketOpener openSocket = _openWebsocket}) : _openClient = openSocket;
 
   /// Osobny gracz z nowym kontem (narzędzia z kilkoma graczami w jednym procesie).
   factory NakamaService.newPlayer(String host) {
@@ -69,6 +96,7 @@ class NakamaService {
   }
 
   final NakamaApi _api;
+  final SocketOpener _openClient;
   String get host => _api.host;
 
   /// Losowy identyfikator konta (128 bitów). Działa jak hasło, więc generator jest kryptograficzny.
@@ -84,8 +112,13 @@ class NakamaService {
   static const _returnLimit = Duration(seconds: 10);
   static const _stepTimeout = Duration(seconds: 3);
 
+  /// Przed meczem nic nie goni, a pierwsza odpowiedź czeka jeszcze na zestawienie połączenia.
+  static const _lobbyStepTimeout = Duration(seconds: 5);
+
   late final String _device;
   late NakamaWebsocketClient _socket;
+  Completer<void> _lost = Completer(); // kończy się razem z bieżącym gniazdem
+  bool _closed = false;
   late Session session;
   String? matchId;
 
@@ -113,26 +146,13 @@ class NakamaService {
   }
 
   void _openSocket() {
-    final server = ServerEndpoint(host);
     final zone = Zone.current;
+    final lost = _lost = Completer<void>();
     late final NakamaWebsocketClient socket;
-    void closed() => zone.run(() {
+    socket = _openClient(host, session.token, () => zone.run(() {
+          if (!lost.isCompleted) lost.complete();
           if (identical(socket, _socket)) _reconnect();
-        });
-    // Nieudane połączenie zgłasza też błąd, którego biblioteka nie pozwala obsłużyć; bez strefy byłby to raport awarii.
-    socket = runZonedGuarded(
-      () => NakamaWebsocketClient.init(
-        // Osobne gniazdo na każde połączenie: biblioteka trzyma gniazda pod kluczem i oddaje istniejące.
-        key: 'match-${DateTime.now().microsecondsSinceEpoch}',
-        host: host,
-        port: server.httpPort,
-        ssl: server.ssl,
-        token: session.token,
-        onDone: closed,
-        onError: (_) => closed(),
-      ),
-      (_, __) {},
-    )!;
+        }));
     _socket = socket;
     _data = socket.onMatchData.listen((d) {
       if (d.matchId != matchId) return;
@@ -192,10 +212,8 @@ class NakamaService {
 
   /// Jedna próba powrotu: true = w meczu, false = serwer odmówił (mecz się skończył), null = brak połączenia.
   Future<bool?> _tryReturn(String id) async {
-    _dropSocket();
     try {
-      // Token żyje krócej niż mecz z kolejką, a klient API może trzymać martwe połączenie, stąd nowe logowanie.
-      session = await ServerEndpoint(host).freshClient().authenticateDevice(deviceId: _device, create: false).timeout(_stepTimeout);
+      await _renewSession();
       if (matchId != id) return null;
       _openSocket();
       return (await _socket.joinMatch(id).timeout(_stepTimeout)).matchId.isNotEmpty;
@@ -204,6 +222,24 @@ class NakamaService {
     }
   }
 
+  /// Token żyje krócej niż mecz z kolejką, a klient API może trzymać martwe połączenie, stąd nowe logowanie.
+  Future<void> _renewSession() async {
+    _dropSocket();
+    session = await _api.freshClient().authenticateDevice(deviceId: _device, create: false).timeout(_stepTimeout);
+  }
+
+  /// Żądanie przed meczem. Biblioteka nie kończy żądań wysłanych do gniazda, które padło, stąd [_SocketLost].
+  Future<T> _request<T>(Future<T> Function(NakamaWebsocketClient socket) send) async {
+    final lost = _lost;
+    if (lost.isCompleted) throw const _SocketLost();
+    return Future.any([send(_socket), _whenLost<T>()]).timeout(_lobbyStepTimeout, onTimeout: () {
+      if (!lost.isCompleted) lost.complete();
+      throw const _SocketLost();
+    });
+  }
+
+  Future<T> _whenLost<T>() => _lost.future.then((_) => throw const _SocketLost());
+
   /// Odpina gniazdo i zamyka je w tle: martwe zamyka się kilka sekund.
   void _dropSocket() {
     _data?.cancel();
@@ -211,38 +247,75 @@ class NakamaService {
   }
 
   /// Szybki mecz: kolejka trybu [mode], a bez przeciwnika po [wait] mecz z botem na serwerze.
-  /// Rzuca [QueueRefused], gdy serwer odmówi wejścia do kolejki.
+  /// Po zerwaniu połączenia łączy się od nowa i szuka dalej; [wait] liczy się od początku szukania.
+  /// Rzuca [QueueRefused], gdy serwer odmówi wejścia do kolejki, a inny błąd, gdy połączenie nie wraca.
   Future<bool> findMatch({GameMode mode = GameMode.moment, Duration wait = const Duration(seconds: 10)}) async {
-    final matched = Completer<String>();
+    final waited = Completer<void>();
+    final waitTimer = Timer(wait, waited.complete);
+    var giveUp = false;
+    Timer? limit;
+    try {
+      for (;;) {
+        // Po powrocie aplikacji z tła limit mógł już minąć: i tak jest jeszcze jedna próba.
+        final last = giveUp;
+        try {
+          if (_lost.isCompleted) await _reopen();
+          final rival = waited.isCompleted ? null : await _queue(mode, waited.future);
+          await _join(rival ?? await createBotMatch('normal', mode: mode));
+          return rival == null;
+        } on _SocketLost {
+          if (_closed || last) rethrow;
+          limit ??= Timer(_returnLimit, () => giveUp = true);
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    } finally {
+      waitTimer.cancel();
+      limit?.cancel();
+    }
+  }
+
+  /// Nowe gniazdo w miejsce zerwanego przed meczem.
+  Future<void> _reopen() async {
+    if (_closed) throw const _SocketLost();
+    try {
+      await _renewSession();
+    } catch (_) {
+      throw const _SocketLost();
+    }
+    if (_closed) throw const _SocketLost(); // gracz wyszedł w trakcie
+    _openSocket();
+  }
+
+  /// Czeka w kolejce trybu [mode] na mecz z człowiekiem; null, gdy minął czas [waited].
+  Future<String?> _queue(GameMode mode, Future<void> waited) async {
+    final matched = Completer<String?>();
     final sub = _socket.onMatchmakerMatched.listen((m) {
       if (!matched.isCompleted && m.matchId != null) matched.complete(m.matchId);
     });
-    // Osobna kolejka na tryb: dobiera tylko zgłoszenia z tym samym `mode`.
-    final ticket = await _socket.addMatchmaker(
-        minCount: 2, maxCount: 2, query: '+properties.mode:${mode.name}', stringProperties: {'mode': mode.name});
-    // Biblioteka nie zgłasza błędu, gdy serwer odmówi: zwraca wtedy pusty bilet.
-    if (ticket.ticket.isEmpty) {
-      await sub.cancel();
-      throw const QueueRefused();
-    }
-    String id;
-    var vsBot = false;
     try {
-      id = await matched.future.timeout(wait);
-    } on TimeoutException {
-      await _socket.removeMatchmaker(ticket.ticket);
-      id = await createBotMatch('normal', mode: mode);
-      vsBot = true;
+      // Osobna kolejka na tryb: dobiera tylko zgłoszenia z tym samym `mode`. Własne konto jest wykluczone, bo po
+      // zerwaniu połączenia serwer jeszcze przez chwilę trzyma w kolejce poprzednie zgłoszenie gracza.
+      final player = userId.replaceAll('-', '');
+      final ticket = await _request((socket) => socket.addMatchmaker(
+          minCount: 2,
+          maxCount: 2,
+          query: '+properties.mode:${mode.name} -properties.player:$player',
+          stringProperties: {'mode': mode.name, 'player': player}));
+      // Biblioteka nie zgłasza błędu, gdy serwer odmówi: zwraca wtedy pusty bilet.
+      if (ticket.ticket.isEmpty) throw const QueueRefused();
+      final id = await Future.any([matched.future, waited.then((_) => null), _whenLost<String?>()]);
+      if (id == null) await _request((socket) => socket.removeMatchmaker(ticket.ticket));
+      return id;
     } finally {
-      await sub.cancel();
+      sub.cancel().ignore();
     }
-    await _join(id);
-    return vsBot;
   }
 
   /// Tworzy mecz z botem na serwerze; wejść do niego może tylko ten gracz.
   Future<String> createBotMatch(String level, {GameMode mode = GameMode.moment}) async {
-    final res = await _socket.rpc(id: 'create_bot_match', payload: jsonEncode({'level': level, 'mode': mode.name}));
+    final res = await _request(
+        (socket) => socket.rpc(id: 'create_bot_match', payload: jsonEncode({'level': level, 'mode': mode.name})));
     return (jsonDecode(res.payload) as Map<String, dynamic>)['matchId'] as String;
   }
 
@@ -253,11 +326,13 @@ class NakamaService {
     // matchId przed wejściem: serwer rozsyła fazę (np. `ready`) już w trakcie wejścia,
     // a wiadomości z innym matchId są odrzucane.
     matchId = id;
-    // Biblioteka nie zgłasza błędu, gdy serwer odmówi wejścia: zwraca wtedy pusty mecz.
-    final match = await _socket.joinMatch(id);
-    if (match.matchId.isEmpty) {
+    try {
+      // Biblioteka nie zgłasza błędu, gdy serwer odmówi wejścia: zwraca wtedy pusty mecz.
+      final match = await _request((socket) => socket.joinMatch(id));
+      if (match.matchId.isEmpty) throw StateError('server refused to join the match');
+    } catch (_) {
       matchId = null;
-      throw StateError('server refused to join the match');
+      rethrow;
     }
     _startWatch();
     await syncClock();
@@ -313,6 +388,8 @@ class NakamaService {
   }
 
   Future<void> close() async {
+    _closed = true;
+    if (!_lost.isCompleted) _lost.complete(); // kończy szukanie w toku
     matchId = null;
     _stopWatch();
     _dropSocket();

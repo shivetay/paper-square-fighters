@@ -15,6 +15,8 @@
 // Nowe konto nie może samo zapisać sobie energii w storage.
 // Powrót do meczu (ADR 0031): gracz za proxy TCP traci ruch na 4 s, potem całe połączenie, i za każdym razem wraca
 // sam na tę samą planszę co rywal. Zamrożony na stałe przegrywa walkowerem po ok. 10 s, a celowe wyjście od razu.
+// Szukanie: telefon traci połączenie w kolejce, a serwer jeszcze o tym nie wie. Gracz wraca do kolejki nowym
+// połączeniem, nie trafia na własne stare zgłoszenie i po 10 s od startu gra z botem.
 // Wymaga działającego serwera (server/run-local.ps1). Użycie: dart run tool/online_smoke.dart [host]
 // Serwer z internetu wymaga klucza: dart run -DNAKAMA_SERVER_KEY=... tool/online_smoke.dart <host>
 
@@ -95,6 +97,7 @@ Future<void> main(List<String> args) async {
     await _returnScenario(host, proxy, returning!);
     await _frozenScenario(host, proxy);
     await _leaveScenario(host);
+    await _searchScenario(proxy);
   }
   stdout.writeln('OK');
   exit(0);
@@ -330,6 +333,25 @@ Future<void> _leaveScenario(String host) async {
   }
 }
 
+/// Zerwanie w kolejce tylko od strony telefonu, jak przy zmianie sieci: stara sesja stoi dalej w kolejce serwera.
+Future<void> _searchScenario(_Proxy proxy) async {
+  final net = NakamaService.newPlayer(_Proxy.host);
+  await net.connect();
+  final token = net.session.token;
+  final at = DateTime.now();
+  final search = net.findMatch();
+  await Future<void>.delayed(const Duration(seconds: 1));
+  proxy.dropClients();
+  final vsBot = await search.timeout(const Duration(seconds: 25));
+  final after = DateTime.now().difference(at).inMilliseconds;
+  if (net.session.token == token) _fail('szukanie nie połączyło się od nowa');
+  if (!vsBot) _fail('gracz trafił na własne stare zgłoszenie');
+  if (after < 9500 || after > 13000) _fail('bot po $after ms zamiast ok. 10 s');
+  stdout.writeln('zerwane połączenie w kolejce: mecz z botem po $after ms: OK');
+  await net.leave();
+  await net.close();
+}
+
 Future<void> _startFight(List<_Player> players) async {
   for (final p in players) {
     p.listen();
@@ -353,6 +375,7 @@ class _Proxy {
   static const host = '127.0.0.2';
 
   final _sockets = <Socket>{};
+  final _clients = <Socket>{};
   final _flows = <StreamSubscription<void>>{};
   bool _frozen = false;
 
@@ -360,6 +383,7 @@ class _Proxy {
     final proxy = _Proxy();
     for (final port in [7349, 7350]) {
       (await ServerSocket.bind(host, port)).listen((client) async {
+        proxy._clients.add(client);
         final server = await Socket.connect(target, port);
         proxy
           .._pipe(client, server)
@@ -389,6 +413,18 @@ class _Proxy {
     for (final f in _flows) {
       f.resume();
     }
+  }
+
+  /// Zrywa połączenia tylko po stronie telefonu; serwer nie dostaje ich końca.
+  void dropClients() {
+    for (final f in _flows) {
+      f.cancel();
+    }
+    _flows.clear();
+    for (final c in _clients) {
+      c.destroy();
+    }
+    _clients.clear();
   }
 
   void cut() {

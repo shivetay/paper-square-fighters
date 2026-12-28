@@ -107,6 +107,7 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Klient czyta tablice wprost przez API Nakamy (odczyt leaderboardu jest publiczny, zapis do tablic authoritative tylko z serwera), bez osobnego RPC.
 - **Hall of Fame** ([ADR 0024](adr/0024-hall-of-fame.md)): przy zerowaniu serwer zapisuje top 10 roku każdego trybu (`server/src/hall_of_fame.ts`, storage bez odczytu i zapisu dla klienta), a po przestoju dopisuje ostatni rok przy starcie. Wpis znika razem z kontem gracza. RPC `get_hall_of_fame` → `{moment, frenzy, combo: [{year, nick, mine}]}`, tylko numery 1.
 - Matchmaking bez rankingu: pierwszy wolny rywal z kolejki (#15). Po 10 s bot.
+- Połączenie zerwane w trakcie szukania: aplikacja loguje się od nowa i wraca do kolejki, a 10 s liczy się dalej. Gdy sieć nie wraca przez ok. 10 s, pokazuje „No connection”. Zgłoszenie wyklucza własne konto (`-properties.player`), bo serwer jeszcze przez chwilę trzyma poprzednie.
 - Brak sezonów i lig. Glicko-2 i dobór po ratingu odrzucone.
 
 ## Energia
