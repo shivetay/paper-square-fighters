@@ -30,15 +30,18 @@ services:
       GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
     entrypoint: ["/bin/sh", "-ec"]
     # Logowanie Google włącza się tylko razem z listą aplikacji, których tokeny przyjmuje Nakama.
+    # Zakupy tak samo: dopiero z kluczami w iap.yml. Są w pliku, więc nie widać ich w argumentach ani w docker inspect.
     command:
       - |
         /nakama/nakama migrate up --config /config/nakama.yml
         IFS=,
         for id in $$GOOGLE_CLIENT_IDS; do set -- "$$@" --google_auth.client_ids "$$id"; done
         [ $$# -eq 0 ] || set -- "$$@" --runtime.env GOOGLE_LOGIN=on
+        [ ! -s /config/iap.yml ] || set -- "$$@" --config /config/iap.yml --runtime.env GOOGLE_PURCHASES=on
         exec /nakama/nakama --config /config/nakama.yml "$$@"
     volumes:
       - ./nakama.yml:/config/nakama.yml:ro
+      - ./iap.yml:/config/iap.yml:ro
       - ./modules:/nakama/data/modules:ro
     networks:
       db:

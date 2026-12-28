@@ -1,5 +1,5 @@
 // Ustawienia gracza zapisane na urządzeniu: dźwięk, wibracje, zgoda na raporty awarii, wybrany awatar,
-// kosmetyki i postęp samouczka (działają też offline).
+// kosmetyki, zakup „Bez reklam” i postęp samouczka (działają też offline).
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,6 +23,7 @@ class GameSettings extends ChangeNotifier {
   static const _boardKey = 'cosmetics_board';
   static const _penKey = 'cosmetics_pen';
   static const _themeKey = 'cosmetics_theme';
+  static const _adsRemovedKey = 'ads_removed';
   static const _warmupKey = 'tutorial_matches';
   static const _notesKey = 'tutorial_notes';
 
@@ -33,6 +34,7 @@ class GameSettings extends ChangeNotifier {
   bool _crashCleanup = false;
   int? _avatar;
   Cosmetics? _cosmetics;
+  bool _adsRemoved = false;
   int _warmupMatches = 0;
   Set<TutorialNote> _notes = {};
 
@@ -53,6 +55,9 @@ class GameSettings extends ChangeNotifier {
 
   /// false na nowym urządzeniu: wybór trzeba wziąć z serwera.
   bool get cosmeticsChosen => _cosmetics != null;
+
+  /// Uprawnienie „Bez reklam” z ostatniej odpowiedzi serwera (ADR 0033). Zmienia je [GameAds.setRemoved].
+  bool get adsRemoved => _adsRemoved;
 
   /// Mecze z botem rozegrane do końca, najwyżej [warmupGoal].
   int get warmupMatches => _warmupMatches;
@@ -76,6 +81,7 @@ class GameSettings extends ChangeNotifier {
             board: _prefs!.getString(_boardKey),
             pen: _prefs!.getString(_penKey),
             theme: _prefs!.getString(_themeKey));
+    _adsRemoved = _prefs!.getBool(_adsRemovedKey) ?? false;
     _warmupMatches = _prefs!.getInt(_warmupKey) ?? 0;
     final notes = _prefs!.getStringList(_notesKey) ?? const [];
     _notes = {for (final n in TutorialNote.values) if (notes.contains(n.name)) n};
@@ -129,6 +135,12 @@ class GameSettings extends ChangeNotifier {
     await _prefs?.setString(_penKey, c.pen.name);
     await _prefs?.setString(_themeKey, c.theme.name);
     await _prefs?.setStringList(_emotesKey, [for (final e in c.emotes) e.name]);
+  }
+
+  Future<void> setAdsRemoved(bool removed) async {
+    _adsRemoved = removed;
+    notifyListeners();
+    await _prefs?.setBool(_adsRemovedKey, removed);
   }
 
   /// Mecz z botem skończony. Postęp samouczka zostaje na urządzeniu także po usunięciu konta.

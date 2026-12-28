@@ -1,4 +1,5 @@
-// Sklep (ADR 0022, 0023, 0025): awatary, emotki, kartki, style rysowania i motywy. Posiadaną rzecz tap włącza, płatna czeka na zakupy w aplikacji.
+// Sklep (ADR 0022, 0023, 0025, 0033): „Bez reklam”, awatary, emotki, kartki, style rysowania i motywy.
+// Posiadaną rzecz tap włącza; płatne kosmetyki czekają na zakupy.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -8,12 +9,14 @@ import 'crash/crash_place.dart';
 import 'feedback/settings.dart';
 import 'net/account.dart';
 import 'net/cosmetics.dart';
+import 'purchases/remove_ads.dart';
 import 'theme_preview_screen.dart';
 import 'ui/avatars.dart';
 import 'ui/cosmetic_tiles.dart';
 import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
+import 'ui/remove_ads_card.dart';
 
 enum _Tab { avatars, emotes, boards, pens, themes }
 
@@ -34,6 +37,7 @@ class _ShopScreenState extends State<ShopScreen> {
   void initState() {
     super.initState();
     _sync();
+    removeAds.refresh();
   }
 
   Future<void> _sync() async {
@@ -65,6 +69,8 @@ class _ShopScreenState extends State<ShopScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
+                  const RemoveAdsCard(),
+                  const SizedBox(height: 14),
                   CircledChoice<_Tab>(
                     options: const [
                       (_Tab.avatars, 'Avatars'),

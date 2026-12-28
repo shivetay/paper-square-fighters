@@ -5,7 +5,7 @@
 # init-env.sh <nazwa> <port konsoli> <limit RAM> <limit CPU> <nazwa węzła, do 16 znaków> [klienci Google po przecinku]
 set -euo pipefail
 umask 077
-touch .env
+touch .env iap.yml # iap.yml: klucze zakupów wpisane ręcznie (README); pusty = zakupy wyłączone
 put() { grep -q "^$1=" .env || echo "$1=$2" >> .env; }
 rnd() { openssl rand -hex "$1"; }
 put STACK "$1"; put CONSOLE_PORT "$2"; put MEM_LIMIT "$3"; put CPU_LIMIT "$4"; put NODE_NAME "$5"

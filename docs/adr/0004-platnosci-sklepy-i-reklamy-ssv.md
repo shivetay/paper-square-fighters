@@ -1,6 +1,6 @@
 # ADR 0004: Płatności: zakupy w sklepach z walidacją w Nakamie i reklamy AdMob z weryfikacją na serwerze
 
-- **Status:** proponowany
+- **Status:** przyjęty, uzupełniony przez [ADR 0033](0033-zakup-bez-reklam.md) (pierwszy zakup, przenoszenie między profilami)
 - **Data:** 2026-12-20
 - **Issue:** brak
 

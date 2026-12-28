@@ -16,6 +16,7 @@ import 'package:paper_square_fighters/ui/match_hud.dart';
 
 import 'fake_cosmetics.dart';
 import 'fake_friends.dart';
+import 'fake_purchases.dart';
 
 /// Atrapa tablic: osobne strony dla trybów, opcjonalnie błąd połączenia.
 class FakeRanking implements RankingSource {
@@ -202,7 +203,7 @@ void main() {
       GameMode.moment: momentPage,
       GameMode.frenzy: RankingPage(top: const [], around: const [], me: entry(5, 'me', 1, 0)),
     });
-    await tester.pumpWidget(app(MenuScreen(sources: (_) => (src, _NoProfile(), NakamaGroups(NakamaApi('', () async => '')), _NoEnergy(), FakeCosmetics(fail: true), FakeFriends()))));
+    await tester.pumpWidget(app(MenuScreen(sources: (_) => (src, _NoProfile(), NakamaGroups(NakamaApi('', () async => '')), _NoEnergy(), FakeCosmetics(fail: true), FakeFriends(), FakePurchases(available: false)))));
     await tester.pumpAndSettle();
     expect(find.text('30 pts'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Frenzy'));
@@ -215,14 +216,14 @@ void main() {
   });
 
   testWidgets('pasek w menu bez serwera pokazuje „—”', (tester) async {
-    await tester.pumpWidget(app(MenuScreen(sources: (_) => (FakeRanking(fail: true), _NoProfile(), NakamaGroups(NakamaApi('', () async => '')), _NoEnergy(), FakeCosmetics(fail: true), FakeFriends()))));
+    await tester.pumpWidget(app(MenuScreen(sources: (_) => (FakeRanking(fail: true), _NoProfile(), NakamaGroups(NakamaApi('', () async => '')), _NoEnergy(), FakeCosmetics(fail: true), FakeFriends(), FakePurchases(available: false)))));
     await tester.pumpAndSettle();
     expect(find.text('—'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^Ranking: unknown in Moment')), findsOneWidget);
   });
 
   testWidgets('gracz bez rekordu ma w pasku 0 pkt', (tester) async {
-    await tester.pumpWidget(app(MenuScreen(sources: (_) => (FakeRanking(), _NoProfile(), NakamaGroups(NakamaApi('', () async => '')), _NoEnergy(), FakeCosmetics(fail: true), FakeFriends()))));
+    await tester.pumpWidget(app(MenuScreen(sources: (_) => (FakeRanking(), _NoProfile(), NakamaGroups(NakamaApi('', () async => '')), _NoEnergy(), FakeCosmetics(fail: true), FakeFriends(), FakePurchases(available: false)))));
     expect(find.text('—'), findsOneWidget, reason: 'zanim przyjdzie odpowiedź');
     await tester.pumpAndSettle();
     expect(find.text('0 pts'), findsOneWidget);

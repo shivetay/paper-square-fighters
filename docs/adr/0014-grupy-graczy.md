@@ -1,6 +1,6 @@
 # ADR 0014: Grupy graczy z własnym rankingiem
 
-- **Status:** przyjęty, uzupełniony przez [ADR 0026](0026-znajomi.md) (zaproszenia po nicku)
+- **Status:** przyjęty, uzupełniony przez [ADR 0026](0026-znajomi.md) (zaproszenia po nicku) i [ADR 0034](0034-dodatkowe-miejsca-w-grupie.md) (dodatkowe miejsca)
 - **Data:** 2026-12-22
 - **Issue:** #79, #80, #81
 

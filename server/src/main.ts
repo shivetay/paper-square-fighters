@@ -27,6 +27,7 @@ import {
   rpcGetProfile,
   rpcUpdateProfile,
 } from './profile';
+import { onGooglePurchaseNotification, rpcClaimPurchase, rpcGetPurchases } from './purchases';
 import { createLeaderboards, Mode, parseMode } from './ranking';
 import { DUEL_MATCH } from './tournament';
 import {
@@ -38,6 +39,17 @@ import {
   matchSignal,
   matchTerminate,
 } from './match';
+
+// Te hooki są w Nakamie 3.43, a brakuje ich w typach.
+declare global {
+  namespace nkruntime {
+    interface Initializer {
+      registerBeforeValidatePurchaseFacebookInstant(fn: () => never): void;
+      registerBeforeListSubscriptions(fn: () => never): void;
+      registerBeforeGetSubscription(fn: () => never): void;
+    }
+  }
+}
 
 /** Precyzja bota (odchylenie tapu w ms) dla poziomów z klienta. */
 const BOT_SIGMA_MS: { [level: string]: number } = { easy: 140, normal: 70, hard: 35 };
@@ -133,6 +145,8 @@ function InitModule(
   initializer.registerRpc('leave_group', rpcLeaveGroup);
   initializer.registerRpc('delete_group', rpcDeleteGroup);
   initializer.registerRpc('group_tournament', rpcGroupTournament);
+  initializer.registerRpc('get_purchases', rpcGetPurchases);
+  initializer.registerRpc('claim_purchase', rpcClaimPurchase);
 
   initializer.registerBeforeAuthenticateDevice(beforeAuthenticateDevice);
   initializer.registerAfterAuthenticateDevice(afterAuthenticateDevice);
@@ -199,6 +213,18 @@ function InitModule(
   initializer.registerBeforeUnlinkGameCenter(rejectRequest);
   initializer.registerBeforeUnlinkGoogle(rejectRequest);
   initializer.registerBeforeUnlinkSteam(rejectRequest);
+
+  // Zakupy tylko przez RPC powyżej (ADR 0033): wbudowane API zapisałoby zakup z pominięciem naszych zasad.
+  initializer.registerBeforeValidatePurchaseApple(rejectRequest);
+  initializer.registerBeforeValidatePurchaseGoogle(rejectRequest);
+  initializer.registerBeforeValidatePurchaseHuawei(rejectRequest);
+  initializer.registerBeforeValidatePurchaseFacebookInstant(rejectRequest);
+  initializer.registerBeforeValidatePurchaseSamsung(rejectRequest);
+  initializer.registerBeforeValidateSubscriptionApple(rejectRequest);
+  initializer.registerBeforeValidateSubscriptionGoogle(rejectRequest);
+  initializer.registerBeforeListSubscriptions(rejectRequest);
+  initializer.registerBeforeGetSubscription(rejectRequest);
+  initializer.registerPurchaseNotificationGoogle(onGooglePurchaseNotification);
 
   initializer.registerLeaderboardReset(onLeaderboardReset);
   createLeaderboards(nk, logger);

@@ -1,7 +1,23 @@
+# Powiadomienia Google o zwrotach (ADR 0033) Nakama przyjmuje tylko na porcie konsoli. Z zewnątrz przechodzi wyłącznie
+# POST na ten jeden adres z tajną końcówką; reszta konsoli zostaje za tunelem SSH.
+(google_refunds) {
+	@google_refunds {
+		method POST
+		path_regexp ^/v2/console/google/notifications/[0-9a-f]{64}$
+	}
+	handle @google_refunds {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy {args[0]}:7351
+	}
+}
+
 # Telefon loguje się przez gRPC (7349), przeglądarka przez REST, a mecz idzie po WebSocket (7350).
 (nakama) {
 	@grpc header Content-Type application/grpc*
 	reverse_proxy @grpc h2c://{args[0]}:7349
+	import google_refunds {args[0]}
 	reverse_proxy {args[0]}:7350
 }
 
