@@ -18,6 +18,10 @@ class NakamaApi {
   final String host;
   final DeviceIdProvider deviceId;
   late final NakamaBaseClient client = ServerEndpoint(host).client();
+
+  /// Klient z nowym połączeniem: [client] po zmianie sieci może czekać na odpowiedź w martwym.
+  NakamaBaseClient freshClient() => ServerEndpoint(host).freshClient();
+
   Session? _session;
   String? _sessionDevice;
 
