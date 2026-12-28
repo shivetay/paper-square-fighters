@@ -54,8 +54,12 @@ Uwagi projektowe:
 |---|---|---|
 | Energia: 25 sztuk, najwyżej 1 pakiet dziennie | 4,99 zł | do ustalenia |
 | Edytor kolorów (na zawsze) | 9,99 zł | 2,99 |
-| Pakiet narzędzi (5 narzędzi) | 14,99 zł | 3,99 |
-| Pakiet awatarów / stempli | 7,99 zł | 1,99 |
+| 6 emotek ([ADR 0036](adr/0036-pakiety-stylistyczne.md)) | 2,99 zł | do ustalenia |
+| 14 awatarów | 6,99 zł | do ustalenia |
+| 9 kartek | 7,99 zł | do ustalenia |
+| Motyw gry (Chalkboard, Wood albo Brick wall) | 9,99 zł | do ustalenia |
+| 6 stylów rysowania | 14,99 zł | 3,99 |
+| 3 motywy razem | 19,99 zł | do ustalenia |
 | Bez reklam (usuwa banery; nagradzane zostają jako opcja) | 14,99 zł | 3,99 |
 | 6 miejsc w grupie na stałe, bez limitu zakupów | 4,99 zł | do ustalenia |
 | Pakiet startowy (edytor + 2 narzędzia + bez reklam), oferta raz | 19,99 zł | 4,99 |
@@ -101,15 +105,15 @@ Nagrodę przyznaje serwer: Google wywołuje endpoint Nakamy (SSV), a serwer spra
 
 - Gry tego typu zarabiają głównie skalą. Przy małej bazie graczy przychód z reklam to zwykle kilka groszy dziennie na aktywnego gracza.
 - Kosmetyki kupuje typowo 1–3% graczy, ale dają większość przychodu w grach z rywalizacją.
-- Najważniejszy wskaźnik na etapie testów to **retencja D1 i D7**, nie przychód. Monetyzację włączamy dopiero, gdy D1 > 35%. Wyjątki: „Bez reklam” ([ADR 0033](adr/0033-zakup-bez-reklam.md)) i miejsca w grupie ([ADR 0034](adr/0034-dodatkowe-miejsca-w-grupie.md)).
+- Najważniejszy wskaźnik na etapie testów to **retencja D1 i D7**, nie przychód. Monetyzację włączamy dopiero, gdy D1 > 35%. Wyjątki: „Bez reklam” ([ADR 0033](adr/0033-zakup-bez-reklam.md)), miejsca w grupie ([ADR 0034](adr/0034-dodatkowe-miejsca-w-grupie.md)) i pakiety stylistyczne ([ADR 0036](adr/0036-pakiety-stylistyczne.md)).
 
 ## Kolejność wdrażania
 
 Cztery miejsca na reklamy bez nagród działają na Androidzie: w release prawdziwe, w debug testowe reklamy Google. Przed nimi gra zbiera zgodę ([ADR 0018](adr/0018-zgoda-na-reklamy.md)), a iOS czeka ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
 
 1. Prototyp i beta: mierzymy zabawę i retencję; na teście zamkniętym sprawdzamy zakup „Bez reklam”.
-2. Wydanie miękkie (1–2 kraje): „Bez reklam”, miejsca w grupie, edytor kolorów, kilka narzędzi, reklama nagradzana „skrzynka dnia”.
-3. Pełne wydanie: sklep z kosmetykami.
+2. Wydanie miękkie (1–2 kraje): „Bez reklam”, miejsca w grupie, pakiety stylistyczne, edytor kolorów, reklama nagradzana „skrzynka dnia”.
+3. Pełne wydanie: kolejne pakiety, w tym awatary i emotki do motywów.
 4. Po stabilizacji: karnet sezonowy (wymaga decyzji o sezonach, [ADR 0011](adr/0011-ranking-punktowy-roczny.md)), mediacja reklam.
 
 ## Źródła

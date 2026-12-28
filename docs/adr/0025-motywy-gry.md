@@ -1,6 +1,6 @@
 # ADR 0025: Motywy całej gry
 
-- **Status:** przyjęty
+- **Status:** przyjęty, uzupełniony przez [ADR 0036](0036-pakiety-stylistyczne.md) (ceny; motyw sprzedawany przed awatarami i emotkami)
 - **Data:** 2026-12-23
 - **Issue:** #38
 
