@@ -49,7 +49,7 @@
 
 ## Etap 6. Wydanie globalne
 
-- Sklep kosmetyków. Zakładka Shop powstaje wcześniej, bez płatności ([ADR 0022](adr/0022-sklep-z-kosmetykami.md), [ADR 0023](adr/0023-plansze-i-style-rysowania.md)). Motywy gry (Notebook, Chalkboard, Wood, Brick wall) w zakładce Themes, ([ADR 0025](adr/0025-motywy-gry.md)), sprzedawane w pakietach od pierwszego wydania ([ADR 0036](adr/0036-pakiety-stylistyczne.md)). Awatary i emotki do motywów to następna zmiana.
+- Sklep kosmetyków. Zakładka Shop powstaje wcześniej, bez płatności ([ADR 0022](adr/0022-sklep-z-kosmetykami.md), [ADR 0023](adr/0023-plansze-i-style-rysowania.md)). Motywy gry (Notebook, Chalkboard, Wood, Brick wall) w zakładce Themes ([ADR 0025](adr/0025-motywy-gry.md)), sprzedawane w pakietach od pierwszego wydania ([ADR 0036](adr/0036-pakiety-stylistyczne.md)). Awatary i emotki do motywów to następna zmiana.
 - Rankingi krajowe.
 - Przed wydaniem: sprawdzenie nazwy „Paper Square Fighters” w bazach EUIPO i UPRP ([ADR 0029](adr/0029-wyzwanie-przez-link.md)).
 - Mediacja reklam, karnet sezonowy.
