@@ -242,6 +242,16 @@ test('token „Bez reklam” nie daje miejsc, a token miejsc nie wyłącza rekla
   assert.deepEqual([...f.bought.values()].map((row) => row.split(':')[0]), ['remove_ads', 'group_places_6']);
 });
 
+test('zakup kilku sztuk naraz nie daje pakietu, jedna sztuka daje', () => {
+  const f = fake();
+  const g = f.group();
+  f.google[token(1)] = { purchaseState: 0, quantity: 3 };
+  assert.deepEqual(f.claim('a', g.id), { error: 'invalid' });
+  assert.deepEqual([f.limit(g.id), f.bought.size], [10, 0]);
+  f.google[token(1)] = { purchaseState: 0, quantity: 1 };
+  assert.deepEqual(f.claim('a', g.id), { limit: 16 });
+});
+
 test('czekająca płatność, odmowa i błąd Google nie dają miejsc', () => {
   const f = fake();
   const g = f.group();

@@ -13,7 +13,7 @@ const CLAIMS_MAX = 10;
 const CLAIMS_WINDOW_S = 60;
 
 /**
- * unavailable: serwer bez kluczy Google; invalid: Google nie zna takiego zakupu; pending: gracz jeszcze nie zapłacił;
+ * unavailable: serwer bez kluczy Google; invalid: Google nie zna takiego zakupu albo ma on kilka sztuk; pending: gracz jeszcze nie zapłacił;
  * refunded: pieniądze wróciły; later: chwilowy błąd, klient ponowi i nie potwierdza zakupu w sklepie.
  * „Bez reklam”: in_use: korzysta inny profil, a gracz nie prosił o przeniesienie.
  * Miejsca w grupie: not_found: grupy nie ma albo gracz w niej nie jest; limit: grupa nie zmieści pakietu;
@@ -69,6 +69,7 @@ export function askGoogle(
     const google = JSON.parse(validated.providerResponse);
     if (google.purchaseState === 2) return { error: 'pending' };
     if (google.purchaseState !== 0 || (google.productId ?? product) !== product) return { error: 'invalid' };
+    if (google.quantity > 1) return { error: 'invalid' }; // zakup daje zawsze jedną sztukę, a niepotwierdzony Google zwróci
     return { purchaseTime: Math.floor(Number(google.purchaseTimeMillis) / 1000), environment: validated.environment };
   } catch (e) {
     // Treść wyjątku może mieć token zakupu, więc do logu idzie tylko kod odpowiedzi.

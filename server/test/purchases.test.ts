@@ -218,6 +218,7 @@ test('stan zakupu bierzemy z odpowiedzi Google, bo Nakama sprawdza tylko pole od
   const f = fake();
   for (const [answer, error] of [
     [{ purchaseState: 1 }, 'invalid'],
+    [{ purchaseState: 0, quantity: 2 }, 'invalid'],
     [{ purchaseState: 2 }, 'pending'],
     [{ purchaseState: undefined }, 'invalid'],
     [{ purchaseState: 0, productId: 'coins' }, 'invalid'],
