@@ -116,6 +116,20 @@ a klucz nie zapisuje się na serwerze.
 Wraca stan z 4:00: późniejsze mecze przepadają, a konta usunięte później wracają. Jeśli stara baza jest jeszcze
 czytelna, sprawdź, których kont już w niej nie ma, i usuń je ponownie.
 
+## Ranking bez zerowania na koniec 2026
+
+Wykonane 2026-12-28 na obu serwerach. Potrzebne ponownie tylko po odtworzeniu starszej kopii, **przed 31.12.2026 23:00 UTC** ([ADR 0035](../docs/adr/0035-ranking-bez-zerowania-2026.md)). Zatrzymuje Nakamę
+na kilkanaście sekund i **przerywa trwające mecze**. Nie wgrywa nowego modułu. W Git Bash, z katalogu repo:
+
+```bash
+ssh root@adres 'cd /opt/paper-square-fighters && docker compose stop nakama &&
+  { docker compose exec -T postgres psql -U postgres -d nakama -v ON_ERROR_STOP=1; docker compose start nakama </dev/null; }' \
+  <deploy/ranking-2026.sql
+```
+
+Wynik ma pokazać przy każdej tablicy harmonogram `0 23 31 12 * 2027-2099`, a przy wynikach termin 2027-12-31.
+Serwer testowy: to samo w `/opt/paper-square-fighters-test`.
+
 ## Alarmy
 
 Dwa alarmy produkcji w healthchecks.io. Każdy zgłasza, że jest dobrze, a powiadomienie wysyła brak zgłoszenia:

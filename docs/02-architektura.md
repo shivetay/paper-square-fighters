@@ -101,7 +101,7 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
   - `moment_points` — tryb Moment.
   - `frenzy_points` — tryb Szał.
   - `combo_points` — tryb Combo ([ADR 0019](adr/0019-tryb-combo.md)).
-  - Wszystkie zerowane raz w roku harmonogramem `0 23 31 12 *` (UTC), czyli o północy z 31.12 na 01.01 czasu polskiego zimą. Każdy zaczyna rok od 0.
+  - Wszystkie zerowane raz w roku harmonogramem `0 23 31 12 * 2027-2099` (UTC), czyli o północy z 31.12 na 01.01 czasu polskiego. Pierwszy raz na koniec 2027 ([ADR 0035](adr/0035-ranking-bez-zerowania-2026.md)). Każdy zaczyna rok od 0.
 - Remis punktowy: wyżej więcej wygranych (`subscore` = liczba wygranych); przy równej liczbie wygranych wyżej ten, kto pierwszy doszedł do wyniku.
 - Zapis tylko przez serwer w `finish`, raz na mecz (`server/src/ranking.ts`). Błąd zapisu nie przerywa meczu: `RESULT` idzie wtedy bez `points`.
 - Klient czyta tablice wprost przez API Nakamy (odczyt leaderboardu jest publiczny, zapis do tablic authoritative tylko z serwera), bez osobnego RPC.
