@@ -42,7 +42,10 @@ export const READY_S = 5; // mecz z matchmakera: tyle czasu na „Gotowy!”
 export const LOBBY_TIMEOUT_S = 10; // sparowany gracz nie wszedł do meczu
 export const TOURNAMENT_JOIN_S = 15; // turniej: tyle czasu na wejście do meczu, potem awansuje ten, kto jest
 const FIGHT_S = 30;
-const DISCONNECT_GRACE_S = 5;
+const RETURN_S = 10; // tyle ciszy gracza kończy mecz walkowerem (ADR 0031)
+const AWAY_AFTER_S = 3; // po takiej ciszy rywal widzi, że gracz stracił połączenie
+/** PresenceReasonLeave: gracz sam wyszedł z meczu. Stała z typów Nakamy nie istnieje w działającym module. */
+const REASON_LEAVE = 3;
 
 // Moment
 const GROWTH_EVERY_MS = 600;
@@ -63,6 +66,8 @@ export const OP = {
   PONG: 10, // klient → serwer {s}: odpowiedź od razu po PING
   READY: 11, // klient → serwer bez treści: „Gotowy!”; serwer → klienci {ready: userId[]}
   EMOTE: 12, // klient → serwer {emote}; serwer → tylko rywal {emote}
+  SNAPSHOT: 13, // serwer → tylko wracający gracz: pełny stan meczu (ADR 0031)
+  RIVAL: 14, // serwer → tylko rywal {away}: gracz stracił połączenie albo wrócił
 } as const;
 
 type Phase = 'lobby' | 'ready' | 'countdown' | 'fight' | 'final' | 'overtime' | 'end' | 'dropped';
@@ -71,6 +76,9 @@ interface PlayerSlot {
   presence: nkruntime.Presence | null; // null = bot na serwerze
   side: Owner;
   disconnectedAtTick: number | null;
+  lastSeenTick: number; // ostatnia wiadomość z bieżącej sesji, nie wcześniej niż start odliczania
+  left: boolean; // sam wyszedł z rozpoczętego meczu
+  away: boolean; // stan podany rywalowi w RIVAL
   ready: boolean; // potwierdził gotowość (tylko mecz z matchmakera)
   // Moment: czas tapu (ms zegara serwera) dla bieżącego Momentu
   tapAt: { [momentId: number]: number };
@@ -136,9 +144,9 @@ interface Env {
 const send = (d: Disp, op: number, data: unknown, to?: Pres[]) =>
   d.broadcastMessage(op, JSON.stringify(data), to ?? null);
 
-const newSlot = (presence: Pres | null, side: Owner, look: MatchLook = DEFAULT_LOOK): PlayerSlot =>
+const newSlot = (presence: Pres | null, side: Owner, tick = 0, look: MatchLook = DEFAULT_LOOK): PlayerSlot =>
   ({
-    presence, side, disconnectedAtTick: null, ready: false, tapAt: {},
+    presence, side, disconnectedAtTick: null, lastSeenTick: tick, left: false, away: false, ready: false, tapAt: {},
     tapTimes: [], tapMsgTimes: [], pending: 0, paceAt: [], paceN: [], flagged: false, botCarry: 0,
     msgTimes: [], rttSamples: [], pingSentAt: null, look, emoteTimes: [],
   });
@@ -219,10 +227,13 @@ export function matchJoin(_ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number,
     if (existing) {
       existing.presence = p;
       existing.disconnectedAtTick = null;
+      existing.lastSeenTick = tick;
+      existing.pingSentAt = null; // odpowiedź na PING sprzed przerwy dałaby fałszywe RTT
+      if (started(state)) sendSnapshot(d, tick, state, existing, p);
       continue;
     }
     const taken = Object.values(state.players).map((s) => s.side);
-    state.players[p.userId] = newSlot(p, taken.indexOf(PLAYER_A) < 0 ? PLAYER_A : PLAYER_B, lookOf(nk, logger, p.userId));
+    state.players[p.userId] = newSlot(p, taken.indexOf(PLAYER_A) < 0 ? PLAYER_A : PLAYER_B, tick, lookOf(nk, logger, p.userId));
   }
   if (state.phase === 'lobby' && Object.keys(state.players).length === 2) {
     setPhase(d, tick, state, state.readyCheck ? 'ready' : 'countdown');
@@ -230,10 +241,23 @@ export function matchJoin(_ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number,
   return { state };
 }
 
+/** Mecz trwa: od startu odliczania do wyniku. Przed odliczaniem rozłączenie unieważnia mecz (ADR 0006, 0015). */
+const started = (state: State) => ['countdown', 'fight', 'final', 'overtime'].indexOf(state.phase) >= 0;
+
+/** Slot gracza, o ile [p] to jego bieżąca sesja. */
+function currentSlot(state: State, p: Pres): PlayerSlot | null {
+  const s = state.players[p.userId];
+  return s?.presence?.sessionId === p.sessionId ? s : null;
+}
+
 export function matchLeave(_ctx: Ctx, _logger: Log, _nk: Nk, _d: Disp, tick: number, state: State, presences: Pres[]) {
   for (const p of presences) {
-    const slot = state.players[p.userId];
-    if (slot) slot.disconnectedAtTick = tick;
+    // Nakama zamyka martwe gniazdo z opóźnieniem: gracz mógł już wrócić nową sesją.
+    const slot = currentSlot(state, p);
+    if (!slot) continue;
+    slot.disconnectedAtTick = tick;
+    // Number: Nakama podaje `reason` jako obiekt opakowujący liczbę, więc samo === nigdy nie pasuje.
+    if (Number(p.reason) === REASON_LEAVE && started(state)) slot.left = true;
   }
   return { state };
 }
@@ -263,17 +287,14 @@ export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, 
     return drop(d, tick, state, () => false);
   }
 
-  // Walkower po zbyt długim rozłączeniu; w poczekalni turnieju można jeszcze wrócić.
-  for (const s of slots) {
-    if (!waiting && s.disconnectedAtTick !== null && (tick - s.disconnectedAtTick) / TICK_RATE > DISCONNECT_GRACE_S) {
-      if (state.phase === 'lobby') return null;
-      return finish(env, d, tick, state, opponent(s.side), 'forfeit');
-    }
-  }
+  // Mecz bez rywala znika po rozłączeniu gracza; w poczekalni turnieju można jeszcze wrócić.
+  if (state.phase === 'lobby' && !waiting
+    && slots.some((s) => s.disconnectedAtTick !== null && tick - s.disconnectedAtTick > RETURN_S * TICK_RATE)) return null;
 
   for (const m of messages) {
-    const s = state.players[m.sender.userId];
+    const s = currentSlot(state, m.sender);
     if (!s || s.disconnectedAtTick !== null) continue;
+    s.lastSeenTick = tick;
     // TAP w Szale ma osobny limit 12/s (paczka co 100 ms) i nie zjada ogólnego limitu 8/s (ADR 0009).
     if (m.opCode === OP.TAP && state.mode === 'frenzy') {
       const limit = allowMessage(s.tapMsgTimes, tick * TICK_MS, m.data.byteLength, FRENZY_MAX_MESSAGES_PER_S);
@@ -317,6 +338,24 @@ export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, 
     }
   }
 
+  if (started(state)) {
+    const humans = slots.filter((s) => s.presence);
+    // Celowe wyjście rozstrzyga od razu, niezależnie od ciszy rywala.
+    const left = humans.filter((s) => s.left);
+    if (left.length === 2) return finish(env, d, tick, state, 0, 'draw');
+    if (left.length) return finish(env, d, tick, state, opponent(left[0].side), 'forfeit');
+    // Walkower po zbyt długiej ciszy. PONG przychodzi raz na sekundę, więc po wspólnej awarii sieci gracze milkną
+    // w odstępie poniżej 1 s: wtedy czekamy, czy drugi też przekroczy limit (remis), czy się odezwie (walkower).
+    const silent = (s: PlayerSlot) => tick - s.lastSeenTick > RETURN_S * TICK_RATE;
+    const [first, second] = humans.sort((a, b) => a.lastSeenTick - b.lastSeenTick);
+    if (silent(first)) {
+      const together = second && second.lastSeenTick - first.lastSeenTick < TICK_RATE;
+      if (!together) return finish(env, d, tick, state, opponent(first.side), 'forfeit');
+      if (silent(second)) return finish(env, d, tick, state, 0, 'draw');
+    }
+    sendAway(d, tick, state);
+  }
+
   // Ping co sekundę do pomiaru RTT, od którego zależy okno przyjęcia tapu.
   if (state.phase !== 'end' && tick % TICK_RATE === 0) sendPing(d, state, now);
 
@@ -356,6 +395,35 @@ function sendPing(d: Disp, state: State, now: number) {
     to.push(s.presence);
   }
   if (to.length) send(d, OP.PING, { s: now }, to);
+}
+
+/** Mówi rywalowi, że gracz stracił połączenie albo wrócił; tylko przy zmianie. */
+function sendAway(d: Disp, tick: number, state: State) {
+  for (const s of Object.values(state.players)) {
+    const away = s.presence !== null && (s.disconnectedAtTick !== null || tick - s.lastSeenTick > AWAY_AFTER_S * TICK_RATE);
+    if (away === s.away) continue;
+    s.away = away;
+    const rival = rivalOf(state, s);
+    if (rival?.presence && rival.disconnectedAtTick === null) send(d, OP.RIVAL, { away }, [rival.presence]);
+  }
+}
+
+const rivalOf = (state: State, s: PlayerSlot) => Object.values(state.players).find((o) => o.side !== s.side);
+
+/** Pełny stan dla wracającego gracza. Tylko to, co i tak by dostał: bez ziarna, przyszłych Momentów i tapu rywala. */
+function sendSnapshot(d: Disp, tick: number, state: State, s: PlayerSlot, to: Pres) {
+  const phase = phaseBody(state);
+  const open = state.final ? [state.final] : state.moments;
+  const m = open.filter((o) => o.id === state.openMomentId)[0];
+  send(d, OP.SNAPSHOT, {
+    ...phase,
+    leftMs: Math.max(0, phase.seconds * 1000 - (tick - state.phaseStartTick) * TICK_MS),
+    cells: state.board.cells.join(''), // cyfra na kratkę: 0 pusta, 1 = A, 2 = B, rzędami od góry
+    scores: scores(state),
+    moment: m ? { ...momentBody(state, m), tapped: s.tapAt[m.id] !== undefined } : null,
+    rivalAway: rivalOf(state, s)?.away ?? false,
+    ...(state.mode === 'combo' ? { combo: comboBody(state) } : {}),
+  }, [to]);
 }
 
 function loopMoment(env: Env, d: nkruntime.MatchDispatcher, tick: number, state: State, now: number) {
@@ -411,12 +479,17 @@ function loopMoment(env: Env, d: nkruntime.MatchDispatcher, tick: number, state:
 }
 
 function announce(d: nkruntime.MatchDispatcher, state: State, m: MomentSpec) {
-  const a = abs(state, m);
   const bot = state.players[BOT_ID];
-  if (bot && state.botSigmaMs) bot.tapAt[m.id] = a.perfectAt + Math.round(gauss() * state.botSigmaMs);
+  if (bot && state.botSigmaMs) bot.tapAt[m.id] = abs(state, m).perfectAt + Math.round(gauss() * state.botSigmaMs);
   state.openMomentId = m.id;
-  send(d, OP.MOMENT, { id: m.id, startAt: a.startAt, perfectAt: a.perfectAt, durationMs: m.perfectAt - m.startAt, power: m.multiplier });
+  send(d, OP.MOMENT, momentBody(state, m));
 }
+
+const momentBody = (state: State, m: MomentSpec) =>
+  ({ id: m.id, ...abs(state, m), durationMs: m.perfectAt - m.startAt, power: m.multiplier });
+
+/** Mnożnik, który dostanie następny PERFECT każdej strony. */
+const comboBody = (state: State) => ({ A: comboNext(state.streaks[0]), B: comboNext(state.streaks[1]) });
 
 /** Ocenia tapy, stosuje wynik na planszy, rozsyła MOMENT_RESULT. Zwraca stronę zwycięzcy albo 0. */
 function resolveAndApply(d: nkruntime.MatchDispatcher, state: State, m: MomentSpec, changes: Change[]): Owner {
@@ -440,8 +513,7 @@ function resolveAndApply(d: nkruntime.MatchDispatcher, state: State, m: MomentSp
     offsets: { A: a.offset, B: b.offset },
     winner: winnerSide,
     cells: won.filter(([, , o]) => o === winnerSide).length,
-    // Mnożnik, który dostanie następny PERFECT każdej strony.
-    ...(combo ? { combo: { A: comboNext(combo.streaks[0]), B: comboNext(combo.streaks[1]) } } : {}),
+    ...(combo ? { combo: comboBody(state) } : {}),
   });
   return winnerSide;
 }
@@ -519,13 +591,21 @@ function broadcastDelta(d: nkruntime.MatchDispatcher, tick: number, state: State
   send(d, OP.STATE_DELTA, {
     t: tick * TICK_MS,
     changes,
-    scores: [score(state.board, PLAYER_A), score(state.board, PLAYER_B)],
+    scores: scores(state),
   });
 }
+
+const scores = (state: State) => [score(state.board, PLAYER_A), score(state.board, PLAYER_B)];
 
 function setPhase(d: nkruntime.MatchDispatcher, tick: number, state: State, phase: Phase, extra: object = {}) {
   state.phase = phase;
   state.phaseStartTick = tick;
+  // Cisza sprzed meczu się nie liczy: każdy ma pełny czas na powrót od startu odliczania.
+  if (phase === 'countdown') for (const s of Object.values(state.players)) s.lastSeenTick = tick;
+  send(d, OP.PHASE, { ...phaseBody(state), ...extra });
+}
+
+function phaseBody(state: State) {
   const durations: { [k in Phase]?: number } = { ready: READY_S, countdown: COUNTDOWN_S, fight: FIGHT_S, overtime: FRENZY_OVERTIME_MS / 1000 };
   // sides: kto gra którą stroną (1 = A, baza na dole; 2 = B), żeby klient obrócił planszę.
   const sides: { [userId: string]: Owner } = {};
@@ -538,7 +618,7 @@ function setPhase(d: nkruntime.MatchDispatcher, tick: number, state: State, phas
       pens[id] = state.players[id].look.pen;
     }
   }
-  send(d, OP.PHASE, { phase, seconds: durations[phase] ?? 0, sides, avatars, pens, now: Date.now(), ...extra });
+  return { phase: state.phase, seconds: durations[state.phase] ?? 0, sides, avatars, pens, now: Date.now() };
 }
 
 function readyIds(state: State): string[] {

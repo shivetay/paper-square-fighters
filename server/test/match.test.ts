@@ -34,6 +34,8 @@ function setup(params: { [k: string]: string }, nkImpl: nkruntime.Nakama = nk, l
   let state: any = matchInit(ctx, log, nk, params).state;
   let tick = 1;
   let ended = false;
+  const online: { [userId: string]: nkruntime.Presence } = {};
+  let answered: Sent | undefined; // PING, na który gracze już odpowiedzieli
   const phases = () => sent.filter((s) => s.op === OP.PHASE).map((s) => s.body.phase);
   return {
     sent,
@@ -45,8 +47,14 @@ function setup(params: { [k: string]: string }, nkImpl: nkruntime.Nakama = nk, l
     get ended() {
       return ended;
     },
-    join: (...ps: nkruntime.Presence[]) => (state = matchJoin(ctx, log, nk, d, tick, state, ps).state),
-    leave: (...ps: nkruntime.Presence[]) => (state = matchLeave(ctx, log, nk, d, tick, state, ps).state),
+    join: (...ps: nkruntime.Presence[]) => {
+      for (const p of ps) online[p.userId] = p;
+      state = matchJoin(ctx, log, nk, d, tick, state, ps).state;
+    },
+    leave: (...ps: nkruntime.Presence[]) => {
+      for (const p of ps) if (online[p.userId]?.sessionId === p.sessionId) delete online[p.userId];
+      state = matchLeave(ctx, log, nk, d, tick, state, ps).state;
+    },
     /** Jeden tick pętli meczu z podanymi wiadomościami. */
     loop: (messages: nkruntime.MatchMessage[] = []) => {
       tick++;
@@ -54,9 +62,18 @@ function setup(params: { [k: string]: string }, nkImpl: nkruntime.Nakama = nk, l
       if (r === null) ended = true;
       else state = r.state;
     },
-    /** Pętla przez [seconds] sekund bez wiadomości albo do końca meczu. */
-    run: function (seconds: number) {
-      for (let i = 0; i < seconds * TICK_RATE && !ended; i++) this.loop();
+    /** Tick z odpowiedzią na ostatni PING, jak w aplikacji. Gracze z [silent] mają połączenie, ale milczą. */
+    play: function (messages: nkruntime.MatchMessage[] = [], silent: string[] = []) {
+      const ping = sent.filter((s) => s.op === OP.PING).at(-1);
+      const pongs = !ping || ping === answered ? [] : ping.to!
+        .filter((id) => online[id] && silent.indexOf(id) < 0)
+        .map((id) => msg(online[id], OP.PONG, ping.body));
+      answered = ping;
+      this.loop([...pongs, ...messages]);
+    },
+    /** Pętla przez [seconds] sekund albo do końca meczu; gracze odpowiadają na PING, poza [silent]. */
+    run: function (seconds: number, silent: string[] = []) {
+      for (let i = 0; i < seconds * TICK_RATE && !ended; i++) this.play([], silent);
     },
   };
 }
@@ -233,7 +250,7 @@ test('Szał: remis po dogrywce to remis', () => {
 
 test('Szał: nokaut kończy mecz od razu', () => {
   const m = frenzyFight();
-  for (let i = 0; i < 240 && !m.ended; i++) m.loop([msg(A, OP.TAP, { n: 1 })]);
+  for (let i = 0; i < 240 && !m.ended; i++) m.play([msg(A, OP.TAP, { n: 1 })]);
   assert.equal(m.ended, true);
   assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body, { winner: 'a', reason: 'ko' });
 });
@@ -289,7 +306,7 @@ test('Moment: paczka Szału {n} nie zamalowuje kratek ani nie liczy się jako ta
     // A przez cały mecz wysyła {n: 2} co drugi tick (5/s, pod ogólnym limitem 8/s), B nie tapuje wcale.
     for (let i = 0; !m.ended && i < 120 * TICK_RATE; i++) {
       fakeNow += 1000 / TICK_RATE;
-      m.loop(i % 2 ? [] : [msg(A, OP.TAP, { n: 2 })]);
+      m.play(i % 2 ? [] : [msg(A, OP.TAP, { n: 2 })]);
     }
     assert.ok(m.ended);
     const deltas = m.sent.filter((x) => x.op === OP.STATE_DELTA);
@@ -326,7 +343,7 @@ function playCombo(offsets: { [id: string]: (number | null)[] }, params: { [k: s
         // Tap dochodzi w pierwszym ticku po swojej chwili.
         return at !== null && fakeNow >= at && fakeNow - at < 1000 / TICK_RATE ? [msg(pres(id), OP.TAP, { momentId: open.id, at })] : [];
       });
-      m.loop(taps);
+      m.play(taps);
     }
     assert.ok(m.ended);
     return { m, size, results: m.sent.filter((s) => s.op === OP.MOMENT_RESULT).map((s) => s.body) };
@@ -423,7 +440,7 @@ function rankedForfeit(params: { [k: string]: string }, nkImpl: nkruntime.Nakama
   m.loop([msg(A, OP.READY), msg(B, OP.READY)]);
   m.run(3.1);
   m.leave(B);
-  m.run(6);
+  m.run(11);
   assert.equal(m.ended, true);
   return m.sent.find((s) => s.op === OP.RESULT)!.body;
 }
@@ -472,7 +489,7 @@ test('mecz w grupie: bez potwierdzenia gotowości, punkty tylko do tabeli grupy 
   m.join(A, B);
   m.run(3.1);
   m.leave(B);
-  m.run(6);
+  m.run(11);
   assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body.points, { a: { gained: 3, total: 3 }, b: { gained: 0, total: 0 } });
   assert.ok(!m.sent.some((s) => s.op === OP.PHASE && s.body.phase === 'ready'));
   assert.deepEqual(r.writes, [], 'ranking globalny bez zmian');
@@ -515,7 +532,7 @@ test('turniej: rywal nie wszedł w 15 s, więc obecny awansuje bez punktów', ()
 test('turniej: czekający na rywala synchronizuje zegar i ma mierzony RTT, a tapy przed startem nic nie dają', () => {
   const { m } = tournamentMatch();
   m.join(A);
-  m.run(2);
+  m.run(2, ['a']);
   m.loop([msg(A, OP.SYNC, { c: 123 }), msg(A, OP.TAP, { momentId: 0, at: Date.now() }), msg(A, OP.READY)]);
   assert.equal(m.sent.filter((s) => s.op === OP.SYNC).at(-1)?.body.c, 123);
   const ping = m.sent.filter((s) => s.op === OP.PING).at(-1);
@@ -544,7 +561,7 @@ test('turniej: walkower w trakcie daje punkty i wynik trafia do drabinki', () =>
   m.join(A, B);
   m.run(3.1);
   m.leave(B);
-  m.run(6);
+  m.run(11);
   assert.equal(m.sent.find((s) => s.op === OP.RESULT)!.body.points.a.gained, 3);
   const p = saved().last.rounds[0][0];
   assert.equal(p.winner, 'a');
@@ -593,7 +610,7 @@ test('ranking: błąd zapisu nie wywala meczu, RESULT idzie bez punktów, błąd
   m.loop([msg(A, OP.READY), msg(B, OP.READY)]);
   m.run(3.1);
   m.leave(B);
-  m.run(6);
+  m.run(11);
   assert.equal(m.ended, true);
   assert.deepEqual(m.sent.find((s) => s.op === OP.RESULT)!.body, { winner: 'a', reason: 'forfeit' });
   assert.equal(errors.length, 1);
@@ -750,4 +767,333 @@ test('błąd odczytu kosmetyków nie zatrzymuje meczu', () => {
   assert.deepEqual(m.lastPhase().pens, { a: 'hatch', b: 'hatch' });
   m.loop([msg(A, OP.EMOTE, { emote: 'gg' })]);
   assert.equal(emotes(m).length, 1);
+});
+
+// ---------- Powrót do meczu (ADR 0031) ----------
+
+/** Ten sam gracz po ponownym połączeniu: nowa sesja Nakamy. */
+const again = (p: nkruntime.Presence) => ({ ...p, sessionId: `${p.sessionId}-2` }) as nkruntime.Presence;
+// Nakama 3.43 podaje `reason` jako obiekt opakowujący liczbę, nie jako liczbę.
+const left = (p: nkruntime.Presence) => ({ ...p, reason: Object(3) }) as nkruntime.Presence; // LeaveMatch
+const cut = (p: nkruntime.Presence) => ({ ...p, reason: Object(4) }) as nkruntime.Presence; // zerwane gniazdo
+const only = (m: ReturnType<typeof setup>, op: number) => m.sent.filter((s) => s.op === op);
+const result = (m: ReturnType<typeof setup>) => only(m, OP.RESULT)[0]?.body;
+
+/** Wyzwanie w trybie [mode] na starcie walki. Zegar Date stoi: czas Momentów przesuwa test. */
+function fight(mode = 'moment', params: { [k: string]: string } = {}, players = [A, B]) {
+  const m = setup({ private: 'true', mode, ...params });
+  m.join(...players);
+  m.run(3);
+  assert.equal(m.phases().at(-1), 'fight');
+  return m;
+}
+
+test('powrót: 10 s ciszy bez matchLeave to walkower, krótsza cisza nie', () => {
+  const m = fight();
+  m.run(9, ['b']);
+  assert.equal(m.ended, false);
+  m.run(2, ['b']);
+  assert.deepEqual(result(m), { winner: 'a', reason: 'forfeit' });
+});
+
+test('powrót: ciszę kasuje każda wiadomość z bieżącej sesji, nie tylko PONG', () => {
+  const m = fight();
+  m.run(9, ['b']);
+  m.loop([msg(B, OP.TAP, { momentId: 99, at: 0 })]);
+  m.run(9, ['b']);
+  assert.equal(m.ended, false);
+});
+
+test('powrót: zerwane połączenie liczy się od ostatniej odpowiedzi, nie od matchLeave', () => {
+  const m = fight();
+  m.run(6, ['b']);
+  m.leave(cut(B));
+  m.run(3);
+  assert.equal(m.ended, false);
+  m.run(2);
+  assert.deepEqual(result(m), { winner: 'a', reason: 'forfeit' });
+});
+
+test('powrót: wejście nową sesją kasuje licznik, a spóźnione matchLeave i wiadomości starej sesji się nie liczą', () => {
+  const m = fight('frenzy');
+  m.run(9, ['b']);
+  m.join(again(B));
+  m.leave(cut(B)); // Nakama zamyka stare gniazdo dopiero po swoim limicie
+  assert.equal(m.state.players.b.disconnectedAtTick, null);
+  m.loop([msg(B, OP.TAP, { n: 2 })]);
+  assert.equal(only(m, OP.STATE_DELTA).length, 0, 'tap ze starej sesji');
+  m.loop([msg(again(B), OP.TAP, { n: 2 })]);
+  assert.deepEqual(scores(m), [1, 3]);
+  m.run(9);
+  assert.equal(m.ended, false);
+  // Stara sesja nie podtrzymuje obecności nowej.
+  for (let i = 0; i < 110 && !m.ended; i++) m.play([msg(B, OP.PONG, {})], ['b']);
+  assert.equal(result(m).reason, 'forfeit');
+});
+
+test('powrót: celowe wyjście od startu odliczania to walkower od razu, z punktami rywala', () => {
+  const r = rankingNk();
+  const m = setup(ranked, r.fake);
+  m.join(A, B);
+  m.loop([msg(A, OP.READY), msg(B, OP.READY)]);
+  m.leave(left(B));
+  m.loop();
+  assert.equal(result(m).reason, 'forfeit');
+  assert.deepEqual(result(m).points, { a: { gained: 3, total: 3 }, b: { gained: 0, total: 0 } });
+});
+
+test('powrót: obaj zamilkli w tej samej chwili, więc nikt nie wygrywa', () => {
+  const m = fight();
+  m.run(11, ['a', 'b']);
+  assert.deepEqual(result(m), { winner: null, reason: 'draw' });
+});
+
+test('powrót: gdy milczą obaj, przegrywa ten, kto zamilkł wcześniej', () => {
+  const m = fight();
+  m.run(2, ['a']);
+  m.run(11, ['a', 'b']);
+  assert.equal(result(m).winner, 'b');
+});
+
+/** Walka, w której A odzywa się ostatni raz, a B [gap] ticków po nim. */
+function silentApart(gap: number) {
+  const m = fight();
+  m.loop([msg(A, OP.PONG)]);
+  for (let i = 1; i < gap; i++) m.loop();
+  m.loop([msg(B, OP.PONG)]);
+  assert.equal(m.state.players.b.lastSeenTick - m.state.players.a.lastSeenTick, gap);
+  return m;
+}
+const quiet = (m: ReturnType<typeof setup>, ticks: number) => {
+  for (let i = 0; i < ticks && !m.ended; i++) m.loop();
+};
+const RETURN_TICKS = 10 * TICK_RATE;
+
+test('powrót: obaj zamilkli w odstępie poniżej 1 s, więc po 10 s ciszy drugiego jest remis', () => {
+  for (const gap of [1, 9]) {
+    const m = silentApart(gap);
+    quiet(m, RETURN_TICKS);
+    assert.equal(m.ended, false, 'pierwszy przekroczył 10 s, drugi jeszcze nie');
+    m.loop();
+    assert.deepEqual(result(m), { winner: null, reason: 'draw' });
+  }
+});
+
+test('powrót: przy odstępie równym 1 s pierwszy przegrywa od razu po swoich 10 s', () => {
+  const m = silentApart(10);
+  quiet(m, RETURN_TICKS - 10);
+  assert.equal(m.ended, false);
+  m.loop();
+  assert.deepEqual(result(m), { winner: 'b', reason: 'forfeit' });
+});
+
+test('powrót w trakcie czekania na drugiego: rywal wraca albo się odzywa, więc pierwszy przegrywa', () => {
+  for (const back of [(m: ReturnType<typeof setup>) => m.join(again(B)), (m: ReturnType<typeof setup>) => m.loop([msg(B, OP.PONG)])]) {
+    const m = silentApart(5);
+    quiet(m, RETURN_TICKS - 2);
+    assert.equal(m.ended, false);
+    back(m);
+    m.loop();
+    assert.deepEqual(result(m), { winner: 'b', reason: 'forfeit' });
+  }
+});
+
+test('powrót w trakcie czekania na drugiego: pierwszy wraca, więc mecz trwa, a drugi ma swoje 10 s', () => {
+  const m = silentApart(5);
+  quiet(m, RETURN_TICKS - 2);
+  m.join(again(A));
+  quiet(m, 2);
+  assert.equal(m.ended, false);
+  m.loop();
+  assert.deepEqual(result(m), { winner: 'a', reason: 'forfeit' });
+});
+
+test('powrót: celowe wyjście rozstrzyga od razu, także gdy rywal milczy', () => {
+  // Rywal dłużej milczy, ale jeszcze może wrócić; potem to samo w trakcie czekania na drugiego.
+  for (const ticks of [50, RETURN_TICKS - 2]) {
+    const m = silentApart(5);
+    quiet(m, ticks);
+    m.leave(left(B));
+    m.loop();
+    assert.deepEqual(result(m), { winner: 'a', reason: 'forfeit' });
+  }
+});
+
+test('powrót: cisza sprzed odliczania się nie liczy, gracz z poczekalni turnieju ma pełne 10 s', () => {
+  for (const away of [false, true]) {
+    const { m } = tournamentMatch();
+    m.join(A);
+    if (away) m.leave(cut(A));
+    m.run(12, ['a']);
+    m.join(B);
+    m.run(10, ['a']);
+    assert.equal(m.ended, false);
+    m.join(again(A));
+    m.run(5);
+    assert.equal(m.ended, false);
+    const late = tournamentMatch().m;
+    late.join(A);
+    late.run(12, ['a']);
+    late.join(B);
+    late.run(10.1, ['a']);
+    assert.equal(result(late).winner, 'b');
+  }
+});
+
+test('powrót: odliczanie po READY też zeruje ciszę', () => {
+  const m = setup(ranked);
+  m.join(A, B);
+  m.loop([msg(A, OP.READY)]);
+  m.run(3, ['a']);
+  m.loop([msg(B, OP.READY)]);
+  assert.equal(m.state.players.a.lastSeenTick, m.state.phaseStartTick);
+});
+
+test('SNAPSHOT dostaje tylko wracający, z planszą, wynikiem i czasem; nowy gracz go nie dostaje', () => {
+  const m = fight('frenzy');
+  assert.equal(only(m, OP.SNAPSHOT).length, 0);
+  for (let i = 0; i < 50; i++) m.play([msg(A, OP.TAP, { n: 1 })], ['b']);
+  m.join(again(B));
+  const [snap, ...rest] = only(m, OP.SNAPSHOT);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(snap.to, ['b']);
+  assert.equal(snap.body.phase, 'fight');
+  assert.equal(snap.body.seconds, 30);
+  assert.equal(snap.body.leftMs, 25_000);
+  assert.equal(snap.body.cells, m.state.board.cells.join(''));
+  assert.deepEqual(snap.body.scores, [51, 1]);
+  assert.deepEqual(snap.body.sides, { a: 1, b: 2 });
+  assert.deepEqual(snap.body.pens, { a: 'hatch', b: 'hatch' });
+  assert.equal(snap.body.moment, null);
+  assert.equal(snap.body.rivalAway, false);
+  assert.equal('combo' in snap.body, false);
+});
+
+test('SNAPSHOT w odliczaniu i w dogrywce Szału ma czas bieżącej fazy', () => {
+  const m = setup(frenzy);
+  m.join(A, B);
+  m.run(1);
+  m.join(again(B));
+  assert.deepEqual([only(m, OP.SNAPSHOT)[0].body.phase, only(m, OP.SNAPSHOT)[0].body.leftMs], ['countdown', 2000]);
+  const o = fight('frenzy');
+  o.run(31);
+  o.join(again(A));
+  const { phase, leftMs } = only(o, OP.SNAPSHOT)[0].body;
+  assert.equal(phase, 'overtime');
+  assert.ok(leftMs > 13_000 && leftMs < 15_000);
+});
+
+for (const mode of ['moment', 'combo']) {
+  test(`SNAPSHOT (${mode}): otwarty Moment z informacją o własnym tapie, bez przyszłych Momentów, ziarna i tapu rywala`, (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+    const m = fight(mode);
+    const step = (messages: nkruntime.MatchMessage[] = []) => {
+      t.mock.timers.tick(100);
+      m.play(messages);
+    };
+    while (!only(m, OP.MOMENT).length) step();
+    const open = only(m, OP.MOMENT)[0].body;
+    m.join(again(A));
+    assert.deepEqual(only(m, OP.SNAPSHOT)[0].body.moment, { ...open, tapped: false });
+    while (Date.now() < open.perfectAt) step();
+    step([msg(again(A), OP.TAP, { momentId: open.id, at: open.perfectAt })]);
+    m.join({ ...A, sessionId: 'a-3' } as nkruntime.Presence);
+    m.join(again(B));
+    const [, mine, theirs] = only(m, OP.SNAPSHOT).map((s) => s.body);
+    assert.equal(mine.moment.tapped, true);
+    assert.equal(theirs.moment.tapped, false);
+    assert.equal(mine.cells, m.state.board.cells.join(''));
+    const secret = ['moments', 'seed', 'tapAt', 'final', 'streaks'];
+    assert.ok(!secret.some((k) => k in mine || k in theirs));
+    assert.deepEqual(Object.keys(theirs.moment).sort(), ['durationMs', 'id', 'perfectAt', 'power', 'startAt', 'tapped']);
+    // Drugi tap po powrocie nic nie zmienia.
+    m.loop([msg({ ...A, sessionId: 'a-3' } as nkruntime.Presence, OP.TAP, { momentId: open.id, at: Date.now() })]);
+    assert.equal(m.state.players.a.tapAt[open.id], open.perfectAt);
+    while (!only(m, OP.MOMENT_RESULT).length) step();
+    m.join(again(B));
+    const after = only(m, OP.SNAPSHOT).at(-1)!.body;
+    assert.equal(after.moment, null, 'rozstrzygnięty Moment nie wraca');
+    if (mode === 'combo') assert.deepEqual(after.combo, { A: 2, B: 1 });
+    else assert.equal('combo' in after, false);
+  });
+}
+
+test('SNAPSHOT w Finale podaje Moment Finału', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const m = fight();
+  while (m.phases().at(-1) !== 'final') {
+    t.mock.timers.tick(100);
+    m.play();
+  }
+  m.join(again(A));
+  const { phase, moment } = only(m, OP.SNAPSHOT)[0].body;
+  assert.deepEqual([phase, moment.id], ['final', 1000]);
+});
+
+test('RIVAL: raz po 3 s ciszy i raz po powrocie, tylko do rywala', () => {
+  const m = fight();
+  m.run(8, ['b']);
+  assert.deepEqual(only(m, OP.RIVAL), [{ op: OP.RIVAL, body: { away: true }, to: ['a'] }]);
+  m.join(again(B));
+  m.run(3);
+  assert.deepEqual(only(m, OP.RIVAL).map((s) => [s.body.away, s.to]), [[true, ['a']], [false, ['a']]]);
+});
+
+test('RIVAL: zerwane połączenie od razu, a wracający wie z SNAPSHOT, że rywala nie ma', () => {
+  const m = fight();
+  m.leave(cut(B));
+  m.loop();
+  assert.deepEqual(only(m, OP.RIVAL).map((s) => s.body), [{ away: true }]);
+  m.join(again(A));
+  assert.equal(only(m, OP.SNAPSHOT)[0].body.rivalAway, true);
+});
+
+test('powrót nie zostawia starego PING: spóźniona odpowiedź nie daje próbki RTT', () => {
+  const m = fight();
+  while (only(m, OP.PING).at(-1) !== m.sent.at(-1)) m.loop();
+  const ping = m.sent.at(-1)!.body;
+  const before = m.state.players.b.rttSamples.length;
+  m.join(again(B));
+  m.loop([msg(again(B), OP.PONG, ping)]);
+  assert.equal(m.state.players.b.rttSamples.length, before);
+});
+
+test('faza ready bez zmian: bez RIVAL, SNAPSHOT i walkowera, rozłączenie i wyjście unieważniają mecz', () => {
+  for (const gone of [cut(B), left(B)]) {
+    const m = setup(ranked);
+    m.join(A, B);
+    m.run(4, ['b']);
+    assert.equal(only(m, OP.RIVAL).length, 0);
+    m.leave(gone);
+    m.loop();
+    assert.deepEqual(m.phases(), ['ready', 'dropped']);
+    assert.equal(only(m, OP.SNAPSHOT).length + only(m, OP.RESULT).length, 0);
+  }
+});
+
+test('poczekalnia turnieju bez zmian: celowe wyjście i powrót nie są walkowerem', () => {
+  const { m } = tournamentMatch();
+  m.join(A);
+  m.leave(left(A));
+  m.run(5);
+  m.join(again(A));
+  assert.equal(only(m, OP.SNAPSHOT).length, 0);
+  m.join(B);
+  m.run(5);
+  assert.equal(m.ended, false);
+  assert.deepEqual(m.phases(), ['countdown', 'fight']);
+});
+
+test('mecz z botem: gracz wraca, bot nigdy nie jest nieobecny, a cisza gracza to wygrana bota', () => {
+  for (const [mode, bot] of [['moment', { botSigmaMs: '70' }], ['frenzy', { botTapsPerS: '1' }]] as const) {
+    const m = fight(mode, { ...bot, players: JSON.stringify(['a']) }, [A]);
+    m.run(5, ['a']);
+    m.join(again(A));
+    assert.equal(only(m, OP.SNAPSHOT)[0].body.rivalAway, false);
+    m.run(2);
+    assert.equal(m.ended, false);
+    m.run(11, ['a']);
+    assert.equal(only(m, OP.RIVAL).length, 0);
+    assert.deepEqual(result(m), { winner: 'bot', reason: 'forfeit' });
+  }
 });

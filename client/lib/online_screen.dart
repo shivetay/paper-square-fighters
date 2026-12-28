@@ -34,7 +34,7 @@ import 'ui/tap_button.dart';
 
 /// Szybki mecz: kolejka, a bez przeciwnika mecz z botem na serwerze.
 class OnlineScreen extends StatefulWidget {
-  const OnlineScreen({super.key, required this.host, this.avatar = 0, this.mode = GameMode.moment, this.tournamentMatch});
+  const OnlineScreen({super.key, required this.host, this.avatar = 0, this.mode = GameMode.moment, this.tournamentMatch, this.net});
 
   final String host;
 
@@ -46,6 +46,10 @@ class OnlineScreen extends StatefulWidget {
 
   /// Awatar gracza wybrany w menu.
   final int avatar;
+
+  /// Połączenie z serwerem; w testach atrapa.
+  @visibleForTesting
+  final NakamaService? net;
 
   @override
   State<OnlineScreen> createState() => _OnlineScreenState();
@@ -61,12 +65,15 @@ class _Moment {
 }
 
 class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderStateMixin {
-  late final NakamaService net = NakamaService(widget.host, deviceId: appDeviceId.get);
+  late final NakamaService net = widget.net ?? NakamaService(widget.host, deviceId: appDeviceId.get);
   late final Ticker _ticker = createTicker((_) {
     if (phase == 'countdown') gameFeedback.countdown(phaseEndsAt - net.serverNow);
     setState(() {});
   });
   StreamSubscription<MatchMessage>? _sub;
+  StreamSubscription<MatchLink>? _linkSub;
+  bool _reconnecting = false; // własna przerwa w połączeniu (ADR 0031)
+  bool _rivalAway = false; // przerwa rywala, według serwera
 
   // Serwer przysyła tylko różnice, więc rozmiar planszy musi od początku pasować do trybu.
   late final board = widget.mode == GameMode.combo ? comboBoard() : Board();
@@ -116,6 +123,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     try {
       await net.connect();
       _sub = net.messages.listen(_onMessage);
+      _linkSub = net.links.listen(_onLink);
       final tournamentMatch = widget.tournamentMatch;
       if (tournamentMatch == null) {
         await _search('10 s, then a bot match');
@@ -184,6 +192,35 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     if (mounted) Navigator.pop(context);
   }
 
+  void _onLink(MatchLink link) {
+    setState(() {
+      _reconnecting = link == MatchLink.reconnecting;
+      if (link == MatchLink.online) return;
+      // Trwający Moment odda SNAPSHOT, a zebrane tapy przepadają.
+      moment = null;
+      _batch = 0;
+      if (link == MatchLink.lost) {
+        phase = 'end';
+        _rivalAway = false;
+      }
+    });
+    if (link == MatchLink.lost) _onLost();
+  }
+
+  /// Mecz skończył się bez gracza. Wyniku nie zna, więc kartka go nie podaje.
+  Future<void> _onLost() async {
+    _batchTimer?.cancel();
+    // Jak po wyniku: następny mecz turnieju może już czekać.
+    if (widget.tournamentMatch != null) {
+      _resultCard = Timer(const Duration(seconds: 4), () {
+        if (mounted) Navigator.pop(context);
+      });
+    }
+    await showNote(context, title: 'Connection lost', message: 'The match ended without you.');
+    _resultCard?.cancel();
+    if (mounted) Navigator.pop(context);
+  }
+
   void _onMessage(MatchMessage m) {
     final b = m.body;
     if (m.op == Op.phase && b['phase'] == 'dropped') {
@@ -199,35 +236,25 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
           phaseStartedAt = net.serverNow;
           phaseEndsAt = phaseStartedAt + ((b['seconds'] as num?) ?? 0).toInt() * 1000;
           if (phase == 'fight') gameFeedback.fightStart();
-          if (_frenzy && phase == 'fight') {
-            _batchTimer ??= Timer.periodic(const Duration(milliseconds: 100), (_) => _sendBatch());
-          }
           if (phase == 'ready') {
             gameFeedback.opponentFound();
             readyTotalMs = phaseEndsAt - phaseStartedAt;
           }
-          final sides = (b['sides'] as Map?)?.cast<String, dynamic>() ?? {};
-          if (sides.containsKey(net.userId)) me = (sides[net.userId] as num).toInt();
-          vsBot = sides.containsKey('bot');
-          for (final MapEntry(:key, :value) in ((b['avatars'] as Map?) ?? const {}).entries) {
-            final index = (value as num).toInt();
-            if (key != net.userId) _rivalAvatarIndex = index >= 0 && index < avatarCount ? index : 0;
-          }
-          for (final MapEntry(:key, :value) in ((b['pens'] as Map?) ?? const {}).entries) {
-            if (key != net.userId) _rivalPen = CellPen.parse(value);
-          }
-          status = '';
+          _readMatch(b);
+        case Op.snapshot:
+          _restore(b);
+        case Op.rival:
+          _rivalAway = b['away'] == true;
         case Op.stateDelta:
           for (final c in (b['changes'] as List).cast<List<dynamic>>()) {
             board.setCell((c[0] as num).toInt(), (c[1] as num).toInt(), (c[2] as num).toInt());
           }
-          scores = (b['scores'] as List).map((e) => (e as num).toInt()).toList();
+          _readScores(b);
         case Op.emote:
           final e = Emote.values.asNameMap()[b['emote']]; // nieznana: rywal ma nowszą wersję gry
           if (e != null) _rivalChat.show(e);
         case Op.moment:
-          moment = _Moment((b['id'] as num).toInt(), (b['startAt'] as num).toInt(), (b['perfectAt'] as num).toInt(),
-              (b['power'] as num?)?.toInt() ?? 1);
+          _openMoment(b);
           tapped = false;
         case Op.momentResult:
           _showMomentResult(b);
@@ -253,6 +280,52 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               () => _showResult(result, reason, points == null ? null : pointsLine(points.gained, points.total, points.blocked)));
       }
     });
+  }
+
+  /// Wspólne dla PHASE i SNAPSHOT: strony, wygląd rywala i paczki Szału.
+  void _readMatch(Map<String, dynamic> b) {
+    final sides = (b['sides'] as Map?)?.cast<String, dynamic>() ?? {};
+    if (sides.containsKey(net.userId)) me = (sides[net.userId] as num).toInt();
+    vsBot = sides.containsKey('bot');
+    for (final MapEntry(:key, :value) in ((b['avatars'] as Map?) ?? const {}).entries) {
+      final index = (value as num).toInt();
+      if (key != net.userId) _rivalAvatarIndex = index >= 0 && index < avatarCount ? index : 0;
+    }
+    for (final MapEntry(:key, :value) in ((b['pens'] as Map?) ?? const {}).entries) {
+      if (key != net.userId) _rivalPen = CellPen.parse(value);
+    }
+    status = '';
+    if (_frenzy && _fighting) _batchTimer ??= Timer.periodic(const Duration(milliseconds: 100), (_) => _sendBatch());
+  }
+
+  void _readScores(Map<String, dynamic> b) => scores = (b['scores'] as List).map((e) => (e as num).toInt()).toList();
+
+  void _openMoment(Map<String, dynamic> b) => moment = _Moment((b['id'] as num).toInt(), (b['startAt'] as num).toInt(),
+      (b['perfectAt'] as num).toInt(), (b['power'] as num?)?.toInt() ?? 1);
+
+  /// Powrót do meczu (ADR 0031): cały stan z serwera, bez dźwięku startu i bez napisu START.
+  void _restore(Map<String, dynamic> b) {
+    phase = b['phase'] as String;
+    phaseEndsAt = net.serverNow + (b['leftMs'] as num).toInt();
+    phaseStartedAt = phaseEndsAt - (b['seconds'] as num).toInt() * 1000;
+    _readMatch(b);
+    _readScores(b);
+    final cells = b['cells'] as String;
+    for (var i = 0; i < cells.length; i++) {
+      board.setCell(i % board.w, i ~/ board.w, int.parse(cells[i]));
+    }
+    moment = null;
+    if (b['moment'] case final Map<String, dynamic> open) {
+      _openMoment(open);
+      tapped = open['tapped'] == true;
+    }
+    if (b['combo'] case final Map<String, dynamic> next) {
+      final mine = (next[me == playerA ? 'A' : 'B'] as num).toInt();
+      if (mine != _myCombo) _combo = 1; // seria przerwana w czasie nieobecności
+      _myCombo = mine;
+      _rivalCombo = (next[me == playerA ? 'B' : 'A'] as num).toInt();
+    }
+    _rivalAway = b['rivalAway'] == true;
   }
 
   /// Awatar rywala z jego profilu; bot z serwera ma neutralną twarz (serwer nie podaje poziomu bota).
@@ -320,6 +393,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   }
 
   void _onTap() {
+    if (_reconnecting) return;
     if (_frenzy) return _onFrenzyTap();
     final m = moment;
     if (m == null || tapped || phase == 'end') return;
@@ -350,6 +424,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     _myChat.dispose();
     _rivalChat.dispose();
     _sub?.cancel();
+    _linkSub?.cancel();
     net.leave().whenComplete(net.close).ignore();
     super.dispose();
   }
@@ -372,6 +447,12 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       'end' => 'END',
       _ => '',
     };
+    // Przerwa w połączeniu, własna albo rywala, ma pierwszeństwo przed resztą napisów pod planszą.
+    final link = _reconnecting
+        ? 'Reconnecting…'
+        : _rivalAway
+            ? 'Opponent lost connection'
+            : null;
     final rate = _frenzy && _fighting ? tapRateText(_rate.perSecond(DateTime.now().millisecondsSinceEpoch)) : null;
     final mine = scores[me == playerA ? 0 : 1];
     final theirs = scores[me == playerA ? 1 : 0];
@@ -409,8 +490,8 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               ]),
               bottomHeight: 170 + 8 + resultSlotHeight,
               bottom: MatchBottomBar(
-                result: MatchResultText(end?.$1 ?? (status.isNotEmpty ? status : rate ?? lastResult ?? ''),
-                    style: hand(end != null ? 28 : 19, color: end?.$2 ?? lastResultColor ?? context.palette.inkA)),
+                result: MatchResultText(end?.$1 ?? link ?? (status.isNotEmpty ? status : rate ?? lastResult ?? ''),
+                    style: hand(end != null ? 28 : 19, color: end?.$2 ?? (link == null ? lastResultColor : context.palette.text) ?? context.palette.inkA)),
                 avatar: widget.avatar,
                 chat: _myChat,
                 emotes: gameSettings.cosmetics.emotes,
@@ -421,7 +502,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
                 action: DoodleTapButton(
                   size: 170,
                   onTap: _onTap,
-                  active: _frenzy ? _fighting : m != null && !tapped,
+                  active: _frenzy ? _fighting && !_reconnecting : m != null && !tapped,
                   ring: ring,
                   power: m?.power ?? 1,
                   combo: _myCombo,
@@ -436,7 +517,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
               child: SearchCard(
                 timeMs: DateTime.now().millisecondsSinceEpoch,
                 title: widget.tournamentMatch == null ? 'Looking for an opponent…' : 'Waiting for your opponent…',
-                status: status,
+                status: link ?? status,
                 onCancel: () => Navigator.pop(context),
                 footer: const AdBanner(), // nigdy na karcie gotowości ani w meczu (ADR 0016)
               ),

@@ -25,6 +25,10 @@ class ServerEndpoint {
         key: host, host: host, ssl: ssl, httpPort: httpPort, grpcPort: grpcPort, serverKey: serverKey);
   }
 
+  /// Klient z nowym połączeniem, przez HTTP: po zmianie sieci [client] może czekać na odpowiedź w martwym.
+  NakamaBaseClient freshClient() => NakamaRestApiClient.init(
+      key: 'fresh-${DateTime.now().microsecondsSinceEpoch}', host: host, ssl: ssl, port: httpPort, serverKey: serverKey);
+
   static bool _isLocal(String host) {
     if (host == 'localhost' || host == '::1') return true;
     final parts = host.split('.').map(int.tryParse).toList();
