@@ -60,7 +60,7 @@ export function rpcLinkGoogle(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: 
     if (user.googleId) return refuse('already_linked');
     // Nakama wpisuje imię i zdjęcie z Google w puste pola, a te widzą inni gracze. Dlatego nie mogą być puste.
     nk.accountUpdateId(
-      userId, null, user.displayName || user.username, null, null, null, user.avatarUrl || NO_AVATAR, null,
+      userId, null, user.displayName || user.username, null, null, null, user.avatarUrl ? null : NO_AVATAR, null,
     );
     nk.linkGoogle(userId, read.token, false);
   }

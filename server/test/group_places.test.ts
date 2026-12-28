@@ -106,6 +106,7 @@ function fake() {
     }),
     sqlExec: () => ({ rowsAffected: 1 }),
     storageRead: (keys: any[]) => keys.flatMap((k) => (storage.has(id(k)) ? [structuredClone(storage.get(id(k)))] : [])),
+    multiUpdate: (_accounts: unknown, writes: never[]) => nk.storageWrite(writes),
     storageWrite(writes: any[]) {
       fire('beforeWrite');
       for (const w of writes) {
@@ -372,7 +373,7 @@ test('stan zakupów gracza nie zależy od miejsc, a logi nie mają tokenu, gracz
   const g = f.group('gracz-b');
   f.claim('gracz-b', g.id);
   f.refund();
-  assert.deepEqual(f.call(rpcGetPurchases, 'gracz-b'), { available: true, removeAds: false });
+  assert.deepEqual(f.call(rpcGetPurchases, 'gracz-b'), { available: true, removeAds: false, packs: [] });
   assert.ok(f.lines.length >= 2);
   assert.ok(f.lines.every((l) => !l.includes('token') && !l.includes('gracz-b') && !l.includes(g.id)), f.lines.join('\n'));
 });

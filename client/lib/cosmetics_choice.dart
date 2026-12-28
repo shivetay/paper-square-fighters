@@ -10,13 +10,14 @@ import 'net/cosmetics.dart';
 int get currentAvatar => gameSettings.avatar ?? 0;
 
 /// Bierze z serwera posiadane rzeczy i zgrywa wybór. Wybór z urządzenia ma pierwszeństwo, bo mógł powstać
-/// offline, chyba że gracz którejś rzeczy nie ma. Rzuca wyjątek bez połączenia.
+/// offline, chyba że gracz którejś rzeczy nie ma (np. po zwrocie pakietu). Rzuca wyjątek bez połączenia.
 Future<void> syncCosmetics(CosmeticsSource source) async {
   final server = await source.load();
   final local = gameSettings.cosmetics;
   final keep = gameSettings.cosmeticsChosen && server.allows(local);
   final merged = keep ? local.withOwned(server.owned) : server;
   await gameSettings.setCosmetics(merged);
+  if (!merged.hasAvatar(currentAvatar)) await gameSettings.setAvatar(null); // na serwerze też wrócił do darmowego
   if (!merged.sameChoice(server)) await source.save(merged);
 }
 

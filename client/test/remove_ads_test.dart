@@ -14,6 +14,7 @@ import 'package:paper_square_fighters/net/account.dart';
 import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/net/purchases.dart';
 import 'package:paper_square_fighters/purchases/remove_ads.dart';
+import 'package:paper_square_fighters/purchases/shop_purchases.dart';
 import 'package:paper_square_fighters/purchases/store_item.dart';
 import 'package:paper_square_fighters/settings_screen.dart';
 import 'package:paper_square_fighters/shop_screen.dart';
@@ -42,6 +43,8 @@ class _Api implements NakamaApi {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
+RemoveAds get removeAds => shopPurchases.removeAds;
+
 void main() {
   late FakeSdk sdk;
   late FakePurchases server;
@@ -59,18 +62,18 @@ void main() {
     gameAds = GameAds();
     server = FakePurchases();
     play = FakeBilling();
-    removeAds = RemoveAds(billing: play);
+    shopPurchases = ShopPurchases(billing: play);
   });
 
   tearDown(() async {
     await gameSettings.setAdsRemoved(false);
     await gameSettings.setCosmetics(null);
-    removeAds = RemoveAds();
+    shopPurchases = ShopPurchases();
   });
 
   /// W testWidgets czas stoi, więc odpowiedzi popycha [tester].
   Future<void> start([WidgetTester? tester]) async {
-    removeAds.start(() => server);
+    shopPurchases.start(() => server);
     await (tester == null ? pumpEventQueue() : tester.pump());
   }
 
@@ -181,17 +184,17 @@ void main() {
     test('przenosi zakup na ten profil', () async {
       play.onAccount = [purchase('t1', status: PurchaseStatus.restored, acknowledged: true)];
       await start();
-      await removeAds.restore();
+      await shopPurchases.restore();
       expect([server.claims, removeAds.state, play.completed], [['restore:t1'], StoreState.owned, isEmpty]);
     });
 
     test('bez zakupu na koncie i po błędzie sklepu mówi, co się stało', () async {
       await start();
-      await removeAds.restore();
-      expect(removeAds.message, contains('No purchase found'));
+      await shopPurchases.restore();
+      expect(shopPurchases.message, contains('No purchase found'));
       play.fail = true;
-      await removeAds.restore();
-      expect([removeAds.state, removeAds.message], [StoreState.ready, contains('Could not restore')]);
+      await shopPurchases.restore();
+      expect([removeAds.state, shopPurchases.message], [StoreState.ready, contains('Could not restore')]);
     });
   });
 
@@ -200,7 +203,7 @@ void main() {
       await start();
       server.claiming = Completer();
       play.send(purchase('t1'));
-      removeAds.profileDeleted();
+      shopPurchases.profileDeleted();
       server.claiming!.complete();
       await pumpEventQueue();
       expect([gameSettings.adsRemoved, play.completed, removeAds.state], [false, isEmpty, StoreState.ready]);
@@ -209,10 +212,10 @@ void main() {
     test('po przejściu na inny profil liczy się jego uprawnienie, także bez sieci', () async {
       await start();
       server.removeAds = true;
-      await removeAds.profileSwitched();
+      await shopPurchases.profileSwitched();
       expect(gameSettings.adsRemoved, isTrue);
       server.fail = true;
-      await removeAds.profileSwitched();
+      await shopPurchases.profileSwitched();
       expect(gameSettings.adsRemoved, isFalse);
     });
 
@@ -309,22 +312,22 @@ void main() {
       play.send(purchase('t1'));
       await tester.pumpAndSettle();
       expect(find.text('Owned. Thank you!'), findsOneWidget);
-      expect([buy, restore], [findsNothing, findsNothing]);
+      expect(buy, findsNothing);
     });
 
     testWidgets('każdy stan ma swój tekst', (tester) async {
       server.fail = true;
       await start(tester);
       await open(tester);
-      expect(find.textContaining('No connection'), findsOneWidget);
+      expect(find.textContaining('No connection'), findsNWidgets(2), reason: '„Bez reklam” i pakiet awatarów');
       server
         ..fail = false
         ..available = false;
-      await removeAds.refresh();
+      await shopPurchases.refresh();
       await tester.pump();
       expect(find.widgetWithText(Column, 'Coming soon'), findsWidgets);
       server.available = true;
-      await removeAds.refresh();
+      await shopPurchases.refresh();
       play.send(purchase('t1', status: PurchaseStatus.pending));
       await tester.pump();
       expect(find.textContaining('Payment pending'), findsOneWidget);
@@ -347,7 +350,7 @@ void main() {
   group('sieć', () {
     test('zgłoszenie wysyła tylko produkt, token i prośbę o przeniesienie', () async {
       final api = _Api({'removeAds': true});
-      await NakamaPurchases(api).claimRemoveAds('t1', restore: true);
+      await NakamaPurchases(api).claimPermanent(removeAdsProduct, 't1', restore: true);
       expect(api.sent, {'product': 'remove_ads', 'token': 't1', 'restore': true});
     });
 
@@ -356,7 +359,7 @@ void main() {
         for (final e in PurchaseError.values) (e.wire, e),
         ('nowa', PurchaseError.later),
       ]) {
-        await expectLater(NakamaPurchases(_Api({'error': wire})).claimRemoveAds('t1', restore: false),
+        await expectLater(NakamaPurchases(_Api({'error': wire})).claimPermanent(removeAdsProduct, 't1', restore: false),
             throwsA(isA<PurchaseRefused>().having((e) => e.error, 'error', error)));
       }
     });

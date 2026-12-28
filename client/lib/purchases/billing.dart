@@ -9,8 +9,8 @@ abstract interface class Billing {
   /// Zakupy zrobione w trakcie działania aplikacji, także anulowane i nieudane. Bez wyników [owned].
   Stream<List<PurchaseDetails>> get updates;
 
-  /// Produkt z ceną z Google Play; null = sklep go nie ma albo nie działa.
-  Future<ProductDetails?> product(String id);
+  /// Produkty [ids] z cenami z Google Play, jednym zapytaniem. Bez tych, których sklep nie ma; puste = sklep nie działa.
+  Future<List<ProductDetails>> products(Set<String> ids);
 
   /// Zakupy na koncie Google Play tego telefonu, także te czekające na zapłatę.
   Future<List<PurchaseDetails>> owned();
@@ -49,9 +49,9 @@ class PlayBilling implements Billing {
   Stream<List<PurchaseDetails>> get updates => _play.purchaseStream.where((list) => !_isOwnedAnswer(list));
 
   @override
-  Future<ProductDetails?> product(String id) async {
-    if (!await _play.isAvailable()) return null;
-    return (await _play.queryProductDetails({id})).productDetails.firstOrNull;
+  Future<List<ProductDetails>> products(Set<String> ids) async {
+    if (!await _play.isAvailable()) return const [];
+    return (await _play.queryProductDetails(ids)).productDetails;
   }
 
   @override

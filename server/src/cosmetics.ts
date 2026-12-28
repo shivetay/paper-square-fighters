@@ -1,11 +1,16 @@
-// Kosmetyki (ADR 0022, 0023, 0025): co jest w sklepie, co gracz ma i co wybrał. Nie wpływają na mecz.
-// Posiadanie zna i zapisuje tylko serwer; klient wybiera wyłącznie spośród darmowych i posiadanych.
+// Kosmetyki (ADR 0022, 0023, 0025, 0036): co jest w sklepie, co gracz ma i co wybrał. Nie wpływają na mecz.
+// Posiadanie zna tylko serwer: to zapisane rzeczy i zawartość kupionych pakietów, liczona przy każdym odczycie. Klient
+// wybiera wyłącznie spośród darmowych i posiadanych.
 // Te same listy są w client/lib/net/cosmetics.dart.
-import { readAvatar, requireUser } from './profile';
+import { activeProducts, entitlementKey } from './entitlements';
+import { withRetries } from './google_purchases';
+import { AVATAR_PREFIX, readAvatar, requireUser } from './profile';
 
 /** Liczba awatarów; ta sama co avatarNames w client/lib/ui/avatars.dart. Pierwsze FREE_AVATARS są darmowe. */
 export const AVATAR_COUNT = 18;
 const FREE_AVATARS = 4;
+/** Awatary o numerach poniżej tego były kiedyś darmowe: kto takiego używa, ma go na zawsze (ADR 0022). */
+const LEGACY_AVATARS = 8;
 
 /** Emotki według kategorii. Kolejność kategorii to kolejność sześciu miejsc gracza. */
 const EMOTES: { free: string[]; paid: string[] }[] = [
@@ -28,6 +33,21 @@ const PAID_PENS = ['splat', 'highlighter', 'crayon', 'dots', 'crosses', 'spiral'
 /** Motyw całej gry. Tak jak kartkę widzi go tylko właściciel, więc nie trafia do MatchLook. */
 const FREE_THEME = 'notebook';
 const PAID_THEMES = ['chalkboard', 'wood', 'brick'];
+
+/**
+ * Pakiety z Google Play (ADR 0036) i ich zawartość. Rzecz dopisana do pakietu trafia od razu do wszystkich, którzy go kupili.
+ * Te same produkty są w client/lib/net/purchases.dart, a zawartość w client/lib/purchases/style_pack.dart.
+ */
+export const STYLE_PACKS: { [product: string]: string[] } = {
+  style_emotes: EMOTES.reduce<string[]>((all, c) => all.concat(c.paid.map((e) => `emote:${e}`)), []),
+  style_avatars: Array.from({ length: AVATAR_COUNT - FREE_AVATARS }, (_, i) => `avatar:${FREE_AVATARS + i}`),
+  style_boards: PAID_BOARDS.map((b) => `board:${b}`),
+  style_pens: PAID_PENS.map((p) => `pen:${p}`),
+  style_themes: PAID_THEMES.map((t) => `theme:${t}`),
+  theme_chalkboard: ['theme:chalkboard'],
+  theme_wood: ['theme:wood'],
+  theme_brick: ['theme:brick'],
+};
 
 /** Storage gracza (znika razem z kontem), bez odczytu i zapisu dla klienta. */
 const COLLECTION = 'cosmetics';
@@ -75,39 +95,110 @@ function themeProblem(theme: unknown, owned: string[]): Refusal | null {
   return owned.indexOf(`theme:${theme}`) >= 0 ? null : 'not_owned';
 }
 
-function readOwned(nk: nkruntime.Nakama, userId: string): { items: string[]; version: string } {
-  const row = nk.storageRead([{ collection: COLLECTION, key: OWNED_KEY, userId }])[0];
-  return { items: row ? (row.value.items as string[]) : [], version: row ? row.version : '*' };
+interface Owned {
+  saved: string[]; // na stałe, bez rzeczy z pakietów
+  packs: string[]; // kupione pakiety
+  revision: number;
+  version: string;
+}
+
+/** Jeden odczyt rzeczy zapisanych i pakietów. */
+function readOwned(nk: nkruntime.Nakama, userId: string): Owned {
+  const rows = nk.storageRead([
+    { collection: COLLECTION, key: OWNED_KEY, userId },
+    ...Object.keys(STYLE_PACKS).map((product) => entitlementKey(userId, product)),
+  ]);
+  const row = rows.filter((r) => r.collection === COLLECTION)[0];
+  return {
+    saved: row ? (row.value.items as string[]) : [],
+    packs: activeProducts(rows),
+    revision: row?.value.revision ?? 0,
+    version: row ? row.version : '*',
+  };
+}
+
+/** Rzeczy zapisane razem z zawartością pakietów, bez powtórzeń. */
+function itemsOf(saved: string[], packs: string[]): string[] {
+  return packs.reduce((all, p) => all.concat(STYLE_PACKS[p].filter((item) => all.indexOf(item) < 0)), saved);
+}
+
+/**
+ * Zapis rzeczy gracza przy każdej zmianie awatara albo pakietu z awatarami. Wersja w Nakamie to skrót treści, więc
+ * dopiero nowy numer [Owned.revision] wykrywa, że zakup i awatar zmieniły się naraz.
+ */
+function ownedWrite(userId: string, saved: string[], owned: Owned): nkruntime.StorageWriteRequest {
+  return {
+    collection: COLLECTION, key: OWNED_KEY, userId, value: { items: saved, revision: owned.revision + 1 },
+    version: owned.version, permissionRead: 0, permissionWrite: 0,
+  };
+}
+
+function currentAvatar(nk: nkruntime.Nakama, userId: string): number | null {
+  return readAvatar(nk.usersGetId([userId])[0]?.avatarUrl);
 }
 
 function readLoadout(nk: nkruntime.Nakama, userId: string): { [key: string]: any } | undefined {
   return nk.storageRead([{ collection: COLLECTION, key: LOADOUT_KEY, userId }])[0]?.value;
 }
 
-/** Rzeczy gracza razem z awatarem [avatar], którego używa: awatary 4–7 były kiedyś darmowe. */
-function withCurrent(items: string[], avatar: number | null): string[] {
-  return avatar !== null && avatarProblem(avatar, items) === 'not_owned' ? items.concat(`avatar:${avatar}`) : items;
+/**
+ * Zapisane rzeczy razem z dawnym darmowym awatarem [avatar], którego gracz używa. Awatara z pakietu nie dopisuje:
+ * po zwrocie pieniędzy zostałby na zawsze.
+ */
+function withLegacy({ saved, packs }: Owned, avatar: number | null): string[] {
+  return avatar !== null && avatar < LEGACY_AVATARS && avatarProblem(avatar, itemsOf(saved, packs)) === 'not_owned'
+    ? saved.concat(`avatar:${avatar}`) : saved;
+}
+
+/** Czy gracz może mieć awatar [wanted]; null = może. */
+export function avatarRefusal(nk: nkruntime.Nakama, userId: string, wanted: unknown): Refusal | null {
+  const owned = readOwned(nk, userId);
+  return avatarProblem(wanted, itemsOf(withLegacy(owned, currentAvatar(nk, userId)), owned.packs));
+}
+
+/** Zmienia awatar. Używany dawny darmowy zapisuje jako posiadany, żeby gracz mógł do niego wrócić. */
+export function changeAvatar(nk: nkruntime.Nakama, userId: string, wanted: unknown): Refusal | null {
+  return withRetries(() => {
+    const owned = readOwned(nk, userId); // przed awatarem: patrz ownedWrite
+    const saved = withLegacy(owned, currentAvatar(nk, userId));
+    const problem = avatarProblem(wanted, itemsOf(saved, owned.packs));
+    if (problem) return problem;
+    nk.multiUpdate([{ userId, avatarUrl: `${AVATAR_PREFIX}${wanted}` }], [ownedWrite(userId, saved, owned)], null, null);
+    return null;
+  });
+}
+
+/** Zmiany konta i storage do zapisania w jednej transakcji. */
+export interface Changes {
+  accounts: nkruntime.UserUpdateAccount[];
+  writes: nkruntime.StorageWriteRequest[];
 }
 
 /**
- * Sprawdza zmianę awatara z [current] na [wanted]; null = wolno. Używany dawny darmowy awatar zapisuje
- * jako posiadany, żeby gracz mógł do niego wrócić.
+ * Co zmienić razem z zakupami gracza. [products]: czy po zmianie ma dany produkt. Awatar siedzi w koncie i widzą go inni,
+ * więc utracony wraca do pierwszego darmowego; dawny darmowy zapisujemy, zanim pakiet zatrze różnicę.
+ * Reszta wyglądu wraca do darmowej sama, przy odczycie.
  */
-export function avatarChange(nk: nkruntime.Nakama, userId: string, current: number | null, wanted: unknown): Refusal | null {
-  const { items, version } = readOwned(nk, userId);
-  const owned = withCurrent(items, current);
-  const problem = avatarProblem(wanted, owned);
-  if (problem || owned === items) return problem;
-  nk.storageWrite([{
-    collection: COLLECTION, key: OWNED_KEY, userId, value: { items: owned }, version, permissionRead: 0, permissionWrite: 0,
-  }]);
-  return null;
+export function packChanges(nk: nkruntime.Nakama, userId: string, products: { [product: string]: boolean }): Changes {
+  const changed = Object.keys(products);
+  if (!changed.some((p) => (STYLE_PACKS[p] ?? []).some((item) => item.indexOf('avatar:') === 0))) {
+    return { accounts: [], writes: [] };
+  }
+  const owned = readOwned(nk, userId); // przed awatarem: patrz ownedWrite
+  const avatar = currentAvatar(nk, userId);
+  const saved = withLegacy(owned, avatar);
+  const packs = owned.packs.filter((p) => products[p] !== false).concat(changed.filter((p) => products[p] && STYLE_PACKS[p]));
+  const lost = avatar !== null && avatarProblem(avatar, itemsOf(saved, packs)) !== null;
+  return {
+    accounts: lost ? [{ userId, avatarUrl: `${AVATAR_PREFIX}0` }] : [],
+    writes: [ownedWrite(userId, saved, owned)],
+  };
 }
 
 /** Stan gracza. Wybór, którego gracz już nie ma (np. po zwrocie zakupu), wraca do darmowego. */
 function readCosmetics(nk: nkruntime.Nakama, userId: string): Cosmetics {
-  const avatar = readAvatar(nk.usersGetId([userId])[0]?.avatarUrl);
-  const owned = withCurrent(readOwned(nk, userId).items, avatar);
+  const mine = readOwned(nk, userId);
+  const owned = itemsOf(withLegacy(mine, currentAvatar(nk, userId)), mine.packs);
   const saved = readLoadout(nk, userId);
   return {
     owned,
@@ -130,10 +221,11 @@ export const DEFAULT_LOOK: MatchLook = {
 };
 
 export function readMatchLook(nk: nkruntime.Nakama, userId: string): MatchLook {
-  const { items } = readOwned(nk, userId);
+  const { saved, packs } = readOwned(nk, userId);
+  const items = itemsOf(saved, packs);
   const pen = readLoadout(nk, userId)?.pen;
   return {
-    avatar: readAvatar(nk.usersGetId([userId])[0]?.avatarUrl) ?? DEFAULT_LOOK.avatar,
+    avatar: currentAvatar(nk, userId) ?? DEFAULT_LOOK.avatar,
     emotes: EMOTES.reduce<string[]>(
       (all, c) => all.concat(c.free, c.paid.filter((e) => items.indexOf(`emote:${e}`) >= 0)), []),
     pen: penProblem(pen, items) ? FREE_PEN : pen,

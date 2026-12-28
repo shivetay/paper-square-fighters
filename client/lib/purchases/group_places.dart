@@ -23,20 +23,21 @@ class GroupPlacesPack extends StoreItem {
   int get added => _added;
 
   /// Przy starcie sięga po sklep tylko wtedy, gdy zakup dla konkretnej grupy mógł się zerwać.
-  @override
   void start(PurchasesSource Function() source) {
     useSource(source);
     if (gameSettings.placesGroup != null) unawaited(refresh());
   }
 
   /// Dokańcza zakup dla zapamiętanej grupy. Zakup bez niej (np. z drugiego telefonu) czeka na decyzję gracza.
-  @override
   Future<void> refresh() async {
     if (_claiming || state == StoreState.busy) return;
-    await check(onOwned: (owned) async {
-      if (owned.isEmpty) return gameSettings.setPlacesGroup(null); // okno zakupu niczego nie zostawiło
-      await onPaid(owned.first);
-    });
+    await StoreItem.check([this]);
+  }
+
+  @override
+  Future<void> onOwned(List<PurchaseDetails> owned) async {
+    if (owned.isEmpty) return gameSettings.setPlacesGroup(null); // okno zakupu niczego nie zostawiło
+    await onPaid(owned.first);
   }
 
   /// Otwiera okno zakupu dla grupy [groupId]. Grupę zapisujemy wcześniej, bo aplikacja może w tym czasie zniknąć.

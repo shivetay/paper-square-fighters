@@ -1,6 +1,6 @@
 // Profil gracza (ADR 0003, ADR 0012): nick, awatar i usuwanie konta. Zmienia je tylko serwer, przez RPC.
 // Nick małymi literami to nazwa konta Nakamy (unikalność pilnuje baza), pisownia gracza to displayName.
-import { avatarChange } from './cosmetics';
+import { avatarRefusal, changeAvatar } from './cosmetics';
 import { leaveAllGroups } from './groups';
 import { releasePurchases } from './purchases';
 import { deleteRankingData } from './ranking';
@@ -10,7 +10,7 @@ export const NICK_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 const NICK_PATTERN = /^[A-Za-z0-9_]{3,16}$/;
 const PROFILE_COLLECTION = 'profile';
 const NICK_KEY = 'nick';
-const AVATAR_PREFIX = 'avatar:';
+export const AVATAR_PREFIX = 'avatar:';
 /** Awatar niewybrany, ale pole zajęte, żeby Nakama nie wpisała w nie zdjęcia z Google (google.ts). */
 export const NO_AVATAR = AVATAR_PREFIX;
 /** Najwięcej nicków na jedno zapytanie get_nicks. */
@@ -137,14 +137,17 @@ export function rpcUpdateProfile(ctx: nkruntime.Context, _l: nkruntime.Logger, n
   if (!body || typeof body !== 'object') return JSON.stringify({ error: 'invalid' });
   const avatar = body.avatar;
   if (avatar !== undefined) {
-    const error = avatarChange(nk, userId, readProfile(nk, userId).avatar, avatar);
+    const error = avatarRefusal(nk, userId, avatar);
     if (error) return JSON.stringify({ error });
   }
   if (body.nick !== undefined) {
     const refused = changeNick(nk, userId, body.nick);
     if (refused) return JSON.stringify(refused);
   }
-  if (avatar !== undefined) nk.accountUpdateId(userId, null, null, null, null, null, `${AVATAR_PREFIX}${avatar}`, null);
+  if (avatar !== undefined) {
+    const error = changeAvatar(nk, userId, avatar);
+    if (error) return JSON.stringify({ error }); // zwrot pakietu w trakcie
+  }
   return JSON.stringify(readProfile(nk, userId));
 }
 
@@ -172,7 +175,7 @@ export function rpcGetNicks(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nk
  * Usuwa gracza; Nakama kasuje razem z nim storage i powiązanie z Google. Ranking czyścimy dwa razy:
  * przed usunięciem, żeby błąd bazy zostawił konto do ponownej próby, i po nim, bo kończący się mecz
  * mógł w międzyczasie zapisać punkty (patrz forgetDeletedPlayers). Grupy dostają następnego właściciela.
- * Zakup „Bez reklam” zostaje bez profilu i da się go przywrócić na innym.
+ * Zakupy stałe zostają bez profilu i da się je przywrócić na innym.
  */
 export function deletePlayer(nk: nkruntime.Nakama, userId: string): void {
   leaveAllGroups(nk, userId);

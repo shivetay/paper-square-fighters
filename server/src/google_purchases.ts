@@ -41,7 +41,7 @@ export function readPurchase<T>(nk: nkruntime.Nakama, hash: string, fresh: T): V
 
 export function purchaseWrite(hash: string, value: { [k: string]: unknown }, version: string): nkruntime.StorageWriteRequest {
   return {
-    collection: PURCHASE_COLLECTION, key: hash, userId: undefined, value, version, permissionRead: 0, permissionWrite: 0,
+    collection: PURCHASE_COLLECTION, key: hash, userId: SYSTEM_USER_ID, value, version, permissionRead: 0, permissionWrite: 0,
   };
 }
 

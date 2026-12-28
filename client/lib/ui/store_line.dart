@@ -1,4 +1,4 @@
-// Linijka stanu zakupu, wspólna dla „Remove ads” i miejsc w grupie.
+// Linijka stanu zakupu, wspólna dla sklepu i miejsc w grupie.
 
 import 'package:flutter/material.dart';
 
