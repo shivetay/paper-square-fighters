@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:paper_square_fighters/net/account.dart';
 import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart';
+import 'package:paper_square_fighters/net/purchases.dart';
 import 'package:paper_square_fighters/net/ranking.dart';
 import 'package:paper_square_fighters/net/server_endpoint.dart';
 
@@ -48,11 +49,31 @@ Future<void> main(List<String> args) async {
     _check(await _refused(() => looks.save(fresh.withTheme(t))), 'płatny motyw ${t.name} bez zakupu odrzucony');
   }
 
+  // Zakupy (ADR 0033): bez potwierdzenia Google nie ma uprawnienia, a serwer bez kluczy zakupów nie przyjmuje.
+  final purchases = NakamaPurchases(apiA);
+  _check(!(await purchases.load()).removeAds, 'nowy gracz nie ma „Bez reklam”');
+  try {
+    await purchases.claimRemoveAds('zmyslony-token-zakupu', restore: true);
+    _check(false, 'zmyślony zakup odrzucony');
+  } on PurchaseRefused catch (e) {
+    _check(!(await purchases.load()).removeAds, 'zmyślony zakup odrzucony (${e.error.wire})');
+  }
+
   // Wbudowane API Nakamy omija filtr i czyszczenie danych, więc serwer musi je odrzucać.
   final token = 'Bearer ${(await apiA.session()).token}';
   final key = 'Basic ${base64Encode(utf8.encode('${ServerEndpoint(host).serverKey}:'))}';
   _check(await _status(host, 'PUT', '/v2/account', token, {'username': 'oszust', 'display_name': 'oszust'}) >= 400,
       'zapis konta z pominięciem RPC odrzucony');
+  for (final path in [
+    for (final store in ['apple', 'google', 'huawei', 'facebookinstant', 'samsung']) 'purchase/$store',
+    for (final store in ['apple', 'google']) 'subscription/$store',
+    'subscription',
+  ]) {
+    _check(await _status(host, 'POST', '/v2/iap/$path', token, {'receipt': 'x', 'purchase': 'x'}) == 404,
+        'wbudowane iap/$path zamknięte');
+  }
+  _check(await _status(host, 'GET', '/v2/iap/subscription/$removeAdsProduct', token) == 404,
+      'wbudowany odczyt subskrypcji zamknięty');
   _check(await _status(host, 'DELETE', '/v2/account', token) >= 400, 'usunięcie konta z pominięciem RPC odrzucone');
   _check((await a.load()).nick == nick, 'nick i konto bez zmian');
   _check(

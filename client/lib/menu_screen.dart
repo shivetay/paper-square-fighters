@@ -21,9 +21,11 @@ import 'net/friends.dart';
 import 'net/google_token.dart';
 import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
+import 'net/purchases.dart';
 import 'net/ranking.dart';
 import 'online_screen.dart';
 import 'profile_screen.dart';
+import 'purchases/remove_ads.dart';
 import 'ranking_screen.dart';
 import 'settings_screen.dart';
 import 'shop_screen.dart';
@@ -51,9 +53,17 @@ String defaultHost() {
 const botSigmaMs = {'easy': 140.0, 'normal': 70.0, 'hard': 35.0};
 
 /// Źródła danych z serwera dla menu i ekranów, które z niego się otwierają.
-typedef MenuSources = (RankingSource, ProfileSource, GroupsSource, EnergySource, CosmeticsSource, FriendsSource);
+typedef MenuSources = (
+  RankingSource,
+  ProfileSource,
+  GroupsSource,
+  EnergySource,
+  CosmeticsSource,
+  FriendsSource,
+  PurchasesSource,
+);
 
-/// Ranking, profil, grupy, energia, kosmetyki i znajomi z serwera [host], na jednej sesji konta urządzenia.
+/// Ranking, profil, grupy, energia, kosmetyki, znajomi i zakupy z serwera [host], na jednej sesji konta urządzenia.
 MenuSources nakamaSources(String host) {
   final api = NakamaApi(host, appDeviceId.get);
   return (
@@ -63,6 +73,7 @@ MenuSources nakamaSources(String host) {
     NakamaEnergy(api),
     NakamaCosmetics(api),
     NakamaFriends(api),
+    NakamaPurchases(api),
   );
 }
 
@@ -109,6 +120,7 @@ class _MenuScreenState extends State<MenuScreen> {
     _loadEnergy();
     _loadInvites();
     _veteranCheck = _checkVeteran();
+    removeAds.start(() => _current().$7);
   }
 
   @override

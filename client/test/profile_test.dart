@@ -7,11 +7,13 @@ import 'package:paper_square_fighters/net/account.dart';
 import 'package:paper_square_fighters/net/device_id.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart';
 import 'package:paper_square_fighters/profile_screen.dart';
+import 'package:paper_square_fighters/purchases/remove_ads.dart';
 import 'package:paper_square_fighters/settings_screen.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_cosmetics.dart';
+import 'fake_purchases.dart';
 
 class FakeProfile implements ProfileSource {
   FakeProfile({this.profile = const Profile(nick: 'InkFox4821'), this.refuse, this.fail = false, this.saved});
@@ -237,6 +239,18 @@ void main() {
       expect(gameSettings.avatar, 5);
       expect(find.text('Anna'), findsOneWidget);
       expect(find.textContaining('Connected.'), findsOneWidget);
+    });
+
+    testWidgets('po przejściu na inny profil liczy się jego „Bez reklam”', (tester) async {
+      await gameSettings.setAdsRemoved(true);
+      final server = FakePurchases(available: false, removeAds: true);
+      removeAds.start(() => server);
+      await open(tester, FakeProfile(saved: const Profile(nick: 'Anna', google: true)));
+      expect(gameSettings.adsRemoved, isTrue);
+      server.removeAds = false;
+      await press(tester, 'Connect Google');
+      await press(tester, 'Switch');
+      expect(gameSettings.adsRemoved, isFalse);
     });
 
     testWidgets('odmowa i błąd Google pokazują powód, a przycisk zostaje', (tester) async {

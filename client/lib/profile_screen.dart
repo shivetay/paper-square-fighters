@@ -1,6 +1,8 @@
 // Profil gracza: nick, awatar, emotki, kartka, motyw i powiązanie z Google. Nick sprawdza i zapisuje serwer;
 // wygląd można zmienić też offline.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -10,6 +12,7 @@ import 'feedback/settings.dart';
 import 'net/account.dart';
 import 'net/cosmetics.dart';
 import 'net/google_token.dart';
+import 'purchases/remove_ads.dart';
 import 'ui/avatars.dart';
 import 'ui/cosmetic_tiles.dart';
 import 'ui/materials.dart';
@@ -161,6 +164,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await gameSettings.setAvatar(p.avatar);
       await gameSettings.setCosmetics(null); // wybór z zapisanego profilu
       _syncCosmetics();
+      unawaited(removeAds.profileSwitched());
       if (mounted) _show(p);
     }
   }

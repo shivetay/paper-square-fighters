@@ -16,6 +16,7 @@ import 'package:paper_square_fighters/net/tournament.dart';
 
 import 'fake_cosmetics.dart';
 import 'fake_friends.dart';
+import 'fake_purchases.dart';
 
 /// Tabela w kolejności z serwera: podani w [points], potem reszta z zerem.
 List<GroupScore> scores(List<String> members, Map<String, int> points) => [
@@ -431,6 +432,7 @@ void main() {
                   NakamaEnergy(api),
                   FakeCosmetics(fail: true),
                   FakeFriends(list: Friends(received: [friend('ala'), friend('ola')])),
+                FakePurchases(available: false),
                 ))));
     await tester.pumpAndSettle();
     expect(find.text('Groups · 2 new'), findsOneWidget);

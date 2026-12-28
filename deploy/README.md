@@ -43,6 +43,40 @@ ssh -L 7361:127.0.0.1:7361 root@adres
 Identyfikatory klientów Google są publiczne: `deploy.sh` wpisuje je do `.env` przy każdym wdrożeniu. Pusta lista
 wyłącza logowanie Google.
 
+## Zakupy w Google Play
+
+Zakup „Bez reklam” ([ADR 0033](../docs/adr/0033-zakup-bez-reklam.md)) działa dopiero z plikiem `iap.yml`. Pusty plik (tak
+tworzy go `init-env.sh`) wyłącza zakupy: sklep pokazuje „Coming soon”. Serwer testowy zostaje bez
+zakupów: debug APK ma inną nazwę paczki niż aplikacja w sklepie.
+
+1. **Play Console:** profil płatności, a w aplikacji `com.papersquare.paper_square_fighters` jednorazowy produkt o ID
+   `remove_ads` z ceną. Produkt musi być aktywny, a wersja gry z zakupami wgrana co najmniej na test wewnętrzny.
+2. **Google Cloud:** włącz *Google Play Android Developer API* i *Cloud Pub/Sub API*, utwórz konto usługi i jego klucz JSON.
+   W Play Console (*Użytkownicy i uprawnienia*) zaproś adres tego konta z dostępem tylko do tej aplikacji: podgląd
+   danych finansowych oraz zarządzanie zamówieniami i subskrypcjami. Google może wdrażać uprawnienia do doby.
+3. **Na VPS** wpisz do `/opt/paper-square-fighters/iap.yml` (600, tylko root; nigdy do repo ani czatu). `private_key` skopiuj z pliku
+   JSON razem z cudzysłowami i znakami `\n`, a końcówkę adresu wylosuj przez `openssl rand -hex 32`:
+
+   ```yaml
+   iap:
+     google:
+       client_email: "...@....iam.gserviceaccount.com"
+       private_key: "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+       notifications_endpoint_id: "64 znaki szesnastkowe"
+   ```
+
+   Potem `docker compose up -d --force-recreate nakama` (przerywa mecze) i skasuj plik JSON ze swojego komputera.
+4. **Zwroty (Pub/Sub):** utwórz temat, nadaj na nim rolę *Pub/Sub Publisher* kontu
+   `google-play-developer-notifications@system.gserviceaccount.com`, dodaj subskrypcję typu *push* na adres
+   `https://api.paperfighters.com/v2/console/google/notifications/KOŃCÓWKA`. W Play Console (*Konfiguracja zarabiania*) wpisz
+   temat, włącz powiadomienia o wszystkich zdarzeniach, także o zakupach jednorazowych i unieważnionych, i wyślij testowe.
+5. **Próba** na koncie z listy testerów licencji: zakup, restart gry, przywrócenie na drugim telefonie, zwrot.
+
+Nakama odbiera powiadomienia na porcie konsoli. Caddy przepuszcza tylko `POST` na dokładny adres z 64 znakami, reszta konsoli
+zostaje za tunelem. Końcówka jest jedyną ochroną tego adresu, a Nakama wypisuje ją w logu przy starcie, więc logów nie
+pokazuj nikomu. Kto ją zna, mógłby zgłosić fałszywy zwrot, ale musiałby też znać token zakupu. Po wycieku wylosuj nową
+w `iap.yml` i w subskrypcji. Przy błędzie połączenia z Google Nakama może też wypisać w logu token zakupu.
+
 ## Zabezpieczenia VPS
 
 SSH tylko kluczem (`/etc/ssh/sshd_config.d/00-hardening.conf`), ufw przepuszcza 22, 80 i 443, aktualizacje
@@ -110,7 +144,7 @@ a klucz nie zapisuje się na serwerze.
    rm nakama.dump
    ```
 
-4. Przywróć DNS, `deploy.sh site` i `caddy`, utwórz `backup.env` i `monitor.env`, uruchom `deploy.sh backup` i `monitor`. Skasuj rozpakowane pliki
+4. Przywróć DNS, `deploy.sh site` i `caddy`, utwórz `backup.env` i `monitor.env`, wypełnij `iap.yml` (nie ma go w kopii), uruchom `deploy.sh backup` i `monitor`. Skasuj rozpakowane pliki
    na swoim komputerze.
 
 Wraca stan z 4:00: późniejsze mecze przepadają, a konta usunięte później wracają. Jeśli stara baza jest jeszcze

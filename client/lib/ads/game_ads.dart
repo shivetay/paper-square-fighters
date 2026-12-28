@@ -1,11 +1,13 @@
 // Reklamy AdMob w czterech stałych miejscach, bez nagród (ADR 0016): menu, profil, szukanie rywala
 // i kartka wyniku. Przed startem SDK zbieramy zgodę (ADR 0018). Na iOS tylko build debug.
+// Po zakupie „Bez reklam” (ADR 0033) nie ma ani banerów, ani pytania o zgodę, ani startu SDK.
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import '../feedback/settings.dart';
 import '../menu_gate.dart';
 
 /// off = bez reklam; starting = zbieramy zgodę i startuje SDK, banery trzymają już miejsce; ready = można ładować.
@@ -36,11 +38,12 @@ class GameAds extends ChangeNotifier {
   bool _privacyOptions = false;
 
   /// Czy prawo gracza wymaga przycisku do zmiany zgody (np. w UE).
-  bool get privacyOptions => _privacyOptions;
+  bool get privacyOptions => _privacyOptions && !gameSettings.adsRemoved;
 
   /// Zbiera zgodę i uruchamia SDK w tle. Miejsce na baner jest zarezerwowane od pierwszej klatki, żeby menu nie skakało.
+  /// Wołaj po wczytaniu ustawień: z zapamiętanym zakupem nic nie robi.
   Future<void> init() async {
-    if (!_supported) return;
+    if (!_supported || gameSettings.adsRemoved) return;
     _setStatus(AdsStatus.starting);
     try {
       await _askForConsent();
@@ -48,6 +51,17 @@ class GameAds extends ChangeNotifier {
     } catch (e) {
       debugPrint('Ads: init failed (${e.runtimeType})');
       _setStatus(AdsStatus.off);
+    }
+  }
+
+  /// Zapamiętuje, czy gracz ma „Bez reklam”, i od razu chowa banery albo je przywraca.
+  void setRemoved(bool removed) {
+    if (removed == gameSettings.adsRemoved) return;
+    unawaited(gameSettings.setAdsRemoved(removed));
+    if (removed) {
+      _setStatus(AdsStatus.off);
+    } else {
+      unawaited(init());
     }
   }
 
@@ -70,7 +84,7 @@ class GameAds extends ChangeNotifier {
       _logFormError(error);
       updated.complete(false);
     });
-    if (!await updated.future) return;
+    if (!await updated.future || gameSettings.adsRemoved) return;
     if (await consent.getConsentStatus() != ConsentStatus.required || !await consent.isConsentFormAvailable()) return;
     final loaded = Completer<ConsentForm?>();
     ConsentForm.loadConsentForm(loaded.complete, (error) {
@@ -79,13 +93,14 @@ class GameAds extends ChangeNotifier {
     });
     final form = await loaded.future;
     if (form == null) return;
-    await menuGate.onMenu(() {
+    await menuGate.onMenu(() async {
+      if (gameSettings.adsRemoved) return; // kupione, gdy formularz czekał na menu
       final closed = Completer<void>();
       form.show((error) {
         _logFormError(error);
         closed.complete();
       });
-      return closed.future;
+      await closed.future;
     });
     await form.dispose();
   }
@@ -94,7 +109,7 @@ class GameAds extends ChangeNotifier {
   Future<void> _applyConsent() async {
     final consent = ConsentInformation.instance;
     _privacyOptions = await consent.getPrivacyOptionsRequirementStatus() == PrivacyOptionsRequirementStatus.required;
-    if (!await consent.canRequestAds()) return _setStatus(AdsStatus.off);
+    if (!await consent.canRequestAds() || gameSettings.adsRemoved) return _setStatus(AdsStatus.off);
     if (!_sdkStarted) {
       await MobileAds.instance.initialize();
       _sdkStarted = true;
@@ -107,7 +122,7 @@ class GameAds extends ChangeNotifier {
   }
 
   void _setStatus(AdsStatus status) {
-    _status = status;
+    _status = gameSettings.adsRemoved ? AdsStatus.off : status; // zakup mógł dojść w trakcie startu SDK
     notifyListeners();
   }
 

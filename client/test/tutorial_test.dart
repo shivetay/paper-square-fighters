@@ -31,6 +31,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'fake_cosmetics.dart';
 import 'fake_crash_sdk.dart';
 import 'fake_friends.dart';
+import 'fake_purchases.dart';
 
 class _Ranking implements RankingSource {
   _Ranking(this.points);
@@ -71,6 +72,7 @@ Widget _menu({FutureOr<int> Function(GameMode mode)? points, int energy = 25}) {
         _Energy(energy),
         FakeCosmetics(fail: true),
         FakeFriends(),
+        FakePurchases(available: false),
       ),
     ),
   );
