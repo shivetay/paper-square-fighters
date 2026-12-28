@@ -695,8 +695,8 @@ test('przy wyłączonym limicie mecz startuje bez energii', () => {
 const looksNk = (looks: { [userId: string]: { avatar?: number; owned?: string[]; pen?: string } }) => ({
   binaryToString: (b: ArrayBuffer) => Buffer.from(b).toString(),
   usersGetId: (ids: string[]) => ids.map((userId) => ({ userId, avatarUrl: looks[userId]?.avatar === undefined ? '' : `avatar:${looks[userId].avatar}` })),
-  storageRead: (keys: any[]) => keys.filter((k) => looks[k.userId]).map((k) => ({
-    value: k.key === 'owned' ? { items: looks[k.userId].owned ?? [] } : { pen: looks[k.userId].pen }, version: '1',
+  storageRead: (keys: any[]) => keys.filter((k) => k.collection === 'cosmetics' && looks[k.userId]).map((k) => ({
+    ...k, value: k.key === 'owned' ? { items: looks[k.userId].owned ?? [] } : { pen: looks[k.userId].pen }, version: '1',
   })),
 }) as unknown as nkruntime.Nakama;
 

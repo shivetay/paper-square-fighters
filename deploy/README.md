@@ -45,15 +45,28 @@ wyłącza logowanie Google.
 
 ## Zakupy w Google Play
 
-Zakupy „Bez reklam” ([ADR 0033](../docs/adr/0033-zakup-bez-reklam.md)) i miejsca w grupie
-([ADR 0034](../docs/adr/0034-dodatkowe-miejsca-w-grupie.md)) działają dopiero z plikiem `iap.yml`. Pusty plik (tak
+Zakupy „Bez reklam” ([ADR 0033](../docs/adr/0033-zakup-bez-reklam.md)), miejsca w grupie
+([ADR 0034](../docs/adr/0034-dodatkowe-miejsca-w-grupie.md)) i pakiety stylistyczne
+([ADR 0036](../docs/adr/0036-pakiety-stylistyczne.md)) działają dopiero z plikiem `iap.yml`. Pusty plik (tak
 tworzy go `init-env.sh`) wyłącza zakupy: gra pokazuje „Coming soon”. Serwer testowy zostaje bez
 zakupów: debug APK ma inną nazwę paczki niż aplikacja w sklepie.
 
 1. **Play Console:** profil płatności, a w aplikacji `com.papersquare.paper_square_fighters` jednorazowe produkty o ID
-   `remove_ads` i `group_places_6` z cenami. Produkt musi być aktywny, a wersja gry z zakupami wgrana co najmniej na test
-   wewnętrzny. Przy `group_places_6` nie włączaj zakupu wielu sztuk naraz: serwer odrzuca taki zakup. Aktywuj go
-   dopiero, gdy serwer z obsługą miejsc działa na produkcji.
+   `remove_ads`, `group_places_6` i 8 pakietów z tabeli niżej, z cenami. Produkt musi być aktywny, a wersja gry z zakupami wgrana co najmniej na test
+   wewnętrzny. Przy `group_places_6` nie włączaj zakupu wielu sztuk naraz: serwer odrzuca taki zakup. Ten produkt
+   i pakiety aktywuj dopiero, gdy serwer z ich obsługą działa na produkcji. Inaczej gracz zapłaci, a serwer odrzuci zakup.
+
+   | ID pakietu | Zawartość | Cena |
+   |---|---|---|
+   | `style_emotes` | 6 emotek | 2,99 zł |
+   | `style_avatars` | 14 awatarów | 6,99 zł |
+   | `style_boards` | 9 kartek | 7,99 zł |
+   | `theme_chalkboard`, `theme_wood`, `theme_brick` | po jednym motywie | po 9,99 zł |
+   | `style_pens` | 6 stylów rysowania | 14,99 zł |
+   | `style_themes` | 3 motywy | 19,99 zł |
+
+   Pakiety to zakupy jednorazowe na stałe. Gra bierze ceny ze sklepu. Przed ich aktywacją Regulamin na stronie gry musi
+   opisywać pakiety.
 2. **Google Cloud:** włącz *Google Play Android Developer API* i *Cloud Pub/Sub API*, utwórz konto usługi i jego klucz JSON.
    W Play Console (*Użytkownicy i uprawnienia*) zaproś adres tego konta z dostępem tylko do tej aplikacji: podgląd
    danych finansowych oraz zarządzanie zamówieniami i subskrypcjami. Google może wdrażać uprawnienia do doby.
@@ -74,7 +87,9 @@ zakupów: debug APK ma inną nazwę paczki niż aplikacja w sklepie.
    `https://api.paperfighters.com/v2/console/google/notifications/KOŃCÓWKA`. W Play Console (*Konfiguracja zarabiania*) wpisz
    temat, włącz powiadomienia o wszystkich zdarzeniach, także o zakupach jednorazowych i unieważnionych, i wyślij testowe.
 5. **Próba** na koncie z listy testerów licencji: zakup, restart gry, przywrócenie na drugim telefonie, zwrot. Miejsca w grupie: dwa
-   zakupy z rzędu, zamknięcie gry tuż po zapłacie, zakup dla grupy skasowanej w trakcie, zwrot.
+   zakupy z rzędu, zamknięcie gry tuż po zapłacie, zakup dla grupy skasowanej w trakcie, zwrot. Pakiety: zakup awatarów i motywu,
+   zestaw motywów, przywrócenie na drugim telefonie, zwrot pakietu z używanym awatarem,
+   a także zakup, usunięcie konta, zwrot i „Restore purchases” na nowym profilu (serwer ma odmówić).
 
 Nakama odbiera powiadomienia na porcie konsoli. Caddy przepuszcza tylko `POST` na dokładny adres z 64 znakami, reszta konsoli
 zostaje za tunelem. Końcówka jest jedyną ochroną tego adresu, a Nakama wypisuje ją w logu przy starcie, więc logów nie

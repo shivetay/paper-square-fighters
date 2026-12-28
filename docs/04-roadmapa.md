@@ -43,13 +43,13 @@
 
 - 1–2 kraje (np. Polska + jeden mały rynek anglojęzyczny).
 - Zakup „Bez reklam” (#34, #39, [ADR 0033](adr/0033-zakup-bez-reklam.md)), wcześniej sprawdzony na teście zamkniętym, potem miejsca w grupie ([ADR 0034](adr/0034-dodatkowe-miejsca-w-grupie.md)).
-- Pierwsze kosmetyki: edytor kolorów, narzędzia, reklama nagradzana.
+- Pierwsze kosmetyki: pakiety stylistyczne ([ADR 0036](adr/0036-pakiety-stylistyczne.md)), edytor kolorów, reklama nagradzana.
 - Ranking punktowy działa już w etapie 2 ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)); pierwsze zerowanie 31.12.2027 ([ADR 0035](adr/0035-ranking-bez-zerowania-2026.md)).
 - Energia na szybkie mecze ([ADR 0017](adr/0017-energia.md)): odnawianie i znacznik w menu powstały wcześniej, limit jest wyłączony na serwerach. Zostały reklama za 2 energii, zakup pakietu i włączenie limitu.
 
 ## Etap 6. Wydanie globalne
 
-- Sklep kosmetyków. Zakładka Shop powstaje wcześniej, bez płatności ([ADR 0022](adr/0022-sklep-z-kosmetykami.md), [ADR 0023](adr/0023-plansze-i-style-rysowania.md)). Motywy gry (Notebook, Chalkboard, Wood, Brick wall) w zakładce Themes, zakupy dopiero po #34 ([ADR 0025](adr/0025-motywy-gry.md)). Awatary i emotki do motywów to następna zmiana.
+- Sklep kosmetyków. Zakładka Shop powstaje wcześniej, bez płatności ([ADR 0022](adr/0022-sklep-z-kosmetykami.md), [ADR 0023](adr/0023-plansze-i-style-rysowania.md)). Motywy gry (Notebook, Chalkboard, Wood, Brick wall) w zakładce Themes ([ADR 0025](adr/0025-motywy-gry.md)), sprzedawane w pakietach od pierwszego wydania ([ADR 0036](adr/0036-pakiety-stylistyczne.md)). Awatary i emotki do motywów to następna zmiana.
 - Rankingi krajowe.
 - Przed wydaniem: sprawdzenie nazwy „Paper Square Fighters” w bazach EUIPO i UPRP ([ADR 0029](adr/0029-wyzwanie-przez-link.md)).
 - Mediacja reklam, karnet sezonowy.

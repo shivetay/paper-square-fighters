@@ -4,10 +4,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paper_square_fighters/feedback/settings.dart';
 import 'package:paper_square_fighters/net/account.dart';
+import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/net/device_id.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart';
 import 'package:paper_square_fighters/profile_screen.dart';
-import 'package:paper_square_fighters/purchases/remove_ads.dart';
+import 'package:paper_square_fighters/purchases/shop_purchases.dart';
 import 'package:paper_square_fighters/settings_screen.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -75,6 +76,9 @@ class FakeProfile implements ProfileSource {
   }
 }
 
+/// Serwer zalicza do posiadanych dawny darmowy awatar, którego używa zapisany profil.
+const _usesAvatar5 = Cosmetics(owned: {'avatar:5'});
+
 void main() {
   setUpAll(() async {
     final font = FontLoader('PatrickHand')..addFont(rootBundle.load('assets/fonts/PatrickHand-Regular.ttf'));
@@ -110,8 +114,8 @@ void main() {
   });
 
   group('profil', () {
-    Future<void> open(WidgetTester tester, FakeProfile p) async {
-      await tester.pumpWidget(MaterialApp(home: ProfileScreen(source: p, cosmetics: FakeCosmetics())));
+    Future<void> open(WidgetTester tester, FakeProfile p, {Cosmetics cosmetics = const Cosmetics()}) async {
+      await tester.pumpWidget(MaterialApp(home: ProfileScreen(source: p, cosmetics: FakeCosmetics(stored: cosmetics))));
       await tester.pumpAndSettle();
     }
 
@@ -162,7 +166,7 @@ void main() {
 
     testWidgets('urządzenie bez wyboru bierze awatar z serwera', (tester) async {
       final p = FakeProfile(profile: const Profile(nick: 'Anna', avatar: 5));
-      await open(tester, p);
+      await open(tester, p, cosmetics: _usesAvatar5);
       expect(gameSettings.avatar, 5);
       expect(p.calls, isEmpty);
     });
@@ -180,13 +184,14 @@ void main() {
   });
 
   group('Google', () {
-    Future<void> open(WidgetTester tester, FakeProfile p, {Future<String?> Function()? token, Size size = const Size(400, 1600)}) async {
+    Future<void> open(WidgetTester tester, FakeProfile p,
+        {Future<String?> Function()? token, Size size = const Size(400, 1600), Cosmetics cosmetics = const Cosmetics()}) async {
       // Domyślnie wysoki ekran: nick i sekcja Google widoczne razem.
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(home: ProfileScreen(
-              source: p, cosmetics: FakeCosmetics(), googleToken: token ?? () async => 'tok')));
+              source: p, cosmetics: FakeCosmetics(stored: cosmetics), googleToken: token ?? () async => 'tok')));
       await tester.pumpAndSettle();
     }
 
@@ -232,7 +237,7 @@ void main() {
       final p = FakeProfile(
           profile: const Profile(nick: 'InkFox4821', avatar: 3),
           saved: const Profile(nick: 'Anna', avatar: 5, google: true));
-      await open(tester, p);
+      await open(tester, p, cosmetics: _usesAvatar5);
       await press(tester, 'Connect Google');
       await press(tester, 'Switch');
       expect(p.calls, ['link:tok', 'switch:tok']);
@@ -244,7 +249,7 @@ void main() {
     testWidgets('po przejściu na inny profil liczy się jego „Bez reklam”', (tester) async {
       await gameSettings.setAdsRemoved(true);
       final server = FakePurchases(available: false, removeAds: true);
-      removeAds.start(() => server);
+      shopPurchases.start(() => server);
       await open(tester, FakeProfile(saved: const Profile(nick: 'Anna', google: true)));
       expect(gameSettings.adsRemoved, isTrue);
       server.removeAds = false;

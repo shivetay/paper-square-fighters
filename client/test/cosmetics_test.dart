@@ -7,6 +7,7 @@ import 'package:paper_square_fighters/cosmetics_choice.dart';
 import 'package:paper_square_fighters/feedback/settings.dart';
 import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/profile_screen.dart';
+import 'package:paper_square_fighters/purchases/shop_purchases.dart';
 import 'package:paper_square_fighters/shop_screen.dart';
 import 'package:paper_square_fighters/theme_preview_screen.dart';
 import 'package:paper_square_fighters/ui/avatars.dart';
@@ -16,6 +17,7 @@ import 'package:paper_square_fighters/ui/palette.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_cosmetics.dart';
+import 'fake_purchases.dart';
 import 'profile_test.dart' show FakeProfile;
 
 void main() {
@@ -27,6 +29,8 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await gameSettings.load();
+    shopPurchases = ShopPurchases(); // serwer bez kluczy Google
+    await (shopPurchases..start(() => FakePurchases(available: false))).refresh();
   });
 
   group('lista kosmetyków', () {
@@ -106,6 +110,14 @@ void main() {
       expect(gameSettings.cosmetics.theme, GameTheme.notebook);
       expect(gameSettings.cosmetics.owned, isEmpty);
     });
+
+    test('awatar, którego serwer nie potwierdza, wraca do pierwszego; darmowy i posiadany zostają', () async {
+      for (final (avatar, owned, left) in [(9, <String>{}, 0), (9, {'avatar:9'}, 9), (2, <String>{}, 2)]) {
+        await gameSettings.setAvatar(avatar);
+        await syncCosmetics(FakeCosmetics(stored: Cosmetics(owned: owned)));
+        expect(currentAvatar, left);
+      }
+    });
   });
 
   group('sklep', () {
@@ -123,7 +135,7 @@ void main() {
     testWidgets('awatary: darmowy się włącza, płatny nie', (tester) async {
       final p = FakeProfile();
       await open(tester, profile: p);
-      expect(find.text('Coming soon'), findsNWidgets(avatarCount - freeAvatars));
+      expect(find.text('Coming soon'), findsNWidgets(avatarCount - freeAvatars + 2), reason: 'rzeczy, pakiet i „Bez reklam”');
       await tester.tap(find.bySemanticsLabel('Avatar: cap, Owned'));
       await tester.pumpAndSettle();
       expect(gameSettings.avatar, 3);
@@ -219,7 +231,7 @@ void main() {
         tester.platformDispatcher.textScaleFactorTestValue = 2;
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        await tester.pumpWidget(MaterialApp(home: ThemePreviewScreen(theme: theme, owned: true)));
+        await tester.pumpWidget(MaterialApp(home: ThemePreviewScreen(theme: theme)));
         await tester.pump();
         expect(tester.takeException(), isNull);
       });

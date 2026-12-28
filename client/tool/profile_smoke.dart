@@ -49,14 +49,21 @@ Future<void> main(List<String> args) async {
     _check(await _refused(() => looks.save(fresh.withTheme(t))), 'płatny motyw ${t.name} bez zakupu odrzucony');
   }
 
-  // Zakupy (ADR 0033): bez potwierdzenia Google nie ma uprawnienia, a serwer bez kluczy zakupów nie przyjmuje.
+  // Zakupy (ADR 0033, ADR 0036): bez potwierdzenia Google nie ma uprawnienia, a serwer bez kluczy zakupów nie przyjmuje.
   final purchases = NakamaPurchases(apiA);
-  _check(!(await purchases.load()).removeAds, 'nowy gracz nie ma „Bez reklam”');
-  try {
-    await purchases.claimRemoveAds('zmyslony-token-zakupu', restore: true);
-    _check(false, 'zmyślony zakup odrzucony');
-  } on PurchaseRefused catch (e) {
-    _check(!(await purchases.load()).removeAds, 'zmyślony zakup odrzucony (${e.error.wire})');
+  Future<bool> nothing() async {
+    final now = await purchases.load();
+    return !now.removeAds && now.packs.isEmpty && (await looks.load()).owned.isEmpty;
+  }
+
+  _check(await nothing(), 'nowy gracz nie ma zakupów');
+  for (final product in [removeAdsProduct, avatarsProduct, themesProduct]) {
+    try {
+      await purchases.claimPermanent(product, 'zmyslony-token-zakupu', restore: true);
+      _check(false, 'zmyślony zakup $product odrzucony');
+    } on PurchaseRefused catch (e) {
+      _check(await nothing(), 'zmyślony zakup $product odrzucony (${e.error.wire})');
+    }
   }
 
   // Wbudowane API Nakamy omija filtr i czyszczenie danych, więc serwer musi je odrzucać.

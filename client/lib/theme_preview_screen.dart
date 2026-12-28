@@ -1,4 +1,5 @@
-// Podgląd motywu ze sklepu: kawałek menu i plansza w kolorach motywu. Zmienia tylko ten ekran i niczego nie zapisuje.
+// Podgląd motywu ze sklepu: kawałek menu i plansza w kolorach motywu, na dole włączenie albo zakup. Zmienia tylko ten
+// ekran i niczego nie zapisuje.
 
 import 'package:flutter/material.dart';
 
@@ -6,6 +7,8 @@ import 'feedback/settings.dart';
 import 'game/board.dart';
 import 'net/cosmetics.dart';
 import 'net/nakama_service.dart' show GameMode;
+import 'purchases/shop_purchases.dart';
+import 'purchases/store_item.dart';
 import 'ui/avatars.dart';
 import 'ui/board_paper.dart';
 import 'ui/board_view.dart';
@@ -14,14 +17,14 @@ import 'ui/mode_choice.dart';
 import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
+import 'ui/store_card.dart';
 import 'ui/tap_button.dart';
 
-/// Wraca z true, gdy gracz chce włączyć motyw. [owned]: czy go ma.
+/// Wraca z true, gdy gracz chce włączyć motyw, który ma.
 class ThemePreviewScreen extends StatefulWidget {
-  const ThemePreviewScreen({super.key, required this.theme, required this.owned});
+  const ThemePreviewScreen({super.key, required this.theme});
 
   final GameTheme theme;
-  final bool owned;
 
   @override
   State<ThemePreviewScreen> createState() => _ThemePreviewScreenState();
@@ -82,22 +85,38 @@ class _ThemePreviewScreenState extends State<ThemePreviewScreen> {
                 ),
                 const SizedBox(height: 12),
                 Center(
-                  child: !widget.owned
-                      ? Text('Coming soon', style: bigHand(p, 26, color: p.pencil))
-                      : gameSettings.cosmetics.theme == widget.theme
-                          ? Text('In use', style: bigHand(p, 26, color: p.inkB))
-                          : InkButton(
-                              label: 'Use this theme',
-                              primary: true,
-                              width: 220,
-                              seed: 103,
-                              onPressed: () => Navigator.pop(context, true)),
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([gameSettings, shopPurchases]),
+                    builder: (context, _) => _action(context, p),
+                  ),
                 ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _action(BuildContext context, GamePalette p) {
+    final cosmetics = gameSettings.cosmetics;
+    if (cosmetics.theme == widget.theme) return Text('In use', style: bigHand(p, 26, color: p.inkB));
+    if (cosmetics.hasTheme(widget.theme)) {
+      return InkButton(
+          label: 'Use this theme',
+          primary: true,
+          width: 220,
+          seed: 103,
+          onPressed: () => Navigator.pop(context, true));
+    }
+    final single = shopPurchases.theme(widget.theme);
+    // Zaczęty zakup zestawu obejmuje też ten motyw: osobno gracz zapłaciłby drugi raz.
+    final item = shopPurchases.themeSet.inProgress ? shopPurchases.themeSet : single;
+    if (item.state == StoreState.comingSoon) return Text('Coming soon', style: bigHand(p, 26, color: p.pencil));
+    return StoreStatus(
+      item: item,
+      pending: 'The theme will unlock when Google Play confirms it.',
+      seed: 107,
     );
   }
 

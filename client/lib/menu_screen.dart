@@ -26,7 +26,7 @@ import 'net/ranking.dart';
 import 'online_screen.dart';
 import 'profile_screen.dart';
 import 'purchases/group_places.dart';
-import 'purchases/remove_ads.dart';
+import 'purchases/shop_purchases.dart';
 import 'ranking_screen.dart';
 import 'settings_screen.dart';
 import 'shop_screen.dart';
@@ -121,7 +121,7 @@ class _MenuScreenState extends State<MenuScreen> {
     _loadEnergy();
     _loadInvites();
     _veteranCheck = _checkVeteran();
-    removeAds.start(() => _current().$7);
+    shopPurchases.start(() => _current().$7);
     groupPlacesPack.start(() => _current().$7);
   }
 

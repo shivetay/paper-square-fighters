@@ -28,10 +28,11 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/group_ranking.ts` | **Ranking grupy** (ADR 0014): punkty z meczów w grupie, limit pary, tabela, kasowanie po wyjściu |
 | `server/src/tournament.ts` | **Turniej w grupie** (ADR 0015): poczekalnia, drabinka, remisy, nieobecni, awans, sprzątanie po graczu |
 | `server/src/energy.ts` | **Energia** (ADR 0017): odnawianie, opłata za szybki mecz, sprawdzenie przy wejściu do kolejki |
-| `server/src/purchases.ts` | **Zakupy**: RPC i powiadomienia o zwrotach; „Bez reklam” (ADR 0033): kto korzysta z zakupu, przeniesienie, zwrot |
+| `server/src/purchases.ts` | **Zakupy**: RPC i powiadomienia o zwrotach; zakupy na stałe, „Bez reklam” (ADR 0033) i pakiety stylistyczne (ADR 0036): kto korzysta z zakupu, przeniesienie, zwrot |
+| `server/src/entitlements.ts` | Uprawnienia gracza z zakupów na stałe: wiersz na produkt w storage |
 | `server/src/group_places.ts` | **Miejsca w grupie** (ADR 0034): pakiety po 6 miejsc, limit grupy i jego samonaprawa, zwrot |
 | `server/src/google_purchases.ts` | Wspólna część zakupów: pytanie do Google, limit prób, wiersz zakupu w storage |
-| `server/src/cosmetics.ts` | **Kosmetyki** (ADR 0022, 0023, 0025): lista awatarów, emotek, kartek, stylów rysowania i motywów (`PAID_THEMES`), posiadanie, wybór gracza |
+| `server/src/cosmetics.ts` | **Kosmetyki** (ADR 0022, 0023, 0025): lista awatarów, emotek, kartek, stylów rysowania i motywów (`PAID_THEMES`), zawartość pakietów (`STYLE_PACKS`, ADR 0036), posiadanie, wybór gracza |
 | `server/src/google.ts` | Powiązanie konta z Google i przejście na zapisany profil (ADR 0013) |
 | `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_hall_of_fame`, `get_profile`, `update_profile`, `delete_account`, RPC grup), leaderboardów `moment_points`, `frenzy_points` i `combo_points` (zapis tylko serwer, reset co rok) |
 | `server/test/` | Testy zasad (`node:test`) |
@@ -52,7 +53,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/net/ranking.dart` | Odczyt tablic rankingu (top 100, gracz z sąsiadami) i punktów z `RESULT` |
 | `client/lib/ranking_screen.dart` | Ekran rankingu: rok, zakładki Moment / Frenzy, top 100, własna pozycja |
 | `client/lib/hall_of_fame_screen.dart` | Hall of Fame: mistrzowie lat na tęczowych kartach (`ui/holo_card.dart`) |
-| `client/lib/net/purchases.dart`, `purchases/`, `ui/remove_ads_card.dart`, `ui/more_places.dart` | Zakupy: RPC, Google Play Billing (`billing.dart`), wspólny stan produktu (`store_item.dart`), „Bez reklam” w sklepie (`remove_ads.dart`) i miejsca na ekranie grupy (`group_places.dart`) |
+| `client/lib/net/purchases.dart`, `purchases/`, `ui/store_card.dart`, `ui/more_places.dart` | Zakupy: RPC, Google Play Billing (`billing.dart`), wspólny stan produktu (`store_item.dart`, na stałe: `permanent_item.dart`), „Bez reklam” (`remove_ads.dart`) i pakiety (`style_pack.dart`) razem w sklepie (`shop_purchases.dart`) oraz miejsca na ekranie grupy (`group_places.dart`) |
 | `client/lib/net/energy.dart`, `ui/energy.dart` | Energia: odczyt z serwera, znacznik w menu i kartka ze stanem |
 | `client/lib/net/cosmetics.dart`, `cosmetics_choice.dart` | Kosmetyki: ta sama lista co na serwerze, RPC, wybór na urządzeniu i zgranie go z serwerem |
 | `client/lib/shop_screen.dart` | Sklep: zakładki Avatars, Emotes, Boards, Pens, Themes ([ADR 0025](docs/adr/0025-motywy-gry.md)) |

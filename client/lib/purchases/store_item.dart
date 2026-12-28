@@ -1,5 +1,5 @@
 // Wspólna część produktów z Google Play: sprawdzenie serwera i sklepu, okno zakupu, stan i komunikat dla gracza.
-// Co zakup daje i kiedy uznać go w sklepie, decyduje konkretny produkt (remove_ads.dart, group_places.dart).
+// Co zakup daje i kiedy uznać go w sklepie, decyduje konkretny produkt (permanent_item.dart, group_places.dart).
 
 import 'dart:async';
 
@@ -16,7 +16,7 @@ enum StoreState {
   ready, // można kupić za [StoreItem.price]
   busy, // okno Google Play albo potwierdzanie na serwerze
   pending, // gracz wybrał płatność, która jeszcze nie doszła
-  owned, // „Bez reklam”: działa; miejsca w grupie: zapłacone, ale jeszcze nie dodane do grupy
+  owned, // zakup na stałe: działa; miejsca w grupie: zapłacone, ale jeszcze nie dodane do grupy
 }
 
 abstract class StoreItem extends ChangeNotifier {
@@ -40,6 +40,9 @@ abstract class StoreItem extends ChangeNotifier {
 
   StoreState get state => _state;
 
+  /// Otwarte okno Google Play albo potwierdzanie na serwerze, także gdy gracz ma już ten produkt.
+  bool get busy => _state == StoreState.busy;
+
   /// Cena z Google Play, w walucie gracza.
   String get price => _product?.price ?? '';
 
@@ -49,51 +52,66 @@ abstract class StoreItem extends ChangeNotifier {
   @protected
   StoreState get idle => _product == null ? StoreState.comingSoon : StoreState.ready;
 
-  /// Pierwsze sprawdzenie. [source] daje źródło dla bieżącego adresu serwera.
-  void start(PurchasesSource Function() source) {
-    useSource(source);
-    unawaited(refresh());
-  }
+  /// Sklep ma ten produkt i przyjmuje zakupy, także gdy akurat trwa inny zakup albo nie ma sieci.
+  bool get onSale => _product != null && _state != StoreState.comingSoon;
 
-  @protected
+  /// [source] daje źródło dla bieżącego adresu serwera.
   void useSource(PurchasesSource Function() source) => _source = source;
 
-  Future<void> refresh();
-
-  /// Pyta serwer i sklep. [onServer] dostaje odpowiedź serwera, a [onOwned] zakupy tego produktu z konta Google Play.
+  /// Odpowiedź serwera przy sprawdzeniu.
   @protected
-  Future<void> check(
-      {void Function(Purchases server)? onServer,
-      VoidCallback? onOffline,
-      required Future<void> Function(List<PurchaseDetails> owned) onOwned}) async {
-    final source = _source;
+  void onServer(Purchases server) {}
+
+  /// Serwer nie odpowiedział. [forget]: nie wolno polegać na tym, co pamięta telefon, bo profil jest inny.
+  @protected
+  void onOffline({required bool forget}) {}
+
+  /// Zakupy tego produktu z konta Google Play.
+  @protected
+  Future<void> onOwned(List<PurchaseDetails> owned);
+
+  /// Pyta serwer i sklep raz o wszystkie produkty [items]; mają to samo źródło i ten sam sklep.
+  static Future<void> check(List<StoreItem> items, {bool forgetOffline = false}) async {
+    final StoreItem(_source: source, billing: play) = items.first;
     if (source == null) return;
-    final check = ++_check;
+    final asked = [for (final i in items) (i, ++i._check)];
+    List<StoreItem> current() => [for (final (i, check) in asked) if (check == i._check) i];
     final Purchases server;
     try {
       server = await source().load();
     } catch (e) {
       if (kDebugMode) debugPrint('Nakama: $e');
-      if (check != _check) return;
-      onOffline?.call();
-      show(StoreState.offline);
+      for (final i in current()) {
+        i
+          ..onOffline(forget: forgetOffline)
+          ..show(StoreState.offline);
+      }
       return;
     }
-    if (check != _check) return;
-    onServer?.call(server);
-    final play = billing;
-    if (play == null || !server.available) return show(StoreState.comingSoon);
+    for (final i in current()) {
+      i.onServer(server);
+      if (play == null || !server.available) i.show(StoreState.comingSoon);
+    }
+    if (play == null || !server.available) return;
     try {
-      _updates ??= play.updates.listen(_onUpdates);
-      final product = await play.product(id);
+      for (final i in items) {
+        i._updates ??= play.updates.listen(i._onUpdates);
+      }
+      final products = {for (final p in await play.products({for (final i in items) i.id})) p.id: p};
       final owned = await play.owned();
-      if (check != _check) return;
-      _product = product;
-      show(idle);
-      await onOwned([for (final p in owned) if (p.productID == id) p]);
+      final answered = current();
+      for (final i in answered) {
+        i._product = products[i.id];
+        i.show(i.idle);
+      }
+      for (final i in answered) {
+        await i.onOwned([for (final p in owned) if (p.productID == i.id) p]);
+      }
     } catch (e) {
       debugPrint('Purchases: check failed (${e.runtimeType})');
-      if (check == _check) show(StoreState.offline);
+      for (final i in current()) {
+        i.show(StoreState.offline);
+      }
     }
   }
 
@@ -160,7 +178,6 @@ abstract class StoreItem extends ChangeNotifier {
   }
 
   /// Zgłoszenia w toku należą do poprzedniego profilu.
-  @protected
   void leaveProfile() => _profile++;
 
   @protected

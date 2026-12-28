@@ -12,6 +12,7 @@ import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/net/purchases.dart';
 import 'package:paper_square_fighters/purchases/group_places.dart';
 import 'package:paper_square_fighters/purchases/remove_ads.dart';
+import 'package:paper_square_fighters/purchases/shop_purchases.dart';
 import 'package:paper_square_fighters/purchases/store_item.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
 import 'package:paper_square_fighters/ui/palette.dart';
@@ -28,6 +29,8 @@ PurchaseDetails places(String token, {PurchaseStatus status = PurchaseStatus.pur
 /// Zakup bez produktu: tak wtyczka zgłasza zamknięte okno i błąd sklepu.
 PurchaseDetails nameless(PurchaseStatus status) => purchase('', id: '', status: status);
 
+RemoveAds get removeAds => shopPurchases.removeAds;
+
 void main() {
   late FakePurchases server;
   late FakeBilling play;
@@ -42,14 +45,14 @@ void main() {
     await gameSettings.load();
     server = FakePurchases();
     play = FakeBilling();
-    removeAds = RemoveAds(billing: play);
+    shopPurchases = ShopPurchases(billing: play);
     groupPlacesPack = GroupPlacesPack(billing: play);
   });
 
   tearDown(() async {
     await gameSettings.setAdsRemoved(false);
     await gameSettings.setCosmetics(null);
-    removeAds = RemoveAds();
+    shopPurchases = ShopPurchases();
     groupPlacesPack = GroupPlacesPack();
   });
 
@@ -228,7 +231,7 @@ void main() {
 
   group('dwa produkty w jednym strumieniu', () {
     setUp(() async {
-      removeAds.start(() => server);
+      shopPurchases.start(() => server);
       await ready();
     });
 
@@ -265,7 +268,7 @@ void main() {
     test('niedokończone zakupy obu produktów: każdy dokańcza swój', () async {
       await gameSettings.setPlacesGroup('g1');
       play.onAccount = [purchase('a1', status: PurchaseStatus.restored), places('t1', status: PurchaseStatus.restored)];
-      await removeAds.refresh();
+      await shopPurchases.refresh();
       expect([server.claims, play.completed, play.consumed], [['a1'], ['a1'], isEmpty]);
       await groupPlacesPack.refresh();
       expect([server.claims.last, play.completed, play.consumed], ['g1:t1', ['a1'], ['t1']]);

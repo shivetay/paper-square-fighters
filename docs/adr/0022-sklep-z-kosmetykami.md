@@ -1,6 +1,6 @@
 # ADR 0022: Sklep z kosmetykami: awatary, emotki i kartki
 
-- **Status:** przyjęty
+- **Status:** przyjęty, uzupełniony przez [ADR 0036](0036-pakiety-stylistyczne.md) (pakiety, ceny i sprzedaż od pierwszego wydania)
 - **Data:** 2026-12-23
 - **Issue:** #38
 
