@@ -13,6 +13,7 @@ import 'package:paper_square_fighters/net/groups.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart' show GameMode;
 import 'package:paper_square_fighters/net/ranking.dart';
 import 'package:paper_square_fighters/net/tournament.dart';
+import 'package:paper_square_fighters/ui/group_notes.dart';
 
 import 'fake_cosmetics.dart';
 import 'fake_friends.dart';
@@ -29,11 +30,12 @@ GroupDetails group(
     {String owner = 'me',
     String name = 'Klasa 3B',
     String code = 'K7QX2MPA',
+    int limit = groupPlaces,
     List<String> members = const ['me', 'ala', 'olek'],
     Map<String, int> moment = const {},
     Map<String, int> frenzy = const {},
     Map<String, int> combo = const {}}) =>
-    GroupDetails(id: 'g1', name: name, code: code, ownerId: owner, members: [
+    GroupDetails(id: 'g1', name: name, code: code, ownerId: owner, limit: limit, members: [
       for (final id in members) GroupMember(userId: id, nick: 'Nick_$id'),
     ], ranking: {
       GameMode.moment: scores(members, moment),
@@ -137,7 +139,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  test('starszy serwer nie podaje tabeli Combo: pusta lista zamiast błędu', () async {
+  test('starszy serwer nie podaje tabeli Combo ani limitu: pusta lista i 10 miejsc zamiast błędu', () async {
     final g = await NakamaGroups(FakeApi({
       'id': 'g1',
       'name': 'G',
@@ -156,6 +158,7 @@ void main() {
     })).load('g1');
     expect(g.ranking[GameMode.moment]!.single.points, 3);
     expect(g.ranking[GameMode.combo], isEmpty);
+    expect(g.limit, 10);
   });
 
   testWidgets('lista: grupy z liczbą graczy, tap otwiera grupę i odświeża listę po powrocie', (tester) async {
@@ -400,8 +403,20 @@ void main() {
   });
 
   testWidgets('pełna grupa nie ma przycisku dodawania', (tester) async {
-    await openGroup(tester, FakeGroups(details: group(members: ['me', for (var i = 1; i < groupMembersMax; i++) 'g$i'])));
+    await openGroup(tester, FakeGroups(details: group(members: ['me', for (var i = 1; i < groupPlaces; i++) 'g$i'])));
     expect(find.text('Add friends'), findsNothing);
+  });
+
+  testWidgets('limit miejsc podaje serwer, także mniejszy niż liczba graczy po zwrocie zakupu', (tester) async {
+    final twelve = ['me', for (var i = 1; i < 12; i++) 'g$i'];
+    await openGroup(tester, FakeGroups(details: group(limit: 16, members: twelve)));
+    expect(find.text('Players 12/16'), findsOneWidget);
+    expect(find.text('Add friends'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await openGroup(tester, FakeGroups(details: group(members: twelve)));
+    expect(find.text('Players 12/10'), findsOneWidget);
+    expect(find.text('Add friends'), findsNothing);
+    expect(groupErrorText(GroupError.full), isNot(contains('10')));
   });
 
   testWidgets('ekran znajomych mieści się na małym telefonie przy dużym tekście', (tester) async {

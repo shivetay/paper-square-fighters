@@ -44,3 +44,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0033 | [Zakup „Bez reklam” jako pierwszy zakup w grze](0033-zakup-bez-reklam.md) | przyjęty | 2026-12-28 |
 | 0034 | [Dodatkowe miejsca w grupie za reklamę albo na stałe za pieniądze](0034-dodatkowe-miejsca-w-grupie.md) | przyjęty | 2026-12-28 |
 | 0035 | [Ranking nie zeruje się na koniec 2026](0035-ranking-bez-zerowania-2026.md) | przyjęty | 2026-12-28 |
+| 0036 | [Pakiety stylistyczne i ich ceny](0036-pakiety-stylistyczne.md) | przyjęty | 2026-12-28 |

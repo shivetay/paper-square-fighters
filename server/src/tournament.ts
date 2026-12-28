@@ -8,6 +8,8 @@ import { Mode, SYSTEM_USER_ID } from './ranking';
 export const DUEL_MATCH = 'duel';
 export const TOURNAMENT_COLLECTION = 'group_tournaments';
 export const TOURNAMENT_MIN_PLAYERS = 3;
+/** Drabinka jest na 10 osób także w grupie z dokupionymi miejscami (ADR 0034). */
+const TOURNAMENT_MAX_PLAYERS = 10;
 /** Premia za wygranie turnieju tylko od tylu graczy: w mniejszym gronie za łatwo ją nabijać. */
 export const BONUS_MIN_PLAYERS = 4;
 export const LOBBY_EXPIRES_MS = 10 * 60 * 1000;
@@ -159,7 +161,7 @@ function update(nk: nkruntime.Nakama, groupId: string, change: (t: Tournaments) 
   }
 }
 
-export type TournamentError = 'busy' | 'no_tournament' | 'started' | 'not_creator' | 'too_few';
+export type TournamentError = 'busy' | 'no_tournament' | 'full' | 'started' | 'not_creator' | 'too_few';
 
 /** Zakłada poczekalnię; zakładający od razu w niej jest. */
 export function createTournament(
@@ -195,7 +197,9 @@ function inLobby(
 
 export const joinTournament = (nk: nkruntime.Nakama, groupId: string, userId: string, now: number) =>
   inLobby(nk, groupId, now, (t) => {
-    if (t.players.indexOf(userId) < 0) t.players.push(userId);
+    if (t.players.indexOf(userId) >= 0) return null;
+    if (t.players.length >= TOURNAMENT_MAX_PLAYERS) return 'full';
+    t.players.push(userId);
     return null;
   });
 

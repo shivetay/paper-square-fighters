@@ -10,7 +10,8 @@ import 'feedback/settings.dart';
 import 'legal_links.dart';
 import 'net/account.dart';
 import 'net/device_id.dart';
-import 'purchases/remove_ads.dart';
+import 'purchases/group_places.dart';
+import 'purchases/shop_purchases.dart';
 import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
@@ -48,7 +49,8 @@ class SettingsScreen extends StatelessWidget {
       await (forgetDevice ?? appDeviceId.forget)();
       await gameSettings.setAvatar(null);
       await gameSettings.setCosmetics(null);
-      removeAds.profileDeleted();
+      shopPurchases.profileDeleted();
+      groupPlacesPack.profileChanged();
     } catch (e) {
       if (kDebugMode) debugPrint('Nakama: $e');
       if (context.mounted) {

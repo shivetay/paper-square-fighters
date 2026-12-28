@@ -11,9 +11,6 @@ function fake(avatarUrl = '') {
   const path = (k: any) => `${k.collection}/${k.key}/${k.userId}`;
   const nk = {
     usersGetId: () => [{ ...user }],
-    accountUpdateId(_id: string, _u: any, _d: any, _t: any, _l: any, _g: any, url: any) {
-      user.avatarUrl = url;
-    },
     storageRead: (keys: any[]) => keys.map((k) => storage[path(k)]).filter(Boolean),
     storageWrite(writes: any[]) {
       for (const w of writes) {
@@ -21,6 +18,10 @@ function fake(avatarUrl = '') {
         if (w.version && (w.version === '*' ? cur : cur?.version !== w.version)) throw new Error('version conflict');
         storage[path(w)] = { ...w, version: String(++version) };
       }
+    },
+    multiUpdate(accounts: any[], writes: any[]) {
+      nk.storageWrite(writes);
+      for (const a of accounts) user.avatarUrl = a.avatarUrl;
     },
   } as unknown as nkruntime.Nakama;
   const log = {} as nkruntime.Logger;
@@ -148,6 +149,13 @@ test('awatar: darmowe są 4, płatny tylko po zakupie', () => {
   assert.equal(f.profile().avatar, 3);
   f.own('avatar:9');
   assert.equal(f.avatar(9).avatar, 9);
+});
+
+test('awatar, który nigdy nie był darmowy, nie staje się własnością przez samo używanie', () => {
+  const f = fake('avatar:9');
+  assert.deepEqual(f.get().owned, []);
+  f.avatar(0);
+  assert.deepEqual(f.avatar(9), { error: 'not_owned' });
 });
 
 test('kto używał dawnego darmowego awatara, zachowuje go także po zmianie na inny', () => {

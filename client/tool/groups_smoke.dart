@@ -8,6 +8,7 @@ import 'package:nakama/nakama.dart';
 import 'package:paper_square_fighters/net/account.dart';
 import 'package:paper_square_fighters/net/groups.dart';
 import 'package:paper_square_fighters/net/nakama_service.dart';
+import 'package:paper_square_fighters/net/purchases.dart';
 import 'package:paper_square_fighters/net/server_endpoint.dart';
 
 class _Player {
@@ -84,11 +85,18 @@ Future<void> main(List<String> args) async {
   _check((await a.groups.list()).isEmpty, 'kasowanie grup');
 
   final full = await a.groups.create('Pelna');
-  final crowd = [for (var i = 0; i < groupMembersMax + 2; i++) _Player(host)];
+  final crowd = [for (var i = 0; i < groupPlaces + 2; i++) _Player(host)];
   final results = await Future.wait([for (final p in crowd) _refusal(p.groups.join(full.code))]);
   final size = (await a.groups.load(full.id)).members.length;
-  _check(size <= groupMembersMax && results.where((e) => e == null).length == size - 1, 'limit członków ($size)');
+  _check(size <= groupPlaces && results.where((e) => e == null).length == size - 1, 'limit członków ($size)');
   stdout.writeln('odmowy przy pełnej grupie: ${results.whereType<GroupError>().map((e) => e.name).toList()}');
+  // Zmyślony zakup miejsc (ADR 0034) niczego nie daje.
+  try {
+    await NakamaPurchases(a.api).claimGroupPlaces('zmyslony-token-zakupu', full.id);
+    _check(false, 'zmyślony zakup miejsc');
+  } on PurchaseRefused catch (e) {
+    _check((await a.groups.load(full.id)).limit == groupPlaces, 'zmyślony zakup miejsc odrzucony (${e.error.wire})');
+  }
   await a.groups.delete(full.id);
   for (final p in [a, c, ...crowd]) {
     await NakamaProfile(p.api).deleteAccount();

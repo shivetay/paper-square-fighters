@@ -12,7 +12,8 @@ import 'feedback/settings.dart';
 import 'net/account.dart';
 import 'net/cosmetics.dart';
 import 'net/google_token.dart';
-import 'purchases/remove_ads.dart';
+import 'purchases/group_places.dart';
+import 'purchases/shop_purchases.dart';
 import 'ui/avatars.dart';
 import 'ui/cosmetic_tiles.dart';
 import 'ui/materials.dart';
@@ -164,7 +165,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await gameSettings.setAvatar(p.avatar);
       await gameSettings.setCosmetics(null); // wybór z zapisanego profilu
       _syncCosmetics();
-      unawaited(removeAds.profileSwitched());
+      unawaited(shopPurchases.profileSwitched());
+      groupPlacesPack.profileChanged();
       if (mounted) _show(p);
     }
   }

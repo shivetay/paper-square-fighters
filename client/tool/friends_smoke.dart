@@ -111,7 +111,7 @@ Future<void> main(List<String> args) async {
   }
   final added = await Future.wait([for (final p in crowd.take(12)) _groupRefusal(b.groups.addFriend(group.id, p.api.userId!))]);
   final size = (await a.groups.load(group.id)).members.length;
-  _check(size == groupMembersMax && added.contains(GroupError.full), 'limit miejsc przy dodawaniu ($size)');
+  _check(size == groupPlaces && added.contains(GroupError.full), 'limit miejsc przy dodawaniu ($size)');
 
   await b.profile.deleteAccount();
   _check((await a.friends.load()).friends.isEmpty, 'usunięte konto znika z listy znajomych');

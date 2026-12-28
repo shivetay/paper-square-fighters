@@ -1,5 +1,5 @@
 // Ustawienia gracza zapisane na urządzeniu: dźwięk, wibracje, zgoda na raporty awarii, wybrany awatar,
-// kosmetyki, zakup „Bez reklam” i postęp samouczka (działają też offline).
+// kosmetyki, zakup „Bez reklam”, grupę niedokończonego zakupu miejsc i postęp samouczka (działają też offline).
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,6 +24,7 @@ class GameSettings extends ChangeNotifier {
   static const _penKey = 'cosmetics_pen';
   static const _themeKey = 'cosmetics_theme';
   static const _adsRemovedKey = 'ads_removed';
+  static const _placesGroupKey = 'group_places_for';
   static const _warmupKey = 'tutorial_matches';
   static const _notesKey = 'tutorial_notes';
 
@@ -35,6 +36,7 @@ class GameSettings extends ChangeNotifier {
   int? _avatar;
   Cosmetics? _cosmetics;
   bool _adsRemoved = false;
+  String? _placesGroup;
   int _warmupMatches = 0;
   Set<TutorialNote> _notes = {};
 
@@ -59,6 +61,9 @@ class GameSettings extends ChangeNotifier {
   /// Uprawnienie „Bez reklam” z ostatniej odpowiedzi serwera (ADR 0033). Zmienia je [GameAds.setRemoved].
   bool get adsRemoved => _adsRemoved;
 
+  /// Grupa, dla której gracz otworzył okno zakupu miejsc (ADR 0034); null = nie ma czego dokańczać.
+  String? get placesGroup => _placesGroup;
+
   /// Mecze z botem rozegrane do końca, najwyżej [warmupGoal].
   int get warmupMatches => _warmupMatches;
   bool get warmupDone => _warmupMatches >= warmupGoal;
@@ -82,6 +87,7 @@ class GameSettings extends ChangeNotifier {
             pen: _prefs!.getString(_penKey),
             theme: _prefs!.getString(_themeKey));
     _adsRemoved = _prefs!.getBool(_adsRemovedKey) ?? false;
+    _placesGroup = _prefs!.getString(_placesGroupKey);
     _warmupMatches = _prefs!.getInt(_warmupKey) ?? 0;
     final notes = _prefs!.getStringList(_notesKey) ?? const [];
     _notes = {for (final n in TutorialNote.values) if (notes.contains(n.name)) n};
@@ -141,6 +147,11 @@ class GameSettings extends ChangeNotifier {
     _adsRemoved = removed;
     notifyListeners();
     await _prefs?.setBool(_adsRemovedKey, removed);
+  }
+
+  Future<void> setPlacesGroup(String? groupId) async {
+    _placesGroup = groupId;
+    await (groupId == null ? _prefs?.remove(_placesGroupKey) : _prefs?.setString(_placesGroupKey, groupId));
   }
 
   /// Mecz z botem skończony. Postęp samouczka zostaje na urządzeniu także po usunięciu konta.

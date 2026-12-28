@@ -1,5 +1,5 @@
-// Sklep (ADR 0022, 0023, 0025, 0033): „Bez reklam”, awatary, emotki, kartki, style rysowania i motywy.
-// Posiadaną rzecz tap włącza; płatne kosmetyki czekają na zakupy.
+// Sklep (ADR 0022, 0023, 0025, 0033, 0036): „Bez reklam”, awatary, emotki, kartki, style rysowania i motywy.
+// Posiadaną rzecz tap włącza. Płatne sprzedajemy pakietami, a motywy także osobno, w podglądzie.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,14 +9,16 @@ import 'crash/crash_place.dart';
 import 'feedback/settings.dart';
 import 'net/account.dart';
 import 'net/cosmetics.dart';
-import 'purchases/remove_ads.dart';
+import 'purchases/shop_purchases.dart';
+import 'purchases/store_item.dart';
+import 'purchases/style_pack.dart';
 import 'theme_preview_screen.dart';
 import 'ui/avatars.dart';
 import 'ui/cosmetic_tiles.dart';
 import 'ui/materials.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
-import 'ui/remove_ads_card.dart';
+import 'ui/store_card.dart';
 
 enum _Tab { avatars, emotes, boards, pens, themes }
 
@@ -33,11 +35,30 @@ class ShopScreen extends StatefulWidget {
 class _ShopScreenState extends State<ShopScreen> {
   _Tab _tab = _Tab.avatars;
 
+  /// Kupione pakiety, po których rzeczy ekran już posłał zapytanie.
+  final _synced = <StylePack>{};
+
   @override
   void initState() {
     super.initState();
     _sync();
-    removeAds.refresh();
+    shopPurchases.addListener(_unlockBought);
+    shopPurchases.refresh();
+  }
+
+  @override
+  void dispose() {
+    shopPurchases.removeListener(_unlockBought);
+    super.dispose();
+  }
+
+  /// Po zakupie albo przywróceniu pakietu pobiera listę posiadanych rzeczy, żeby odblokowały się od razu.
+  void _unlockBought() {
+    final missing = {for (final p in shopPurchases.packs.values) if (p.needsSync) p};
+    _synced.retainAll(missing);
+    if (_synced.containsAll(missing)) return;
+    _synced.addAll(missing);
+    _sync();
   }
 
   Future<void> _sync() async {
@@ -54,7 +75,7 @@ class _ShopScreenState extends State<ShopScreen> {
         body: PaperBackground(
           child: SafeArea(
             child: ListenableBuilder(
-              listenable: gameSettings,
+              listenable: Listenable.merge([gameSettings, shopPurchases]),
               builder: (context, _) => ListView(
                 padding: const EdgeInsets.fromLTRB(marginX + 12, 4, 20, 24),
                 children: [
@@ -69,7 +90,14 @@ class _ShopScreenState extends State<ShopScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  const RemoveAdsCard(),
+                  StoreCard(
+                    item: shopPurchases.removeAds,
+                    title: 'Remove ads',
+                    description: 'No more banners. You pay once.',
+                    pending: 'Ads will go away when Google Play confirms it.',
+                    seed: 53,
+                  ),
+                  const RestorePurchases(),
                   const SizedBox(height: 14),
                   CircledChoice<_Tab>(
                     options: const [
@@ -98,15 +126,43 @@ class _ShopScreenState extends State<ShopScreen> {
         ),
       );
 
-  static String _note({required bool owned, required bool active}) =>
-      active ? 'In use' : (owned ? 'Owned' : 'Coming soon');
+  /// Podpis rzeczy z pakietu [pack]: posiadanej, do kupienia albo jeszcze niedostępnej.
+  static String _note(StylePack pack, {required bool owned, required bool active}) {
+    if (active) return 'In use';
+    if (owned) return 'Owned';
+    return pack.onSale ? 'In the pack' : 'Coming soon';
+  }
+
+  /// Pod motywem jest jego własna cena.
+  static String _themeNote(GameTheme t, {required bool owned, required bool active}) {
+    if (owned || active) return active ? 'In use' : 'Owned';
+    final pack = shopPurchases.theme(t);
+    return switch (pack.state) {
+      StoreState.pending => 'Payment pending',
+      _ => pack.onSale ? pack.price : 'Coming soon',
+    };
+  }
+
+  /// Oferta pakietu nad rzeczami, które zawiera.
+  List<Widget> _offer(StylePack pack, String title, String what) => [
+        StoreCard(
+          item: pack,
+          title: title,
+          description: '$what You pay once and keep them.',
+          pending: 'They will unlock when Google Play confirms it.',
+          seed: 71,
+        ),
+        const SizedBox(height: 14),
+      ];
 
   Widget _wrap(List<Widget> tiles) => Wrap(spacing: 12, runSpacing: 14, children: tiles);
 
   List<Widget> _avatars() => [
+        ..._offer(shopPurchases.avatars, 'All avatars', '${shopPurchases.avatars.contents.length} more avatars.'),
         _wrap([
           for (var i = 0; i < avatarCount; i++)
             _tile(
+              pack: shopPurchases.avatars,
               label: 'Avatar: ${avatarNames[i]}',
               owned: gameSettings.cosmetics.hasAvatar(i) || i == currentAvatar,
               active: i == currentAvatar,
@@ -118,6 +174,7 @@ class _ShopScreenState extends State<ShopScreen> {
       ];
 
   List<Widget> _emotes() => [
+        ..._offer(shopPurchases.emotes, 'All emotes', '${shopPurchases.emotes.contents.length} more emotes.'),
         Text('Pick your six in your profile, or tap one here.', style: hand(20, color: context.palette.pencil)),
         for (final c in EmoteCategory.values) ...[
           const SizedBox(height: 16),
@@ -126,6 +183,7 @@ class _ShopScreenState extends State<ShopScreen> {
           _wrap([
             for (final e in c.emotes)
               _tile(
+                pack: shopPurchases.emotes,
                 label: 'Emote: ${e.text}',
                 owned: gameSettings.cosmetics.hasEmote(e),
                 active: gameSettings.cosmetics.emotes.contains(e),
@@ -137,6 +195,7 @@ class _ShopScreenState extends State<ShopScreen> {
       ];
 
   List<Widget> _boards() => [
+        ..._offer(shopPurchases.boards, 'All boards', '${shopPurchases.boards.contents.length} more boards.'),
         Text('Only you see your board.', style: hand(20, color: context.palette.pencil)),
         if (gameSettings.cosmetics.theme != GameTheme.notebook)
           Text(boardThemeNote, style: hand(20, color: context.palette.pencil)),
@@ -144,6 +203,7 @@ class _ShopScreenState extends State<ShopScreen> {
         _wrap([
           for (final b in BoardPaper.values)
             _tile(
+              pack: shopPurchases.boards,
               label: 'Board: ${b.label}',
               title: b.label,
               owned: gameSettings.cosmetics.hasBoard(b),
@@ -156,11 +216,13 @@ class _ShopScreenState extends State<ShopScreen> {
       ];
 
   List<Widget> _pens() => [
+        ..._offer(shopPurchases.pens, 'All pens', '${shopPurchases.pens.contents.length} more pens.'),
         Text('How your squares look. Your opponent sees it too.', style: hand(20, color: context.palette.pencil)),
         const SizedBox(height: 12),
         _wrap([
           for (final p in CellPen.values)
             _tile(
+              pack: shopPurchases.pens,
               label: 'Pen: ${p.label}',
               title: p.label,
               owned: gameSettings.cosmetics.hasPen(p),
@@ -173,23 +235,27 @@ class _ShopScreenState extends State<ShopScreen> {
       ];
 
   List<Widget> _themes() => [
+        if (shopPurchases.showThemeSet)
+          ..._offer(shopPurchases.themeSet, 'All themes',
+              '${StylePack.paidThemes.map((t) => t.label).join(', ')} in one pack.'),
         Text('The look of the whole game. Only you see it. Tap one to preview it.',
             style: hand(20, color: context.palette.pencil)),
         const SizedBox(height: 12),
         _wrap([
           for (final t in GameTheme.values)
-            _tile(
-              label: 'Theme: ${t.label}',
-              title: t.label,
-              owned: gameSettings.cosmetics.hasTheme(t),
-              active: gameSettings.cosmetics.theme == t,
-              width: 120,
-              always: true,
-              onTap: () => _preview(t),
-              child: BoardSample(theme: t, size: 104),
-            ),
+            _themeTile(t, owned: gameSettings.cosmetics.hasTheme(t), active: gameSettings.cosmetics.theme == t),
         ]),
       ];
+
+  /// Tap działa także na motyw, którego gracz nie ma.
+  Widget _themeTile(GameTheme t, {required bool owned, required bool active}) => PickTile(
+        label: 'Theme: ${t.label}',
+        note: '${t.label}\n${_themeNote(t, owned: owned, active: active)}',
+        selected: active,
+        width: 120,
+        onTap: () => _preview(t),
+        child: BoardSample(theme: t, size: 104),
+      );
 
   /// Podgląd niczego nie zapisuje; posiadany motyw włącza dopiero przycisk na dole podglądu.
   Future<void> _preview(GameTheme t) async {
@@ -197,12 +263,12 @@ class _ShopScreenState extends State<ShopScreen> {
         context,
         MaterialPageRoute<bool>(
             settings: const CrashPlace(CrashScreen.themePreview),
-            builder: (_) => ThemePreviewScreen(theme: t, owned: gameSettings.cosmetics.hasTheme(t))));
+            builder: (_) => ThemePreviewScreen(theme: t)));
     if (use ?? false) await chooseTheme(widget.cosmetics, t);
   }
 
-  /// [always]: tap działa także na rzecz, której gracz nie ma (podgląd).
   Widget _tile({
+    required StylePack pack,
     required String label,
     required bool owned,
     required bool active,
@@ -210,15 +276,14 @@ class _ShopScreenState extends State<ShopScreen> {
     required Widget child,
     String? title,
     double? width,
-    bool always = false,
   }) {
-    final note = _note(owned: owned, active: active);
+    final note = _note(pack, owned: owned, active: active);
     return PickTile(
       label: label,
       note: title == null ? note : '$title\n$note',
       selected: active,
       width: width,
-      onTap: owned || always ? onTap : null,
+      onTap: owned ? onTap : null,
       child: child,
     );
   }
