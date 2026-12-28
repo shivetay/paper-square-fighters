@@ -146,7 +146,7 @@ export function rpcUpdateProfile(ctx: nkruntime.Context, _l: nkruntime.Logger, n
   }
   if (avatar !== undefined) {
     const error = changeAvatar(nk, userId, avatar);
-    if (error) return JSON.stringify({ error }); // zwrot pakietu w trakcie
+    if (error) return JSON.stringify({ error }); // zwrot pakietu w trakcie; nowy nick już został zapisany
   }
   return JSON.stringify(readProfile(nk, userId));
 }

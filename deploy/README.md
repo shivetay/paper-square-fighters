@@ -88,7 +88,8 @@ zakupów: debug APK ma inną nazwę paczki niż aplikacja w sklepie.
    temat, włącz powiadomienia o wszystkich zdarzeniach, także o zakupach jednorazowych i unieważnionych, i wyślij testowe.
 5. **Próba** na koncie z listy testerów licencji: zakup, restart gry, przywrócenie na drugim telefonie, zwrot. Miejsca w grupie: dwa
    zakupy z rzędu, zamknięcie gry tuż po zapłacie, zakup dla grupy skasowanej w trakcie, zwrot. Pakiety: zakup awatarów i motywu,
-   zestaw motywów, przywrócenie na drugim telefonie, zwrot pakietu z używanym awatarem.
+   zestaw motywów, przywrócenie na drugim telefonie, zwrot pakietu z używanym awatarem,
+   a także zakup, usunięcie konta, zwrot i „Restore purchases” na nowym profilu (serwer ma odmówić).
 
 Nakama odbiera powiadomienia na porcie konsoli. Caddy przepuszcza tylko `POST` na dokładny adres z 64 znakami, reszta konsoli
 zostaje za tunelem. Końcówka jest jedyną ochroną tego adresu, a Nakama wypisuje ją w logu przy starcie, więc logów nie

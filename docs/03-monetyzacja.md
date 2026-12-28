@@ -58,11 +58,11 @@ Uwagi projektowe:
 | 14 awatarów | 6,99 zł | do ustalenia |
 | 9 kartek | 7,99 zł | do ustalenia |
 | Motyw gry (Chalkboard, Wood albo Brick wall) | 9,99 zł | do ustalenia |
-| 6 stylów rysowania | 14,99 zł | 3,99 |
+| 6 stylów rysowania | 14,99 zł | do ustalenia |
 | 3 motywy razem | 19,99 zł | do ustalenia |
 | Bez reklam (usuwa banery; nagradzane zostają jako opcja) | 14,99 zł | 3,99 |
 | 6 miejsc w grupie na stałe, bez limitu zakupów | 4,99 zł | do ustalenia |
-| Pakiet startowy (edytor + 2 narzędzia + bez reklam), oferta raz | 19,99 zł | 4,99 |
+| Pakiet startowy, oferta raz (skład do ustalenia: styli rysowania nie sprzedajemy pojedynczo) | 19,99 zł | 4,99 |
 | Karnet sezonowy (etap późniejszy) | 19,99 zł | 4,99 |
 
 Apple i Google pobierają 15% przy przychodzie do 1 mln USD rocznie (program dla małych firm, trzeba się zapisać).
