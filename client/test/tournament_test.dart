@@ -128,6 +128,23 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('turniej ma 10 miejsc także w większej grupie: obcy nie dołączy do pełnego', (tester) async {
+    final s = FakeTournaments(all(current: cup(players: [for (var i = 0; i < 9; i++) 'p$i'], creator: 'p0')));
+    await open(tester, s);
+    expect(find.text('Frenzy · 9/10'), findsOneWidget);
+    s.fail = const GroupRefused(GroupError.full); // ktoś zajął ostatnie miejsce chwilę wcześniej
+    await tapLabel(tester, 'Join');
+    expect(find.text('This tournament is full (10 players).'), findsOneWidget);
+    await tapLabel(tester, 'OK');
+    s
+      ..fail = null
+      ..state = all(current: cup(players: [for (var i = 0; i < 10; i++) 'p$i'], creator: 'p0'));
+    await refresh(tester);
+    expect(find.text('Join'), findsNothing);
+    expect(find.text('This tournament is full.'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('ekran nie gaśnie tylko graczowi, który czeka albo jeszcze gra', (tester) async {
     final s = FakeTournaments(all(current: cup(creator: 'ala', players: ['ala', 'olek', 'iga'])));
     await open(tester, s);

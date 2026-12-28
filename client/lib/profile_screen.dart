@@ -12,6 +12,7 @@ import 'feedback/settings.dart';
 import 'net/account.dart';
 import 'net/cosmetics.dart';
 import 'net/google_token.dart';
+import 'purchases/group_places.dart';
 import 'purchases/remove_ads.dart';
 import 'ui/avatars.dart';
 import 'ui/cosmetic_tiles.dart';
@@ -165,6 +166,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await gameSettings.setCosmetics(null); // wybór z zapisanego profilu
       _syncCosmetics();
       unawaited(removeAds.profileSwitched());
+      groupPlacesPack.profileChanged();
       if (mounted) _show(p);
     }
   }

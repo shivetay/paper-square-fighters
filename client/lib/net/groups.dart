@@ -4,9 +4,11 @@ import 'account.dart';
 import 'nakama_service.dart' show GameMode;
 import 'tournament.dart';
 
-/// Limity do podpowiedzi na ekranie; pilnuje ich serwer (GROUPS_PER_PLAYER i GROUP_MEMBERS_MAX w server/src/groups.ts).
+/// Limity do podpowiedzi na ekranie; pilnuje ich serwer (server/src/groups.ts i group_places.ts).
 const groupsPerPlayer = 5;
-const groupMembersMax = 10;
+const groupPlaces = 10; // bez dokupionych pakietów; bieżący limit jest w [GroupDetails.limit]
+const groupPackPlaces = 6;
+const groupPlacesMax = 100;
 
 /// Wiersz listy własnych grup.
 class GroupSummary {
@@ -42,6 +44,7 @@ class GroupDetails {
       required this.ownerId,
       required this.members,
       required this.ranking,
+      this.limit = groupPlaces,
       this.tournaments = const Tournaments()});
 
   final String id;
@@ -50,7 +53,11 @@ class GroupDetails {
   final String ownerId;
   final List<GroupMember> members; // właściciel pierwszy, dalej według stażu
   final Map<GameMode, List<GroupScore>> ranking; // wszyscy członkowie, najlepsi na górze; kolejność z serwera
+  final int limit; // miejsca w grupie; po zwrocie zakupu może być mniejszy niż liczba graczy
   final Tournaments tournaments;
+
+  /// Czy grupa zmieści jeszcze jeden pakiet miejsc.
+  bool get canGrow => limit + groupPackPlaces <= groupPlacesMax;
 
   /// Kod do pokazania i skopiowania, np. K7QX-2MPA. Serwer przyjmuje go z myślnikiem i bez.
   String get displayCode => code.length == 8 ? '${code.substring(0, 4)}-${code.substring(4)}' : code;
@@ -130,6 +137,8 @@ class NakamaGroups implements GroupsSource {
       name: b['name'] as String,
       code: b['code'] as String,
       ownerId: b['owner'] as String,
+      // Starszy serwer nie podaje limitu.
+      limit: (b['limit'] as num?)?.toInt() ?? groupPlaces,
       members: [
         for (final m in (b['members'] as List).cast<Map<String, dynamic>>())
           GroupMember(userId: m['userId'] as String, nick: m['nick'] as String),

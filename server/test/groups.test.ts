@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   codeFromUuid,
-  GROUP_MEMBERS_MAX,
   groupNameProblem,
   GROUPS_PER_PLAYER,
   parseCode,
@@ -16,6 +15,7 @@ import {
   rpcListGroups,
   rpcUpdateGroup,
 } from '../src/groups';
+import { GROUP_PLACES } from '../src/group_places';
 import { awardGroupPoints, GROUP_PAIR_LIMIT, rankingYear } from '../src/group_ranking';
 import { deletePlayer } from '../src/profile';
 import { Mode } from '../src/ranking';
@@ -264,14 +264,14 @@ test('limit grup na gracza, także przy równoległych żądaniach', () => {
 
 test('limit członków, także gdy ostatnie miejsce zniknie w trakcie wejścia', () => {
   const f = fake();
-  const g = f.withMembers(...Array.from({ length: GROUP_MEMBERS_MAX - 2 }, (_, i) => `m${i}`));
+  const g = f.withMembers(...Array.from({ length: GROUP_PLACES - 2 }, (_, i) => `m${i}`));
   f.hooks.beforeAdd = () => {
     f.hooks.beforeAdd = undefined;
     f.call(rpcJoinGroup, 'szybszy', { code: g.code });
   };
   assert.deepEqual(f.call(rpcJoinGroup, 'x', { code: g.code }), { error: 'full' });
   assert.deepEqual(f.call(rpcJoinGroup, 'y', { code: g.code }), { error: 'full' });
-  assert.equal(f.groups[0].edges.length, GROUP_MEMBERS_MAX);
+  assert.equal(f.groups[0].edges.length, GROUP_PLACES);
 });
 
 test('wejście w tej samej chwili co inny gracz: serwer ponawia, a trwały błąd bazy zgłasza', () => {
@@ -479,6 +479,6 @@ test('dodanie znajomego: limit grup znajomego i pełna grupa', () => {
   f.friends.a = [C, D];
   for (let i = 0; i < GROUPS_PER_PLAYER; i++) f.call(rpcCreateGroup, C, { name: `Grupa ${i}` });
   assert.deepEqual(f.call(rpcAddGroupFriend, 'a', { id: g.id, userId: C }), { error: 'friend_limit' });
-  for (let i = 1; i < GROUP_MEMBERS_MAX; i++) f.call(rpcJoinGroup, `m${i}`, { code: g.code });
+  for (let i = 1; i < GROUP_PLACES; i++) f.call(rpcJoinGroup, `m${i}`, { code: g.code });
   assert.deepEqual(f.call(rpcAddGroupFriend, 'a', { id: g.id, userId: D }), { error: 'full' });
 });

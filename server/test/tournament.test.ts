@@ -102,6 +102,22 @@ test('poczekalnia: jeden turniej naraz, start tylko zakładającego i od 3 gracz
   assert.deepEqual(f.act('p1', 'cokolwiek'), { error: 'invalid' });
 });
 
+test('większa grupa: w turnieju nadal najwyżej 10 graczy, także gdy ostatnie miejsce zajmują dwaj naraz', () => {
+  const f = fake(16);
+  f.act('p0', 'create', 'moment');
+  for (let i = 1; i < 9; i++) f.act(`p${i}`, 'join');
+  f.hooks.beforeWrite = () => {
+    f.hooks.beforeWrite = undefined;
+    assert.equal(f.act('p9', 'join').current.players.length, 10);
+  };
+  assert.deepEqual(f.act('p10', 'join'), { error: 'full' });
+  assert.equal(f.act('p9', 'join').current.players.length, 10, 'kto już jest, wraca bez odmowy');
+  f.act('p3', 'leave');
+  assert.deepEqual(Object.keys(f.act('p10', 'join').nicks).sort(), f.state().current!.players.slice().sort(),
+    'nicki tylko graczy turnieju, nie całej grupy');
+  assert.equal(f.act('p0', 'start').current.players.length, 10);
+});
+
 test('poczekalnia znika po ostatnim graczu i po 10 minutach', () => {
   const f = fake(3);
   f.act('p0', 'create', 'moment');

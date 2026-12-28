@@ -61,7 +61,8 @@ function update(nk: nkruntime.Nakama, groupId: string, mode: Mode, now: number, 
   }
 }
 
-function currentMembers(nk: nkruntime.Nakama, groupId: string): string[] {
+/** Identyfikatory członków grupy, według roli i stażu; pusta lista = grupy nie ma. */
+export function currentMembers(nk: nkruntime.Nakama, groupId: string): string[] {
   if (nk.groupsGetId([groupId]).length === 0) return [];
   // Stany 0–2 to członkowie, 3 to prośba o wejście.
   return (nk.groupUsersList(groupId, 100).groupUsers ?? []).filter((m) => Number(m.state ?? 0) <= 2).map((m) => m.user.userId);

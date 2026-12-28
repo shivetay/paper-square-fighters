@@ -14,6 +14,7 @@ import 'package:paper_square_fighters/net/account.dart';
 import 'package:paper_square_fighters/net/cosmetics.dart';
 import 'package:paper_square_fighters/net/purchases.dart';
 import 'package:paper_square_fighters/purchases/remove_ads.dart';
+import 'package:paper_square_fighters/purchases/store_item.dart';
 import 'package:paper_square_fighters/settings_screen.dart';
 import 'package:paper_square_fighters/shop_screen.dart';
 import 'package:paper_square_fighters/ui/notebook.dart';
@@ -76,45 +77,45 @@ void main() {
   group('start', () {
     test('sklep bez zakupu: cena z Google Play', () async {
       await start();
-      expect([removeAds.state, removeAds.price], [RemoveAdsState.ready, '14,99 zł']);
+      expect([removeAds.state, removeAds.price], [StoreState.ready, '14,99 zł']);
       expect(gameSettings.adsRemoved, isFalse);
     });
 
     test('serwer bez kluczy albo brak produktu: „Coming soon”, a Google Play nietknięte bez kluczy', () async {
       server.available = false;
       await start();
-      expect([removeAds.state, play.calls], [RemoveAdsState.comingSoon, 0]);
+      expect([removeAds.state, play.calls], [StoreState.comingSoon, 0]);
       server.available = true;
       play.inStore = false;
       await start();
-      expect(removeAds.state, RemoveAdsState.comingSoon);
+      expect(removeAds.state, StoreState.comingSoon);
     });
 
     test('bez sieci zostaje uprawnienie z telefonu, a bez niego reklamy', () async {
       server.fail = true;
       await start();
-      expect([removeAds.state, gameSettings.adsRemoved], [RemoveAdsState.offline, false]);
+      expect([removeAds.state, gameSettings.adsRemoved], [StoreState.offline, false]);
       await gameSettings.setAdsRemoved(true);
       await start();
-      expect([removeAds.state, gameSettings.adsRemoved], [RemoveAdsState.owned, true]);
+      expect([removeAds.state, gameSettings.adsRemoved], [StoreState.owned, true]);
     });
 
     test('po zwrocie serwer odbiera uprawnienie', () async {
       await gameSettings.setAdsRemoved(true);
       await start();
-      expect([removeAds.state, gameSettings.adsRemoved], [RemoveAdsState.ready, false]);
+      expect([removeAds.state, gameSettings.adsRemoved], [StoreState.ready, false]);
     });
 
     test('niedokończony zakup dokańcza się sam, bez przenoszenia', () async {
       play.onAccount = [purchase('t1', status: PurchaseStatus.restored)];
       await start();
-      expect([server.claims, play.completed, removeAds.state], [['t1'], ['t1'], RemoveAdsState.owned]);
+      expect([server.claims, play.completed, removeAds.state], [['t1'], ['t1'], StoreState.owned]);
     });
 
     test('potwierdzony zakup (może innego profilu) zostaje nietknięty', () async {
       play.onAccount = [purchase('t1', status: PurchaseStatus.restored, acknowledged: true)];
       await start();
-      expect([server.claims, removeAds.state], [isEmpty, RemoveAdsState.ready]);
+      expect([server.claims, removeAds.state], [isEmpty, StoreState.ready]);
     });
 
     test('niedokończony zakup innego profilu: potwierdzony w sklepie, ale bez uprawnienia tutaj', () async {
@@ -132,11 +133,11 @@ void main() {
       await removeAds.buy();
       play.send(purchase('t1'));
       await pumpEventQueue();
-      expect([server.claims, play.completed, removeAds.state], [['t1'], isEmpty, RemoveAdsState.busy]);
+      expect([server.claims, play.completed, removeAds.state], [['t1'], isEmpty, StoreState.busy]);
       expect(gameSettings.adsRemoved, isFalse);
       server.claiming!.complete();
       await pumpEventQueue();
-      expect([play.completed, removeAds.state, gameSettings.adsRemoved], [['t1'], RemoveAdsState.owned, true]);
+      expect([play.completed, removeAds.state, gameSettings.adsRemoved], [['t1'], StoreState.owned, true]);
     });
 
     for (final error in [...PurchaseError.values.where((e) => e != PurchaseError.inUse), null]) {
@@ -150,9 +151,9 @@ void main() {
         await pumpEventQueue();
         expect([play.completed, gameSettings.adsRemoved], [isEmpty, false]);
         if (error == PurchaseError.pending) {
-          expect(removeAds.state, RemoveAdsState.pending);
+          expect(removeAds.state, StoreState.pending);
         } else {
-          expect([removeAds.state, removeAds.message], [RemoveAdsState.ready, isNotNull]);
+          expect([removeAds.state, removeAds.message], [StoreState.ready, isNotNull]);
         }
       });
     }
@@ -160,11 +161,11 @@ void main() {
     test('płatność w toku, anulowanie i błąd sklepu niczego nie zgłaszają', () async {
       await start();
       play.send(purchase('t1', status: PurchaseStatus.pending));
-      expect(removeAds.state, RemoveAdsState.pending);
+      expect(removeAds.state, StoreState.pending);
       play.send(purchase('', id: '', status: PurchaseStatus.canceled));
-      expect([removeAds.state, removeAds.message], [RemoveAdsState.ready, null]);
+      expect([removeAds.state, removeAds.message], [StoreState.ready, null]);
       play.send(purchase('', id: '', status: PurchaseStatus.error));
-      expect([removeAds.state, removeAds.message], [RemoveAdsState.ready, contains('Restore purchases')]);
+      expect([removeAds.state, removeAds.message], [StoreState.ready, contains('Restore purchases')]);
       expect([server.claims, play.completed], [isEmpty, isEmpty]);
     });
 
@@ -172,7 +173,7 @@ void main() {
       await start();
       play.opens = false;
       await removeAds.buy();
-      expect([removeAds.state, removeAds.message], [RemoveAdsState.ready, isNotNull]);
+      expect([removeAds.state, removeAds.message], [StoreState.ready, isNotNull]);
     });
   });
 
@@ -181,7 +182,7 @@ void main() {
       play.onAccount = [purchase('t1', status: PurchaseStatus.restored, acknowledged: true)];
       await start();
       await removeAds.restore();
-      expect([server.claims, removeAds.state, play.completed], [['restore:t1'], RemoveAdsState.owned, isEmpty]);
+      expect([server.claims, removeAds.state, play.completed], [['restore:t1'], StoreState.owned, isEmpty]);
     });
 
     test('bez zakupu na koncie i po błędzie sklepu mówi, co się stało', () async {
@@ -190,7 +191,7 @@ void main() {
       expect(removeAds.message, contains('No purchase found'));
       play.fail = true;
       await removeAds.restore();
-      expect([removeAds.state, removeAds.message], [RemoveAdsState.ready, contains('Could not restore')]);
+      expect([removeAds.state, removeAds.message], [StoreState.ready, contains('Could not restore')]);
     });
   });
 
@@ -202,7 +203,7 @@ void main() {
       removeAds.profileDeleted();
       server.claiming!.complete();
       await pumpEventQueue();
-      expect([gameSettings.adsRemoved, play.completed, removeAds.state], [false, isEmpty, RemoveAdsState.ready]);
+      expect([gameSettings.adsRemoved, play.completed, removeAds.state], [false, isEmpty, StoreState.ready]);
     });
 
     test('po przejściu na inny profil liczy się jego uprawnienie, także bez sieci', () async {

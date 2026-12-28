@@ -45,12 +45,15 @@ wyłącza logowanie Google.
 
 ## Zakupy w Google Play
 
-Zakup „Bez reklam” ([ADR 0033](../docs/adr/0033-zakup-bez-reklam.md)) działa dopiero z plikiem `iap.yml`. Pusty plik (tak
-tworzy go `init-env.sh`) wyłącza zakupy: sklep pokazuje „Coming soon”. Serwer testowy zostaje bez
+Zakupy „Bez reklam” ([ADR 0033](../docs/adr/0033-zakup-bez-reklam.md)) i miejsca w grupie
+([ADR 0034](../docs/adr/0034-dodatkowe-miejsca-w-grupie.md)) działają dopiero z plikiem `iap.yml`. Pusty plik (tak
+tworzy go `init-env.sh`) wyłącza zakupy: gra pokazuje „Coming soon”. Serwer testowy zostaje bez
 zakupów: debug APK ma inną nazwę paczki niż aplikacja w sklepie.
 
-1. **Play Console:** profil płatności, a w aplikacji `com.papersquare.paper_square_fighters` jednorazowy produkt o ID
-   `remove_ads` z ceną. Produkt musi być aktywny, a wersja gry z zakupami wgrana co najmniej na test wewnętrzny.
+1. **Play Console:** profil płatności, a w aplikacji `com.papersquare.paper_square_fighters` jednorazowe produkty o ID
+   `remove_ads` i `group_places_6` z cenami. Produkt musi być aktywny, a wersja gry z zakupami wgrana co najmniej na test
+   wewnętrzny. Przy `group_places_6` nie włączaj zakupu wielu sztuk naraz: jeden zakup zawsze daje jeden pakiet. Aktywuj go
+   dopiero, gdy serwer z obsługą miejsc działa na produkcji.
 2. **Google Cloud:** włącz *Google Play Android Developer API* i *Cloud Pub/Sub API*, utwórz konto usługi i jego klucz JSON.
    W Play Console (*Użytkownicy i uprawnienia*) zaproś adres tego konta z dostępem tylko do tej aplikacji: podgląd
    danych finansowych oraz zarządzanie zamówieniami i subskrypcjami. Google może wdrażać uprawnienia do doby.
@@ -70,7 +73,8 @@ zakupów: debug APK ma inną nazwę paczki niż aplikacja w sklepie.
    `google-play-developer-notifications@system.gserviceaccount.com`, dodaj subskrypcję typu *push* na adres
    `https://api.paperfighters.com/v2/console/google/notifications/KOŃCÓWKA`. W Play Console (*Konfiguracja zarabiania*) wpisz
    temat, włącz powiadomienia o wszystkich zdarzeniach, także o zakupach jednorazowych i unieważnionych, i wyślij testowe.
-5. **Próba** na koncie z listy testerów licencji: zakup, restart gry, przywrócenie na drugim telefonie, zwrot.
+5. **Próba** na koncie z listy testerów licencji: zakup, restart gry, przywrócenie na drugim telefonie, zwrot. Miejsca w grupie: dwa
+   zakupy z rzędu, zamknięcie gry tuż po zapłacie, zakup dla grupy skasowanej w trakcie, zwrot.
 
 Nakama odbiera powiadomienia na porcie konsoli. Caddy przepuszcza tylko `POST` na dokładny adres z 64 znakami, reszta konsoli
 zostaje za tunelem. Końcówka jest jedyną ochroną tego adresu, a Nakama wypisuje ją w logu przy starcie, więc logów nie

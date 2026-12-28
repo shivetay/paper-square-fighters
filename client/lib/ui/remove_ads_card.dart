@@ -3,8 +3,10 @@
 import 'package:flutter/material.dart';
 
 import '../purchases/remove_ads.dart';
+import '../purchases/store_item.dart';
 import 'notebook.dart';
 import 'palette.dart';
+import 'store_line.dart';
 
 class RemoveAdsCard extends StatelessWidget {
   const RemoveAdsCard({super.key});
@@ -29,7 +31,7 @@ class RemoveAdsCard extends StatelessWidget {
                   ..._status(palette),
                   if (message != null) ...[
                     const SizedBox(height: 6),
-                    Semantics(liveRegion: true, child: Text(message, style: hand(20, color: palette.inkB))),
+                    StoreLine(message),
                   ],
                 ],
               ),
@@ -39,15 +41,11 @@ class RemoveAdsCard extends StatelessWidget {
       );
 
   List<Widget> _status(GamePalette palette) {
-    Widget line(String text) => Semantics(liveRegion: true, child: Text(text, style: hand(20, color: palette.inkB)));
-    return switch (removeAds.state) {
-      RemoveAdsState.checking => [line('Checking…')],
-      RemoveAdsState.comingSoon => [line('Coming soon')],
-      RemoveAdsState.offline => [line('No connection. Try again in a moment.')],
-      RemoveAdsState.busy => [line('Waiting for Google Play…')],
-      RemoveAdsState.pending => [line('Payment pending. Ads will go away when Google Play confirms it.')],
-      RemoveAdsState.owned => [line('Owned. Thank you!')],
-      RemoveAdsState.ready => [
+    final state = removeAds.state;
+    return switch (state) {
+      StoreState.pending => [const StoreLine('Payment pending. Ads will go away when Google Play confirms it.')],
+      StoreState.owned => [const StoreLine('Owned. Thank you!')],
+      StoreState.ready => [
           InkButton(label: 'Buy · ${removeAds.price}', width: 200, seed: 59, onPressed: removeAds.buy),
           TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -55,6 +53,7 @@ class RemoveAdsCard extends StatelessWidget {
             child: Text('Restore purchases', style: hand(20, color: palette.inkA)),
           ),
         ],
+      _ => [StoreLine(StoreLine.waiting(state)!)],
     };
   }
 }

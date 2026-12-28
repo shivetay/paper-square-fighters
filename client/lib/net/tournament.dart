@@ -2,8 +2,9 @@
 
 import 'nakama_service.dart' show GameMode;
 
-/// Jak wcześnie można zacząć i od ilu graczy jest premia; pilnuje tego serwer (server/src/tournament.ts).
+/// Ilu graczy gra i od ilu jest premia; pilnuje tego serwer (server/src/tournament.ts).
 const tournamentMinPlayers = 3;
+const tournamentMaxPlayers = 10; // także w większej grupie
 const tournamentBonusPlayers = 4;
 
 /// Prośba gracza; bez niej RPC tylko oddaje stan.

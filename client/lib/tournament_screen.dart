@@ -126,10 +126,13 @@ class _TournamentScreenState extends State<TournamentScreen> {
   Future<void> _refused(GroupError error) async {
     if (!mounted) return;
     final gone = error == GroupError.notFound;
+    final text = error == GroupError.full
+        ? 'This tournament is full ($tournamentMaxPlayers players).'
+        : groupErrorText(error);
     _away = true;
     await showNote(context,
         title: gone ? 'Not in this group' : 'Not done',
-        message: gone ? 'The group was deleted or you were removed from it.' : groupErrorText(error));
+        message: gone ? 'The group was deleted or you were removed from it.' : text);
     _away = false;
     if (gone && mounted) Navigator.pop(context);
   }
@@ -198,7 +201,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
   }
 
   List<Widget> _newTournament() => [
-        Text('The loser is out, the winner plays on. $tournamentMinPlayers to $groupMembersMax players, about 5 minutes.',
+        Text('The loser is out, the winner plays on. $tournamentMinPlayers to $tournamentMaxPlayers players, about 5 minutes.',
             style: hand(20, color: context.palette.pencil)),
         Align(
           alignment: Alignment.centerLeft,
@@ -220,10 +223,11 @@ class _TournamentScreenState extends State<TournamentScreen> {
   List<Widget> _waiting(Tournament t) {
     final me = widget.source.userId;
     final joined = t.players.contains(me);
+    final full = t.players.length >= tournamentMaxPlayers;
     final missing = tournamentMinPlayers - t.players.length;
     final minutes = (t.expiresInMs / 60000).ceil();
     return [
-      _Heading('${t.mode.label} · ${t.players.length}/$groupMembersMax'),
+      _Heading('${t.mode.label} · ${t.players.length}/$tournamentMaxPlayers'),
       for (final id in t.players)
         Text('${_all.nick(id)}${id == me ? ' (you)' : ''}',
             maxLines: 1, overflow: TextOverflow.ellipsis, style: hand(24, color: id == me ? context.palette.inkA : context.palette.text)),
@@ -231,7 +235,9 @@ class _TournamentScreenState extends State<TournamentScreen> {
       Semantics(
         liveRegion: true,
         child: Text(
-            missing > 0
+            full && !joined
+                ? 'This tournament is full.'
+                : missing > 0
                 ? 'Waiting for $missing more.'
                 : t.creator == me
                     ? 'Start when everyone is here.'
@@ -246,7 +252,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
         runSpacing: 14,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (!joined)
+          if (!joined && !full)
             InkButton(label: 'Join', primary: true, width: 150, seed: 91, onPressed: () => _send(TournamentAction.join)),
           if (t.creator == me && missing <= 0)
             InkButton(label: 'Start', primary: true, width: 150, seed: 93, onPressed: () => _send(TournamentAction.start)),

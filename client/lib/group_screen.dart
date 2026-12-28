@@ -10,11 +10,13 @@ import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
 import 'net/ranking.dart' show pointsText;
 import 'net/tournament.dart';
+import 'purchases/group_places.dart';
 import 'tournament_screen.dart';
 import 'ui/friend_notes.dart';
 import 'ui/group_notes.dart';
 import 'ui/mode_choice.dart';
 import 'ui/materials.dart';
+import 'ui/more_places.dart';
 import 'ui/notebook.dart';
 import 'ui/palette.dart';
 
@@ -50,14 +52,31 @@ class _GroupScreenState extends State<GroupScreen> {
   late GameMode _mode = widget.mode;
   bool _busy = false; // jedna zmiana naraz
   bool _copied = false;
+  int _placesSeen = groupPlacesPack.added; // dokupione miejsca, które ekran już pokazuje
 
   @override
   void initState() {
     super.initState();
     if (_group == null) _refresh();
+    groupPlacesPack.addListener(_loadPlaces);
+    groupPlacesPack.refresh();
   }
 
-  Future<void> _refresh() => _change(() => widget.source.load(widget.id));
+  @override
+  void dispose() {
+    groupPlacesPack.removeListener(_loadPlaces);
+    super.dispose();
+  }
+
+  Future<void> _refresh() => _change(() {
+        _placesSeen = groupPlacesPack.added;
+        return widget.source.load(widget.id);
+      });
+
+  /// Po dodaniu miejsc pobiera nowy limit; w trakcie innej zmiany dopiero po niej.
+  void _loadPlaces() {
+    if (mounted && _placesSeen != groupPlacesPack.added) _refresh();
+  }
 
   /// Wykonuje żądanie i pokazuje nowy stan grupy. Gdy gracza nie ma już w grupie, wraca do listy.
   Future<void> _change(Future<GroupDetails> Function() send) async {
@@ -71,6 +90,7 @@ class _GroupScreenState extends State<GroupScreen> {
     } finally {
       _busy = false;
     }
+    _loadPlaces();
   }
 
   void _show(GroupDetails group) => setState(() {
@@ -149,7 +169,7 @@ class _GroupScreenState extends State<GroupScreen> {
                 : 'All your friends are already in this group.');
         return;
       }
-      final picked = await pickFriends(context, friends: outside, free: groupMembersMax - g.members.length);
+      final picked = await pickFriends(context, friends: outside, free: g.limit - g.members.length);
       for (final f in picked ?? const <Friend>[]) {
         adding = f;
         final group = await widget.source.addFriend(g.id, f.userId);
@@ -167,6 +187,7 @@ class _GroupScreenState extends State<GroupScreen> {
     } finally {
       _busy = false;
     }
+    _loadPlaces();
   }
 
   Future<void> _rename(GroupDetails g) async {
@@ -270,7 +291,7 @@ class _GroupScreenState extends State<GroupScreen> {
         child: Text(_copied ? 'Copied. Send it to your friends.' : 'Anyone with this code can join.',
             style: hand(18, color: context.palette.pencil)),
       ),
-      if (g.members.length < groupMembersMax) ...[
+      if (g.members.length < g.limit) ...[
         const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerLeft,
@@ -288,8 +309,9 @@ class _GroupScreenState extends State<GroupScreen> {
       const SizedBox(height: 20),
       Semantics(
         header: true,
-        child: Text('Players ${g.members.length}/$groupMembersMax', style: bigHand(context.palette, 26, color: context.palette.inkA)),
+        child: Text('Players ${g.members.length}/${g.limit}', style: bigHand(context.palette, 26, color: context.palette.inkA)),
       ),
+      MorePlaces(group: g),
       ModeChoice(
         value: _mode,
         onChanged: (mode) => setState(() => _mode = mode),

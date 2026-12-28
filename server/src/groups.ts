@@ -2,6 +2,7 @@
 // Grupa Nakamy: `name` to kod wejścia (unikalność pilnuje baza), nazwa od gracza jest w metadata.name.
 // Właściciel to superadmin grupy, pozostali są zwykłymi członkami.
 import { areFriends } from './friends';
+import { deletePlaces, GROUP_PLACES, refreshLimit } from './group_places';
 import { deleteGroupRanking, forgetGroupPoints, groupStandings } from './group_ranking';
 import { hasProfanity, requireUser, UUID_PATTERN } from './profile';
 import { MODES } from './ranking';
@@ -17,7 +18,6 @@ import {
   tournamentsView,
 } from './tournament';
 
-export const GROUP_MEMBERS_MAX = 10;
 export const GROUPS_PER_PLAYER = 5;
 
 const NAME_MIN = 3;
@@ -123,6 +123,7 @@ function details(nk: nkruntime.Nakama, userId: string, groupId: string): string 
     name: mine.group.metadata.name,
     code: mine.group.name,
     owner: ownerOf(mine.members),
+    limit: refreshLimit(nk, mine.group),
     members: mine.members.map((m) => ({ userId: m.userId, nick: m.nick })),
     ranking: {
       moment: groupStandings(nk, groupId, 'moment', ids, now),
@@ -156,6 +157,7 @@ function forgetMember(nk: nkruntime.Nakama, groupId: string, userId: string): vo
 function forgetGroup(nk: nkruntime.Nakama, groupId: string): void {
   deleteGroupRanking(nk, groupId);
   deleteTournaments(nk, groupId);
+  deletePlaces(nk, groupId);
 }
 
 /** Gracz wychodzi. Po właścicielu grupę przejmuje członek z najdłuższym stażem; po ostatnim grupa znika. */
@@ -201,7 +203,7 @@ export function rpcListGroups(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: 
 
 /**
  * Grupa, do której gracz należy. payload: {"id"}. Zwraca
- * {id, name, code, owner, members: [{userId, nick}], ranking: {moment, frenzy, combo: [{userId, points, wins}]},
+ * {id, name, code, owner, limit, members: [{userId, nick}], ranking: {moment, frenzy, combo: [{userId, points, wins}]},
  * tournaments: {current, last}}.
  */
 export function rpcGetGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
@@ -218,7 +220,7 @@ export function rpcCreateGroup(ctx: nkruntime.Context, _l: nkruntime.Logger, nk:
   if (problem) return refuse(problem);
   if (groupsOf(nk, userId).length >= GROUPS_PER_PLAYER) return refuse('limit');
   const group = withNewCode(nk, (code) =>
-    nk.groupCreate(userId, code, userId, null, null, null, false, { name }, GROUP_MEMBERS_MAX));
+    nk.groupCreate(userId, code, userId, null, null, null, false, { name }, GROUP_PLACES));
   if (undoOverLimit(nk, userId, group.id)) return refuse('limit');
   return details(nk, userId, group.id);
 }
@@ -231,7 +233,7 @@ function enter(nk: nkruntime.Nakama, userId: string, find: () => nkruntime.Group
   const group = find();
   if (!group) return 'not_found';
   if (groupsOf(nk, userId).length >= GROUPS_PER_PLAYER) return 'limit';
-  if (group.edgeCount >= group.maxCount) return 'full';
+  if (group.edgeCount >= refreshLimit(nk, group)) return 'full';
   forgetGroupPoints(nk, group.id, userId); // powrót zawsze od zera
   // Baza pilnuje limitu miejsc. Odrzuca też wejście w tej samej chwili co inny gracz (klucz to czas wejścia),
   // więc przy wolnym miejscu próbujemy ponownie.
@@ -351,7 +353,10 @@ export function rpcGroupTournament(ctx: nkruntime.Context, _l: nkruntime.Logger,
   else if (body.action === 'start') error = startTournament(nk, id, userId, now);
   else if (body.action !== undefined) return refuse('invalid');
   if (error) return refuse(error);
+  const all = readTournaments(nk, id, now);
+  // Klient pyta co 2 s, a grupa może mieć 100 osób: wysyłamy tylko nicki graczy z drabinek.
+  const playing = (all.current?.players ?? []).concat(all.last?.players ?? []);
   const nicks: { [userId: string]: string } = {};
-  for (const m of mine.members) nicks[m.userId] = m.nick;
-  return JSON.stringify({ ...tournamentsView(readTournaments(nk, id, now), userId, now), nicks });
+  for (const m of mine.members) if (playing.indexOf(m.userId) >= 0) nicks[m.userId] = m.nick;
+  return JSON.stringify({ ...tournamentsView(all, userId, now), nicks });
 }
