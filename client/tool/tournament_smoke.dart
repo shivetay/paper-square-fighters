@@ -16,10 +16,8 @@ void _check(bool ok, String what) {
 
 class _Player {
   _Player(String host) : this._(host, NakamaService.newDeviceId());
-  _Player._(this.host, this.device) : api = NakamaApi(host, () async => device);
+  _Player._(String host, String device) : api = NakamaApi(host, () async => device);
 
-  final String host;
-  final String device;
   final NakamaApi api;
   late final groups = NakamaGroups(api);
   String get id => groups.userId!;
@@ -38,7 +36,7 @@ class _Player {
   }
 
   Future<void> _match(String match, bool tapping) async {
-    final net = NakamaService(host, deviceId: () async => device);
+    final net = NakamaService(api);
     await net.connect();
     final done = Completer<void>();
     net.messages.listen((m) {

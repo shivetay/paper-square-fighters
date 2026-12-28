@@ -33,11 +33,11 @@ Future<void> main(List<String> args) async {
   final host = args.isNotEmpty ? args.first : '127.0.0.1';
   // Gracz powrotu łączy się już teraz: do swojego meczu dojdzie z tokenem starszym niż 60 s, czyli wygasłym.
   final proxy = host == '127.0.0.1' ? await _Proxy.start(host) : null;
-  final returning = proxy == null ? null : _Player('wracający', NakamaService(_Proxy.host), 0);
+  final returning = proxy == null ? null : _Player('wracający', NakamaService.newPlayer(_Proxy.host), 0);
   await returning?.net.connect();
   final connectedAt = DateTime.now();
   final device = NakamaService.newDeviceId();
-  final players = [_Player('precyzyjny', NakamaService(host, deviceId: () async => device), 0), _Player('oszust', NakamaService(host), 400, backdate: true)];
+  final players = [_Player('precyzyjny', NakamaService(NakamaApi(host, () async => device)), 0), _Player('oszust', NakamaService.newPlayer(host), 400, backdate: true)];
   for (final p in players) {
     await p.net.connect();
     p.listen();
@@ -46,7 +46,7 @@ Future<void> main(List<String> args) async {
   if (vsBot.any((b) => b)) _fail('matchmaker nie sparował graczy');
   stdout.writeln('mecz ${players[0].net.matchId}, offset zegara: ${players.map((p) => p.net.clockOffsetMs).join(', ')} ms');
 
-  final intruder = NakamaService(host);
+  final intruder = NakamaService.newPlayer(host);
   await intruder.connect();
   try {
     await intruder.joinExisting(players[0].net.matchId!);
@@ -55,7 +55,7 @@ Future<void> main(List<String> args) async {
     stdout.writeln('obcy gracz odrzucony z meczu z matchmakera: OK');
   }
   // Mecz z botem ma wolne miejsce, dopóki twórca nie wejdzie; obcy i tak nie może go zająć.
-  final owner = NakamaService(host);
+  final owner = NakamaService.newPlayer(host);
   await owner.connect();
   final botMatch = await owner.createBotMatch('easy');
   try {
@@ -134,7 +134,7 @@ Future<void> _forgeEnergy(String host) async {
 /// Tylko jeden z dwóch graczy potwierdza gotowość.
 Future<void> _dropScenario(String host) async {
   final device = NakamaService.newDeviceId();
-  final players = [_Player('gotowy', NakamaService(host, deviceId: () async => device), 0), _Player('nieobecny', NakamaService(host), 0, confirm: false)];
+  final players = [_Player('gotowy', NakamaService(NakamaApi(host, () async => device)), 0), _Player('nieobecny', NakamaService.newPlayer(host), 0, confirm: false)];
   for (final p in players) {
     await p.net.connect();
     p.listen();
@@ -158,7 +158,7 @@ Future<void> _dropScenario(String host) async {
 
 /// Po jednym graczu każdego trybu w kolejce jednocześnie: matchmaker ich nie paruje, każdy dostaje bota.
 Future<void> _separateQueues(String host) async {
-  final nets = [for (final _ in GameMode.values) NakamaService(host)];
+  final nets = [for (final _ in GameMode.values) NakamaService.newPlayer(host)];
   for (final n in nets) {
     await n.connect();
   }
@@ -173,8 +173,8 @@ Future<void> _separateQueues(String host) async {
 
 /// Szał: szybki gracz zalewa serwer paczkami ponad limit, wolny tapuje 3 razy na sekundę.
 Future<void> _frenzyScenario(String host) async {
-  final fast = _FrenzyPlayer('szybki', NakamaService(host), every: const Duration(milliseconds: 77), n: 50);
-  final slow = _FrenzyPlayer('wolny', NakamaService(host), every: const Duration(milliseconds: 333), n: 1);
+  final fast = _FrenzyPlayer('szybki', NakamaService.newPlayer(host), every: const Duration(milliseconds: 77), n: 50);
+  final slow = _FrenzyPlayer('wolny', NakamaService.newPlayer(host), every: const Duration(milliseconds: 333), n: 1);
   final players = [fast, slow];
   for (final p in players) {
     await p.net.connect();
@@ -199,7 +199,7 @@ Future<void> _frenzyScenario(String host) async {
 
 /// Szał z botem na serwerze: gracz nie tapuje, bot (łatwy, 5 tapów/s) wygrywa.
 Future<void> _frenzyBotScenario(String host) async {
-  final p = _FrenzyPlayer('bierny', NakamaService(host), every: Duration.zero, n: 0);
+  final p = _FrenzyPlayer('bierny', NakamaService.newPlayer(host), every: Duration.zero, n: 0);
   await p.net.connect();
   p.listen();
   await p.net.joinExisting(await p.net.createBotMatch('easy', mode: GameMode.frenzy));
@@ -214,9 +214,9 @@ Future<void> _frenzyBotScenario(String host) async {
 Future<void> _comboScenario(String host) async {
   final device = NakamaService.newDeviceId();
   await NakamaProfile(NakamaApi(host, () async => device)).setAvatar(3);
-  final ace = _Player('seryjny', NakamaService(host, deviceId: () async => device), 0,
+  final ace = _Player('seryjny', NakamaService(NakamaApi(host, () async => device)), 0,
       emotes: [Emote.wave, for (var i = 0; i < 5; i++) Emote.gg]);
-  final good = _Player('dobry', NakamaService(host), 90);
+  final good = _Player('dobry', NakamaService.newPlayer(host), 90);
   final players = [ace, good];
   for (final p in players) {
     await p.net.connect();
@@ -247,7 +247,7 @@ Future<void> _comboScenario(String host) async {
 
 /// Combo z botem na serwerze: precyzyjny gracz wygrywa z łatwym botem, bez punktów rankingu.
 Future<void> _comboBotScenario(String host) async {
-  final p = _Player('seryjny', NakamaService(host), 0);
+  final p = _Player('seryjny', NakamaService.newPlayer(host), 0);
   await p.net.connect();
   p.listen();
   await p.net.joinExisting(await p.net.createBotMatch('easy', mode: GameMode.combo));
@@ -261,7 +261,7 @@ Future<void> _comboBotScenario(String host) async {
 
 /// Zamrożenie ruchu na 4 s, a potem zerwanie połączenia: gracz wraca sam i dogrywa mecz.
 Future<void> _returnScenario(String host, _Proxy proxy, _Player back) async {
-  final rival = _Player('rywal', NakamaService(host), 60);
+  final rival = _Player('rywal', NakamaService.newPlayer(host), 60);
   await rival.net.connect();
   await _startFight([back, rival]);
   final token = back.net.session.token;
@@ -293,8 +293,8 @@ Future<void> _returnScenario(String host, _Proxy proxy, _Player back) async {
 
 /// Gracz bez ruchu do końca: rywal wygrywa walkowerem po ok. 10 s, a gracz dowiaduje się, że stracił mecz.
 Future<void> _frozenScenario(String host, _Proxy proxy) async {
-  final gone = _Player('zamrożony', NakamaService(_Proxy.host), 0);
-  final rival = _Player('rywal', NakamaService(host), 0);
+  final gone = _Player('zamrożony', NakamaService.newPlayer(_Proxy.host), 0);
+  final rival = _Player('rywal', NakamaService.newPlayer(host), 0);
   await gone.net.connect();
   await rival.net.connect();
   await _startFight([gone, rival]);
@@ -313,7 +313,7 @@ Future<void> _frozenScenario(String host, _Proxy proxy) async {
 
 /// Celowe wyjście w trakcie walki.
 Future<void> _leaveScenario(String host) async {
-  final players = [_Player('wychodzący', NakamaService(host), 0), _Player('rywal', NakamaService(host), 0)];
+  final players = [_Player('wychodzący', NakamaService.newPlayer(host), 0), _Player('rywal', NakamaService.newPlayer(host), 0)];
   for (final p in players) {
     await p.net.connect();
   }

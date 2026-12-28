@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:paper_square_fighters/feedback/settings.dart';
@@ -12,6 +13,7 @@ import 'package:paper_square_fighters/ads/game_ads.dart';
 import 'package:paper_square_fighters/frenzy_training_screen.dart';
 import 'package:paper_square_fighters/main.dart';
 import 'package:paper_square_fighters/net/account.dart';
+import 'package:paper_square_fighters/net/device_id.dart';
 import 'package:paper_square_fighters/online_screen.dart';
 import 'package:paper_square_fighters/profile_screen.dart';
 import 'package:paper_square_fighters/training_screen.dart';
@@ -172,6 +174,8 @@ void main() {
     testWidgets('gdy szukanie się kończy, reklama znika razem z kartką', (tester) async {
       phone(tester);
       await gameAds.init();
+      FlutterSecureStorage.setMockInitialValues({});
+      await appDeviceId.forget(); // odczyt z poprzednich testów nigdy się nie skończył
       // Publiczny adres bez klucza serwera: połączenie od razu się nie udaje, bez sieci.
       await tester.pumpWidget(const MaterialApp(home: OnlineScreen(host: 'example.com')));
       expect(find.byType(SearchCard), findsOneWidget);
