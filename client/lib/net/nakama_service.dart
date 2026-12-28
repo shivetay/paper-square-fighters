@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:nakama/nakama.dart';
 
+import 'account.dart';
 import 'cosmetics.dart';
 import 'server_endpoint.dart';
 
@@ -58,11 +59,17 @@ class QueueRefused implements Exception {
 }
 
 class NakamaService {
-  /// [deviceId] konta; domyślnie nowe konto (narzędzia z kilkoma graczami w jednym procesie).
-  NakamaService(this.host, {Future<String> Function()? deviceId}) : _deviceId = deviceId ?? (() async => newDeviceId());
+  /// Mecz na sesji [_api], tej samej co menu: osobne logowanie obok trwającego baza odrzuca, gdy konto dopiero powstaje.
+  NakamaService(this._api);
 
-  final String host;
-  final Future<String> Function() _deviceId;
+  /// Osobny gracz z nowym kontem (narzędzia z kilkoma graczami w jednym procesie).
+  factory NakamaService.newPlayer(String host) {
+    final device = newDeviceId();
+    return NakamaService(NakamaApi(host, () async => device));
+  }
+
+  final NakamaApi _api;
+  String get host => _api.host;
 
   /// Losowy identyfikator konta (128 bitów). Działa jak hasło, więc generator jest kryptograficzny.
   static String newDeviceId() {
@@ -100,9 +107,8 @@ class NakamaService {
   int get serverNow => DateTime.now().millisecondsSinceEpoch + clockOffsetMs;
 
   Future<void> connect() async {
-    final client = ServerEndpoint(host).client();
-    _device = await _deviceId();
-    session = await client.authenticateDevice(deviceId: _device, create: true);
+    _device = await _api.deviceId();
+    session = await _api.session();
     _openSocket();
   }
 

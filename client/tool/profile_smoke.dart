@@ -164,7 +164,7 @@ Future<GoogleError?> _googleRefusal(Future<Profile> Function(String) send) async
 /// i nie może zapisać nic o usuniętym koncie.
 Future<void> _deleteDuringMatch(String host) async {
   final ids = [NakamaService.newDeviceId(), NakamaService.newDeviceId()];
-  final nets = [for (final id in ids) NakamaService(host, deviceId: () async => id)];
+  final nets = [for (final id in ids) NakamaService(NakamaApi(host, () async => id))];
   final fight = Completer<void>();
   final result = Completer<Map<String, dynamic>>();
   for (final n in nets) {

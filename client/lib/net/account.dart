@@ -10,28 +10,31 @@ import 'server_endpoint.dart';
 /// Zwraca identyfikator konta urządzenia.
 typedef DeviceIdProvider = Future<String> Function();
 
-/// Sesja REST na koncie urządzenia, wspólna dla rankingu i profilu.
+/// Sesja na koncie urządzenia, wspólna dla menu i meczu online.
 class NakamaApi {
-  NakamaApi(this.host, this._deviceId);
+  NakamaApi(this.host, this.deviceId);
 
   final String host;
-  final DeviceIdProvider _deviceId;
+  final DeviceIdProvider deviceId;
   late final NakamaBaseClient client = ServerEndpoint(host).client();
   Session? _session;
   String? _sessionDevice;
 
   String? get userId => _session?.userId;
 
-  /// Logowanie w toku. Żądania wysłane naraz (menu na starcie) czekają na jedno: równoległe zakładanie tego samego
-  /// konta baza odrzuca.
+  /// Logowanie w toku. Żądania wysłane naraz (menu na starcie, wejście do meczu) czekają na jedno: równoległe zakładanie
+  /// tego samego konta baza odrzuca.
   Future<Session>? _login;
+
+  /// Martwe połączenie potrafi nie zgłosić błędu, a na to logowanie czekają też inne żądania.
+  static const _loginTimeout = Duration(seconds: 10);
 
   /// Token żyje 60 s. Tyle przed końcem jest odnawiany, żeby na słabym zasięgu żądanie zdążyło dojść przed wygaśnięciem.
   static const _renewBefore = Duration(seconds: 10);
 
   /// Ważna sesja. Po usunięciu konta identyfikator jest nowy, więc stara sesja nie wraca.
   Future<Session> session() async {
-    final device = await _deviceId();
+    final device = await deviceId();
     final s = _session;
     if (s != null && !s.hasExpired(DateTime.now().add(_renewBefore)) && _sessionDevice == device) return s;
     final running = _login;
@@ -51,7 +54,7 @@ class NakamaApi {
   /// Loguje urządzenie. Gdy się nie uda, a dotychczasowy token jeszcze działa, żądanie idzie z nim.
   Future<Session> _authenticate(String device) async {
     try {
-      return await client.authenticateDevice(deviceId: device, create: true);
+      return await client.authenticateDevice(deviceId: device, create: true).timeout(_loginTimeout);
     } catch (_) {
       final current = _session;
       if (current != null && !current.isExpired && _sessionDevice == device) return current;

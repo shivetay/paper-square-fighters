@@ -1,8 +1,12 @@
 // Sesja REST: kiedy żądanie używa tokenu, który już ma, a kiedy loguje się od nowa.
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nakama/nakama.dart';
 import 'package:paper_square_fighters/net/account.dart';
+import 'package:paper_square_fighters/net/device_id.dart';
+import 'package:paper_square_fighters/net/nakama_service.dart';
 
 /// Serwer, który przy każdym logowaniu wydaje token ważny przez [lifetime].
 class _Client implements NakamaBaseClient {
@@ -11,6 +15,7 @@ class _Client implements NakamaBaseClient {
   final Duration lifetime;
   int logins = 0;
   bool offline = false;
+  bool hangs = false; // martwe połączenie: ani odpowiedzi, ani błędu
 
   @override
   Future<Session> authenticateDevice({
@@ -19,6 +24,7 @@ class _Client implements NakamaBaseClient {
     String? username,
     Map<String, String>? vars,
   }) async {
+    if (hangs) return Completer<Session>().future;
     if (offline) throw Exception('brak zasięgu');
     final expiresAt = DateTime.now().add(lifetime);
     return Session(
@@ -83,6 +89,34 @@ void main() {
     forgottenApi.forgetSession();
     forgotten.offline = true;
     await expectLater(forgottenApi.session(), throwsException);
+  });
+
+  test('mecz online czeka na logowanie, które zaczęło menu, zamiast zakładać konto drugi raz', () async {
+    final client = _Client(const Duration(seconds: 60));
+    final api = _Api(client);
+    final net = NakamaService(api);
+    addTearDown(net.close);
+    final (menu, _) = await (api.session(), net.connect()).wait;
+    expect(client.logins, 1);
+    expect(net.session.token, menu.token);
+  });
+
+  testWidgets('logowanie bez odpowiedzi kończy się po 10 s i nie blokuje następnego', (tester) async {
+    final client = _Client(const Duration(seconds: 60))..hangs = true;
+    final api = _Api(client);
+    Object? error;
+    unawaited(api.session().then<void>((_) {}, onError: (Object e) => error = e));
+    await tester.pump(const Duration(seconds: 9));
+    expect(error, isNull);
+    await tester.pump(const Duration(seconds: 1));
+    expect(error, isA<TimeoutException>());
+    client.hangs = false;
+    expect((await api.session()).token, 'token-1');
+  });
+
+  test('menu i mecz dostają tę samą sesję serwera, a inny serwer ma własną', () {
+    expect(appApi('a'), same(appApi('a')));
+    expect(appApi('b'), isNot(same(appApi('a'))));
   });
 
   test('po zmianie konta urządzenia nieudane logowanie nie oddaje sesji poprzedniego', () async {

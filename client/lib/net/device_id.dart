@@ -3,6 +3,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'account.dart';
 import 'nakama_service.dart';
 
 class DeviceId {
@@ -45,3 +46,8 @@ class DeviceId {
 
 /// Identyfikator całej aplikacji.
 final appDeviceId = DeviceId();
+
+final _apis = <String, NakamaApi>{};
+
+/// Sesja tego urządzenia na serwerze [host], jedna na całą aplikację.
+NakamaApi appApi(String host) => _apis[host] ??= NakamaApi(host, appDeviceId.get);

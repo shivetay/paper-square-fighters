@@ -66,7 +66,7 @@ typedef MenuSources = (
 
 /// Ranking, profil, grupy, energia, kosmetyki, znajomi i zakupy z serwera [host], na jednej sesji konta urządzenia.
 MenuSources nakamaSources(String host) {
-  final api = NakamaApi(host, appDeviceId.get);
+  final api = appApi(host);
   return (
     NakamaRanking(api),
     NakamaProfile(api),

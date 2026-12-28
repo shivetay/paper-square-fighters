@@ -14,7 +14,6 @@ import 'feedback/settings.dart';
 import 'game/board.dart';
 import 'game/combo.dart' show comboBoard;
 import 'game/moment.dart' show Grade, TapResult, describeMoment;
-import 'net/account.dart';
 import 'net/cosmetics.dart';
 import 'net/device_id.dart';
 import 'net/energy.dart';
@@ -65,7 +64,7 @@ class _Moment {
 }
 
 class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderStateMixin {
-  late final NakamaService net = widget.net ?? NakamaService(widget.host, deviceId: appDeviceId.get);
+  late final NakamaService net = widget.net ?? NakamaService(appApi(widget.host));
   late final Ticker _ticker = createTicker((_) {
     if (phase == 'countdown') gameFeedback.countdown(phaseEndsAt - net.serverNow);
     setState(() {});
@@ -155,7 +154,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   Future<void> _onNoEnergy() async {
     if (!mounted) return;
     setState(() => status = '');
-    await showEnergyPage(context, NakamaEnergy(NakamaApi(widget.host, appDeviceId.get)));
+    await showEnergyPage(context, NakamaEnergy(appApi(widget.host)));
     if (mounted) Navigator.pop(context);
   }
 

@@ -38,7 +38,7 @@ class _Player {
   }
 
   Future<void> _match(String match, bool tapping) async {
-    final net = NakamaService(host, deviceId: () async => device);
+    final net = NakamaService(NakamaApi(host, () async => device));
     await net.connect();
     final done = Completer<void>();
     net.messages.listen((m) {
