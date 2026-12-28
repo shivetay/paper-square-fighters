@@ -34,7 +34,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/test/` | Testy zasad (`node:test`) |
 | `server/run-local.ps1` | Lokalny serwer bez Dockera: przenośny PostgreSQL i Nakama w `.local/` |
 | `docker-compose.yml` | To samo w Dockerze |
-| `deploy/` | Serwery na VPS: produkcja i testy, Caddy (HTTPS), skrypt wdrożenia; opis w `deploy/README.md` |
+| `deploy/` | Serwery na VPS: produkcja i testy, Caddy (HTTPS), kopie zapasowe, alarmy, skrypt wdrożenia; opis w `deploy/README.md` |
 | `client/lib/game/` | Port zasad w Dart (trening offline) |
 | `client/lib/ads/` | Reklamy AdMob: zgoda gracza ([ADR 0018](docs/adr/0018-zgoda-na-reklamy.md)), start SDK i banery w czterech miejscach ([ADR 0016](docs/adr/0016-reklamy-w-czterech-miejscach.md)); prawdziwe tylko w release na Androidzie |
 | `client/lib/update/forced_update.dart`, `update_required_screen.dart` | Wymuszona aktualizacja z Google Play ([ADR 0021](docs/adr/0021-wymuszona-aktualizacja.md)): sprawdzanie, blokada gry i jej ekran; tylko release na Androidzie |

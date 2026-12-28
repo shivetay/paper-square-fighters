@@ -40,3 +40,4 @@ ADR mówi, jak ma być, a kod, jak jest teraz.
 | 0029 | [Wyzwanie przez link: pokój z kodem na 24 godziny](0029-wyzwanie-przez-link.md) | przyjęty | 2026-12-25 |
 | 0030 | [Kopie zapasowe w Cloudflare R2, szyfrowane kluczem właściciela](0030-kopie-zapasowe.md) | przyjęty | 2026-12-27 |
 | 0031 | [Automatyczny powrót do meczu, 10 s od ostatniej odpowiedzi gracza](0031-powrot-do-meczu.md) | przyjęty | 2026-12-27 |
+| 0032 | [Alarmy o awarii serwera przez healthchecks.io](0032-alarmy-serwera.md) | przyjęty | 2026-12-28 |

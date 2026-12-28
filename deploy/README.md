@@ -2,7 +2,8 @@
 
 Decyzje: [ADR 0001](../docs/adr/0001-hosting-hostinger-vps.md) (hosting) i
 [ADR 0002](../docs/adr/0002-bezpieczenstwo-postgres-i-sekretow.md) (baza i sekrety),
-[ADR 0030](../docs/adr/0030-kopie-zapasowe.md) (kopie zapasowe).
+[ADR 0030](../docs/adr/0030-kopie-zapasowe.md) (kopie zapasowe),
+[ADR 0032](../docs/adr/0032-alarmy-serwera.md) (alarmy).
 
 | | Produkcja | Testy (debug APK) |
 |---|---|---|
@@ -109,12 +110,53 @@ a klucz nie zapisuje się na serwerze.
    rm nakama.dump
    ```
 
-4. Przywróć DNS, `deploy.sh site` i `caddy`, utwórz `backup.env` i uruchom `deploy.sh backup`. Skasuj rozpakowane pliki
+4. Przywróć DNS, `deploy.sh site` i `caddy`, utwórz `backup.env` i `monitor.env`, uruchom `deploy.sh backup` i `monitor`. Skasuj rozpakowane pliki
    na swoim komputerze.
 
 Wraca stan z 4:00: późniejsze mecze przepadają, a konta usunięte później wracają. Jeśli stara baza jest jeszcze
 czytelna, sprawdź, których kont już w niej nie ma, i usuń je ponownie.
 
+## Alarmy
+
+Dwa alarmy produkcji w healthchecks.io. Każdy zgłasza, że jest dobrze, a powiadomienie wysyła brak zgłoszenia:
+
+- **PSF: gracze:** Worker w Cloudflare co minutę sprawdza z zewnątrz, czy serwer gry odpowiada.
+- **PSF: VPS:** `monitor.sh` co 5 minut sprawdza kontenery, bazę, dysk, RAM, procesor i certyfikat. Treść problemu jest
+  w szczegółach zgłoszenia w healthchecks.io, a dziennik na VPS: `journalctl -u psf-monitor`.
+
+### Uruchomienie (raz)
+
+1. **healthchecks.io**, dwa checki z powiadomieniem na e-mail (zakładka *Integrations*):
+
+   | Nazwa | Period | Grace |
+   |---|---|---|
+   | PSF: gracze | 1 minuta | 2 minuty |
+   | PSF: VPS | 5 minut | 10 minut |
+
+   Włącz też przypomnienia o trwającym alarmie: *Account Settings → Email Reports*.
+2. **Na VPS** plik `/opt/paper-square-fighters/monitor.env` z jedną linią `PING_URL=https://hc-ping.com/...` checku
+   „PSF: VPS” (tylko tam, nigdy w repo). Potem `PSF_VPS=root@adres deploy/deploy.sh monitor`.
+3. **Cloudflare**, w `deploy/monitoring/worker`. Pierwsze polecenie zapyta o adres checku „PSF: gracze”:
+
+   ```bash
+   npx wrangler@4.177.0 secret put PING_URL
+   npx wrangler@4.177.0 deploy
+   ```
+
+   Harmonogram rusza do 15 minut po wdrożeniu.
+4. **Próba:** w healthchecks.io wyślij testowy e-mail (*Integrations*), sprawdź też spam i to, że oba checki są zielone.
+
+Przed przerwą dłuższą niż 3 minuty (np. restart VPS) wstrzymaj oba checki przyciskiem *Pause*. Wznowi je pierwsze zgłoszenie,
+więc przy dłuższej przerwie zaznacz też w *Filtering Rules* ignorowanie zgłoszeń wstrzymanego checku i wznów go ręcznie.
+
+### Po alarmie
+
+1. Otwórz `https://api.paperfighters.com/healthcheck`. Odpowiedź `{}` oznacza, że gra działa.
+2. VPS nie odpowiada po SSH: sprawdź jego stan w panelu Hostingera i tam go zrestartuj.
+3. SSH działa: w `/opt/paper-square-fighters` sprawdź `docker compose ps` i `docker compose logs --tail 100`, a dla Caddy
+   to samo w `/opt/caddy`.
+4. Baza jest uszkodzona: „Odtworzenie po awarii” wyżej.
+
 ## Czego brakuje przed prawdziwymi graczami
 
-- Szyfrowanie dysku (ADR 0002) i monitoring (ADR 0001).
+- Uruchomienie alarmów (sekcja wyżej) i szyfrowanie dysku (ADR 0002).
