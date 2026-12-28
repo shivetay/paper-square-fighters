@@ -1,2 +1,2 @@
-# Te pliki trafiają na VPS: z końcami linii z Windows skrypty by tam nie ruszyły.
-* text=auto eol=lf
+# Pliki idą na Linuksa: zawsze LF, także przy pracy na Windows.
+* text eol=lf
