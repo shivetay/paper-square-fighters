@@ -1,8 +1,9 @@
-// Ustawienia: dźwięk, wibracje, raporty awarii, polityka i regulamin, zgoda na reklamy, licencje, usuwanie konta,
-// a w buildzie debug także adres serwera.
+// Ustawienia: dźwięk, wibracje, raporty awarii, polityka i regulamin, zgoda na reklamy, licencje, usuwanie konta
+// i wersja gry, a w buildzie debug także adres serwera.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show appBuildName;
 
 import 'ads/game_ads.dart';
 import 'crash/crash_reports.dart';
@@ -152,6 +153,12 @@ class SettingsScreen extends StatelessWidget {
                   onPressed: () => showLicensePage(context: context, applicationName: 'Paper Square Fighters'),
                 ),
                 _Link(label: 'Delete account', color: context.palette.danger, onPressed: () => _deleteAccount(context)),
+                // Wersję z pubspec.yaml wpisuje w aplikację Flutter przy budowaniu.
+                if (appBuildName != null) ...[
+                  const SizedBox(height: 16),
+                  Text('Version $appBuildName',
+                      textAlign: TextAlign.center, style: hand(20, color: context.palette.pencil)),
+                ],
               ],
             ),
           ),

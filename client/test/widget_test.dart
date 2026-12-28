@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 import 'dart:ui' show PictureRecorder;
 
@@ -147,6 +148,16 @@ void main() {
     final patrick = licenses!.where((l) => l.packages.contains('Patrick Hand'));
     expect(patrick, isNotEmpty);
     expect(patrick.first.paragraphs.map((p) => p.text).join('\n'), contains('SIL OPEN FONT LICENSE'));
+  });
+
+  testWidgets('na dole ustawień jest wersja gry z pubspec.yaml', (tester) async {
+    final version = RegExp(r'^version: (.+)\+', multiLine: true).firstMatch(File('pubspec.yaml').readAsStringSync())!.group(1);
+    await tester.pumpWidget(const PaperSquareFightersApp());
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Version $version'), 100, scrollable: find.byType(Scrollable).first);
+    expect(tester.getTopLeft(find.text('Version $version')).dy,
+        greaterThan(tester.getBottomLeft(find.text('Delete account')).dy));
   });
 
   // Rozmiary i skale z review #56: na niskim ekranie z dużym tekstem „OK” wychodziło poza ekran.
