@@ -1,6 +1,6 @@
 # ADR 0015: Turniej pucharowy w grupie
 
-- **Status:** przyjęty
+- **Status:** przyjęty, uzupełniony przez [ADR 0034](0034-dodatkowe-miejsca-w-grupie.md) (do 10 graczy także w większej grupie)
 - **Data:** 2026-12-22
 - **Issue:** #84
 

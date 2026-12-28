@@ -11,7 +11,7 @@
 | Baza | PostgreSQL (lub CockroachDB) na VPS, w prywatnej sieci Dockera | Wymagana przez Nakamę; zasady bezpieczeństwa: [ADR 0002](adr/0002-bezpieczenstwo-postgres-i-sekretow.md); nocne kopie poza VPS: [ADR 0030](adr/0030-kopie-zapasowe.md) |
 | Hosting | VPS Hostinger (KVM) z Docker Compose: Nakama, PostgreSQL, Caddy (HTTPS); później Heroic Cloud | Tanio na starcie, dane w UE, prosta migracja; [ADR 0001](adr/0001-hosting-hostinger-vps.md), [deploy](../deploy/README.md), alarmy o awarii: [ADR 0032](adr/0032-alarmy-serwera.md). Klient łączy się z adresem spoza sieci lokalnej tylko po TLS na porcie 443 (`client/lib/net/server_endpoint.dart`) |
 | Reklamy | Google AdMob, później mediacja AppLovin MAX | Banery w czterech miejscach na Androidzie, w debug testowe: [ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md). Najpierw zgoda gracza: [ADR 0018](adr/0018-zgoda-na-reklamy.md); patrz też [monetyzacja](03-monetyzacja.md) |
-| Zakupy | `in_app_purchase` + walidacja paragonów w Nakamie; uprawnienia zapisuje tylko serwer | Nakama ma wbudowaną walidację Apple/Google; [ADR 0004](adr/0004-platnosci-sklepy-i-reklamy-ssv.md) |
+| Zakupy | `in_app_purchase` + walidacja paragonów w Nakamie; uprawnienia zapisuje tylko serwer | Nakama ma wbudowaną walidację Apple/Google; [ADR 0004](adr/0004-platnosci-sklepy-i-reklamy-ssv.md). Pierwszy będzie „Bez reklam” ([ADR 0033](adr/0033-zakup-bez-reklam.md)) |
 | Aktualizacje | Google Play In-App Updates (`in_app_update`), tylko release na Androidzie | Gra wymaga najnowszej wersji ze ścieżki gracza w sklepie; serwer nie sprawdza wersji: [ADR 0021](adr/0021-wymuszona-aktualizacja.md) |
 | Raporty awarii | Firebase Crashlytics, za zgodą gracza, tylko release na Androidzie | Darmowe, łapie też błędy Darta: [ADR 0027](adr/0027-raporty-awarii-i-statystyki.md) |
 | Statystyki | Własny serwer: dni aktywności i dzienne sumy (w planie) | Serwer i tak prowadzi mecze, bez kolejnego SDK śledzącego: [ADR 0027](adr/0027-raporty-awarii-i-statystyki.md) |
@@ -119,7 +119,7 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 
 ## Grupy, znajomi i wyzwania
 
-- **Grupy** ([ADR 0014](adr/0014-grupy-graczy.md)): gracz zakłada grupę albo wchodzi kodem; do 10 członków, do 5 grup na gracza. Grupa pokazuje tylko graczy i wyniki, bez czatu. RPC (tożsamość z sesji, grupa widoczna tylko dla członków):
+- **Grupy** ([ADR 0014](adr/0014-grupy-graczy.md)): gracz zakłada grupę albo wchodzi kodem; do 10 członków (w planie dodatkowe miejsca, [ADR 0034](adr/0034-dodatkowe-miejsca-w-grupie.md)), do 5 grup na gracza. Grupa pokazuje tylko graczy i wyniki, bez czatu. RPC (tożsamość z sesji, grupa widoczna tylko dla członków):
   - `list_groups` → `{groups: [{id, name, members, owner}]}`.
   - `get_group` `{id}`, `create_group` `{name}`, `join_group` `{code}`, `update_group` `{id, name | newCode | kick}` (tylko właściciel) → `{id, name, code, owner, members: [{userId, nick}], ranking, tournaments}`.
   - `leave_group` `{id}`, `delete_group` `{id}` (tylko właściciel) → `{}`.

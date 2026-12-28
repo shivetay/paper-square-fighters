@@ -13,7 +13,8 @@ Jeden wyjątek z górną granicą: energia ([ADR 0017](adr/0017-energia.md)). Do
 | Kosmetyki (IAP) | Główne źródło przychodu od zaangażowanych graczy | 1 |
 | Reklamy nagradzane (opt-in) | Przychód od większości, która nic nie kupi | 1 |
 | Energia (reklama nagradzana albo IAP) | Więcej szybkich meczów po zużyciu 25; [ADR 0017](adr/0017-energia.md) | 2 |
-| „Bez reklam” (IAP) | Prosty zakup dla osób, które nie lubią reklam | 2 |
+| „Bez reklam” (IAP) | Pierwszy zakup w grze, dla osób, które nie lubią reklam; [ADR 0033](adr/0033-zakup-bez-reklam.md) | 1 |
+| Miejsca w grupie (IAP albo reklama nagradzana) | Większa grupa na stałe albo na 24 godziny; [ADR 0034](adr/0034-dodatkowe-miejsca-w-grupie.md) | 2 |
 | Karnet sezonowy | Dopiero przy stabilnej bazie graczy. Zależy od sezonów, których ranking nie ma ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)); wymaga nowej decyzji | Później |
 | Banery | Tylko menu, profil, szukanie rywala i kartka wyniku ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)); w meczu **nie** | 3 |
 
@@ -56,6 +57,7 @@ Uwagi projektowe:
 | Pakiet narzędzi (5 narzędzi) | 14,99 zł | 3,99 |
 | Pakiet awatarów / stempli | 7,99 zł | 1,99 |
 | Bez reklam (usuwa banery; nagradzane zostają jako opcja) | 14,99 zł | 3,99 |
+| 6 miejsc w grupie na stałe, bez limitu zakupów | 4,99 zł | do ustalenia |
 | Pakiet startowy (edytor + 2 narzędzia + bez reklam), oferta raz | 19,99 zł | 4,99 |
 | Karnet sezonowy (etap późniejszy) | 19,99 zł | 4,99 |
 
@@ -75,6 +77,7 @@ Miejsca:
 2. **Przymierz przed zakupem:** obejrzyj reklamę, używaj płatnego narzędzia przez 3 mecze. Dobrze napędza sprzedaż.
 3. **Podwójne Kredki po meczu** (jeśli wprowadzimy walutę).
 4. **Energia:** 2 za reklamę, do 5 reklam dziennie ([ADR 0017](adr/0017-energia.md)).
+5. **Miejsca w grupie:** 2 na 24 godziny za reklamę, bez limitu reklam ([ADR 0034](adr/0034-dodatkowe-miejsca-w-grupie.md)).
 
 Nigdy: reklama za coś, co wpływa na wynik meczu albo wprost na punkty rankingu (np. „ochrona przed spadkiem rankingu”).
 
@@ -98,15 +101,15 @@ Nagrodę przyznaje serwer: Google wywołuje endpoint Nakamy (SSV), a serwer spra
 
 - Gry tego typu zarabiają głównie skalą. Przy małej bazie graczy przychód z reklam to zwykle kilka groszy dziennie na aktywnego gracza.
 - Kosmetyki kupuje typowo 1–3% graczy, ale dają większość przychodu w grach z rywalizacją.
-- Najważniejszy wskaźnik na etapie testów to **retencja D1 i D7**, nie przychód. Monetyzację włączamy dopiero, gdy D1 > 35%.
+- Najważniejszy wskaźnik na etapie testów to **retencja D1 i D7**, nie przychód. Monetyzację włączamy dopiero, gdy D1 > 35%. Wyjątki: „Bez reklam” ([ADR 0033](adr/0033-zakup-bez-reklam.md)) i miejsca w grupie ([ADR 0034](adr/0034-dodatkowe-miejsca-w-grupie.md)).
 
 ## Kolejność wdrażania
 
 Cztery miejsca na reklamy bez nagród działają na Androidzie: w release prawdziwe, w debug testowe reklamy Google. Przed nimi gra zbiera zgodę ([ADR 0018](adr/0018-zgoda-na-reklamy.md)), a iOS czeka ([ADR 0016](adr/0016-reklamy-w-czterech-miejscach.md)).
 
-1. Prototyp i beta: zero monetyzacji, mierzymy zabawę i retencję.
-2. Wydanie miękkie (1–2 kraje): edytor kolorów, kilka narzędzi, reklama nagradzana „skrzynka dnia”.
-3. Pełne wydanie: sklep z kosmetykami, „Bez reklam”.
+1. Prototyp i beta: mierzymy zabawę i retencję; na teście zamkniętym sprawdzamy zakup „Bez reklam”.
+2. Wydanie miękkie (1–2 kraje): „Bez reklam”, miejsca w grupie, edytor kolorów, kilka narzędzi, reklama nagradzana „skrzynka dnia”.
+3. Pełne wydanie: sklep z kosmetykami.
 4. Po stabilizacji: karnet sezonowy (wymaga decyzji o sezonach, [ADR 0011](adr/0011-ranking-punktowy-roczny.md)), mediacja reklam.
 
 ## Źródła
