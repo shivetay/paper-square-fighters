@@ -11,6 +11,12 @@ const PACK_PLACES = 6;
 /** Lista członków i tabela pobierają do 100 osób. */
 const GROUP_PLACES_MAX = 100;
 
+/**
+ * Konto, na które Nakama zapisuje zakupy grup. Kupujący i każdy członek mogą usunąć swoje, a zwrot zakupu bez konta
+ * Nakama pomija. Logowanie własnym identyfikatorem jest zablokowane, a kropki nie ma w żadnym nicku.
+ */
+const PURCHASES_ACCOUNT = 'system.group_places';
+
 /** Właściciel: system, klucz: grupa. Skróty tokenów pakietów, bez kupujących; znika razem z grupą. */
 const PLACES_COLLECTION = 'group_places';
 
@@ -96,7 +102,7 @@ export function claimPlaces(
   if (early) return early;
   const bought = askGoogle(nk, logger, userId, PLACES_PRODUCT, token);
   if ('error' in bought) return bought;
-  storePurchase(nk, userId, PLACES_PRODUCT, hash, token, bought);
+  storePurchase(nk, nk.authenticateCustom(PURCHASES_ACCOUNT, PURCHASES_ACCOUNT).userId, PLACES_PRODUCT, hash, token, bought);
   // Wersje obu wierszy pilnują dwóch zgłoszeń naraz: tego samego tokenu i różnych tokenów przy ostatnim wolnym pakiecie.
   const refused = withRetries(() => {
     const purchase = readToken(nk, hash);
