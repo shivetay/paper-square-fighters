@@ -10,6 +10,22 @@ a podsekcję (Dodane, Zmienione, Naprawione, Usunięte) wybiera prefiks gałęzi
 
 ## [Nieopublikowane]
 
+## [1.0.1] - 2026-12-28
+
+### Dodane
+
+- Pokaż wersję gry na dole ustawień (#129)
+
+### Zmienione
+
+- Strona w Google Play pokazuje tryb Combo, opis wersji 1.0.0 (#126)
+- Budowa aplikacji nie kończy się brakiem miejsca (#125)
+
+### Naprawione
+
+- Mecz online nie zakłada konta drugi raz obok menu (#127)
+- Szukanie rywala nie zawiesza się po zerwaniu połączenia (#128)
+
 ## [1.0.0] - 2026-12-28
 
 ### Dodane

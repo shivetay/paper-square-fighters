@@ -1,7 +1,7 @@
 name: paper_square_fighters
 description: A 1v1 duel on graph paper. Tap on time and flood your opponent's base.
 publish_to: none
-version: 1.0.0+10000
+version: 1.0.1+10001
 environment:
   sdk: ">=3.5.0 <4.0.0"
 
