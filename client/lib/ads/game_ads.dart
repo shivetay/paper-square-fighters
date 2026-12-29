@@ -18,7 +18,7 @@ class GameAds extends ChangeNotifier {
   // (developers.google.com/admob/android/test-ads i /ios/test-ads), bo klikanie własnych reklam grozi blokadą konta.
   static bool get _android => defaultTargetPlatform == TargetPlatform.android;
   static String get _bannerId => switch (_android) {
-        true when kReleaseMode => 'ca-app-pub-2144729765788406/9597162998',
+        true when kReleaseMode => 'ca-app-pub-2144729765788406/7562873085',
         true => 'ca-app-pub-3940256099942544/6300978111',
         false => 'ca-app-pub-3940256099942544/2934735716',
       };

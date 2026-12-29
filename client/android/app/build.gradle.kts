@@ -68,7 +68,7 @@ android {
             manifestPlaceholders["appLabel"] = "PSF debug"
         }
         release {
-            manifestPlaceholders["adMobAppId"] = "ca-app-pub-2144729765788406~4667260783"
+            manifestPlaceholders["adMobAppId"] = "ca-app-pub-2144729765788406~1216956581"
             signingConfig = signingConfigs.getByName(if (hasUploadKey) "upload" else "debug")
         }
     }

@@ -56,6 +56,13 @@ Zastępuje punkty o buildzie debug i o release bez SDK oraz konsekwencje, które
 - Telefony testerów trzeba dodać w AdMob jako urządzenia testowe, bo każdy tag trafia na test wewnętrzny.
 - **iOS bez zmian:** reklamy tylko w debug.
 
+### Aktualizacja 2026-12-29: aplikacja AdMob połączona z Google Play
+
+- Release używa aplikacji AdMob `~1216956581` i jej jednostki banerowej `/7562873085`. Ta aplikacja jest połączona
+  z wpisem gry w Google Play, a poprzednia (`~4667260783`) nie jest i miała ograniczone wyświetlanie reklam.
+- Poprzedniej nie da się już połączyć, bo AdMob przypisuje wpis w sklepie tylko do jednej aplikacji. Zostaje w AdMob
+  razem ze swoim formularzem zgody, dopóki gracze mają wersję 1.0.1 lub starszą.
+
 ## Rozważane opcje
 
 - **Cztery stałe miejsca bez nagród** (wybrana): właściciel wie, gdzie i kiedy gracz widzi reklamę.
