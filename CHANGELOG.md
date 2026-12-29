@@ -10,6 +10,12 @@ a podsekcję (Dodane, Zmienione, Naprawione, Usunięte) wybiera prefiks gałęzi
 
 ## [Nieopublikowane]
 
+## [1.0.2] - 2026-12-29
+
+### Naprawione
+
+- Reklamy korzystają z aplikacji AdMob połączonej ze sklepem (#131)
+
 ## [1.0.1] - 2026-12-28
 
 ### Dodane
