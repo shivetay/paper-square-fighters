@@ -10,6 +10,16 @@ a podsekcję (Dodane, Zmienione, Naprawione, Usunięte) wybiera prefiks gałęzi
 
 ## [Nieopublikowane]
 
+## [1.1.0] - 2026-12-30
+
+### Dodane
+
+- Wyzwij znajomego przez link i zagraj 1 na 1 (#23) (#134)
+
+### Zmienione
+
+- Linki do wyzwań otwierają stronę z kodem (#23) (#133)
+
 ## [1.0.2] - 2026-12-29
 
 ### Naprawione
