@@ -29,7 +29,7 @@
 
 - Grupy graczy ([ADR 0014](adr/0014-grupy-graczy.md)): zakładanie, wejście kodem i członkowie (#79, zrobione), ranking grupy (#81, zrobione), turniej w grupie (#84, zrobione, [ADR 0015](adr/0015-turniej-w-grupie.md)), wyzwania w grupie (#80).
 - Lista znajomych, zaproszenia po nicku i dodawanie do grup (#22, zrobione, [ADR 0026](adr/0026-znajomi.md)).
-- Wyzwanie przez link (#23, [ADR 0029](adr/0029-wyzwanie-przez-link.md)): pokój z kodem na 24 godziny, najpierw Android.
+- Wyzwanie przez link (#23, [ADR 0029](adr/0029-wyzwanie-przez-link.md)): pokój z kodem na 24 godziny, najpierw Android. Serwer, aplikacja i strona zrobione; zostało wdrożenie serwera i sprawdzenie linków w wersji z Google Play.
 - Push o wyzwaniu (#24).
 - Bilans z każdym znajomym.
 

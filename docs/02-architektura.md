@@ -40,7 +40,7 @@ Ocena precyzji w milisekundach nie może zależeć od pingu, więc:
 3. **Tap ze znacznikiem czasu.** Klient wysyła `TAP {momentId, at}`, gdzie `at` to czas tapu w zegarze serwera (z dokładnością do ramki ekranu, mierzony w `onTapDown`).
 4. **Okno odbioru.** Serwer czeka na tapy do `perfectAt + 200 ms + 250 ms` (margines na transport), potem rozstrzyga i rozsyła `MOMENT_RESULT` (opcode 8).
 5. **Weryfikacja wiarygodności.** Serwer odrzuca `at`, które jest w przyszłości względem czasu odbioru (tolerancja 25 ms na błąd synchronizacji) albo starsze niż czas odbioru minus zmierzony RTT minus 150 ms. Taki tap liczy się jako PUDŁO. RTT mierzy serwer pingiem co sekundę (`PING` → `PONG`), mediana z 5 ostatnich próbek, najwyżej 300 ms. Tap liczy się tylko dla ogłoszonego, jeszcze nierozstrzygniętego Momentu. Od jednego gracza serwer przyjmuje najwyżej 8 wiadomości na sekundę po 128 bajtów (TAP w trybie Szał ma osobny limit 12/s, [ADR 0009](adr/0009-tryb-szal-ciagle-tapowanie.md)). Reguły: `server/src/tap.ts`.
-6. **Kto wchodzi do meczu.** Mecz z matchmakera wpuszcza tylko sparowanych graczy, a mecz z botem tylko swojego twórcę. Wyzwanie z linku ma wpuszczać tylko dwóch graczy z pokoju ([ADR 0029](adr/0029-wyzwanie-przez-link.md)); obecne, nieużywane RPC `create_challenge` wpuszcza każdego, kto zna identyfikator, i zniknie.
+6. **Kto wchodzi do meczu.** Mecz z matchmakera wpuszcza tylko sparowanych graczy, a mecz z botem tylko swojego twórcę. Wyzwanie z linku wpuszcza tylko dwóch graczy z pokoju ([ADR 0029](adr/0029-wyzwanie-przez-link.md)). Mecz bez listy graczy nie wpuszcza nikogo.
 
 ### Opcodes
 
@@ -134,9 +134,13 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
   - `list_friends` → `{friends, received, sent}`, każde to `[{userId, nick, avatar}]`.
   - `update_friends` `{action: invite, nick}` albo `{action: accept | remove | block, userId}` → to samo co `list_friends`. Odmowa: `{error: invalid | not_found | self | already | limit | sent_limit | unavailable}`.
   - `add_group_friend` `{id, userId}` (każdy członek, tylko własny znajomy) → grupa jak `get_group`. Dodatkowe odmowy: `not_friend | friend_limit`.
-- **Wyzwanie przez link** ([ADR 0029](adr/0029-wyzwanie-przez-link.md), #23, jeszcze niezrobione): link `https://paperfighters.com/c/<kod>` prowadzi do pokoju ważnego 24 godziny. Otwiera aplikację (App Links, iOS później) albo stronę z kodem i linkiem do sklepu, jeśli gry nie ma.
+- **Wyzwanie przez link** ([ADR 0029](adr/0029-wyzwanie-przez-link.md), #23; otwieranie gry z linku do sprawdzenia w wersji z Google Play): link `https://paperfighters.com/c/<kod>` prowadzi do pokoju ważnego 24 godziny. Otwiera aplikację (App Links, iOS później) albo stronę z kodem i linkiem do sklepu, jeśli gry nie ma.
   - Ekran pokoju odpytuje serwer co 2 s, a obecność wygasa po 5 s. Serwer tworzy mecz dopiero, gdy obaj gracze są w pokoju; tak samo działa rewanż.
-  - Limit: jeden aktywny pokój i 10 nowych na godzinę na gracza. Nowe RPC pokoju zastąpią `create_challenge`, które dziś jest nieużywane.
+  - Limit: jeden aktywny pokój i 10 nowych na godzinę na gracza.
+  - RPC: `create_room {mode}` (nowy pokój, stary kod przestaje działać), `get_room` (własny pokój dla menu, bez obecności) i `enter_room {code, done?, look?}` (odpytanie co 2 s, ustawia obecność na 5 s). `done` to mecz, który gracz ma za sobą: serwer oddaje bieżący, dopóki gracz go tak nie zgłosi, a rewanż tworzy, gdy zgłosili go obaj obecni i poprzedni mecz się skończył. `look` podgląda pokój bez obecności, na czas karteczek samouczka.
+  - Zły, wygasły i zastąpiony kod oraz blokada między graczami dają tę samą odpowiedź `not_found`.
+  - Stan w storage bez dostępu dla klienta: jeden pokój i jeden kod na autora, zapis z wersją. Usunięcie konta autora kasuje oba.
+  - Mecz z pokoju znika po 15 s, gdy ktoś nie wszedł, a czekający wraca do pokoju.
 - Powiadomienie push do znajomego (Nakama notifications + FCM/APNs).
 - Bilans z każdym znajomym (np. „Ty 12 : 9 Marek”) zapisywany w storage Nakamy.
 
@@ -153,7 +157,7 @@ Tablica punktów, nie rating ([ADR 0011](adr/0011-ranking-punktowy-roczny.md)).
 - Google ([ADR 0013](adr/0013-powiazanie-konta-z-google.md)): `link_google` `{token}` → profil albo `{error: unavailable | token | in_use | already_linked, nick?}`; `switch_to_google` `{token}` przenosi urządzenie na zapisany profil i usuwa dotychczasowy. Serwer zapisuje tylko identyfikator konta Google.
 - `get_nicks` `{ids}` → `{<userId>: nick}`, do 100 graczy. Wbudowane listy graczy i znajomych są zamknięte, bo oddają identyfikator konta Google.
 - Wbudowane `UpdateAccount`, `DeleteAccount` i logowanie inne niż kontem urządzenia serwer odrzuca.
-- `delete_account` kasuje konto, storage gracza, rekordy tablic i historię par oraz wychodzi z grup (z punktami i drabinkami turniejów). Nowe dane gracza trzeba tam dopisać.
+- `delete_account` kasuje konto, storage gracza, rekordy tablic i historię par oraz wychodzi z grup (z punktami i drabinkami turniejów) i zamyka pokój wyzwania. Nowe dane gracza trzeba tam dopisać.
 
 ## Struktura repo
 
@@ -174,6 +178,8 @@ server/
   src/combo.ts           zasady trybu Combo: seria PERFECT, mnożnik, plansza A3 ([ADR 0019](adr/0019-tryb-combo.md))
   src/energy.ts          energia: odnawianie, opłata za mecz
   src/groups.ts          grupy graczy: kod, członkowie, właściciel
+  src/room.ts            wyzwanie przez link: pokój, para, rewanż
+  src/codes.ts           kody grup i pokoi
   src/friends.ts         znajomi: zaproszenia, przyjęcie, blokada
   src/group_ranking.ts   punkty i tabela grupy
   src/tournament.ts      turniej w grupie: poczekalnia, drabinka, awans
