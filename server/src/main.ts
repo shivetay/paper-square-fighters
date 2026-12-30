@@ -29,6 +29,7 @@ import {
 } from './profile';
 import { onGooglePurchaseNotification, rpcClaimPurchase, rpcGetPurchases } from './purchases';
 import { createLeaderboards, Mode, parseMode } from './ranking';
+import { rpcCreateRoom, rpcEnterRoom, rpcGetRoom } from './room';
 import { DUEL_MATCH } from './tournament';
 import {
   matchInit,
@@ -71,11 +72,6 @@ function onMatchmakerMatched(
   // Do meczu wejdą tylko sparowani gracze.
   const players = JSON.stringify(entries.map((e) => e.presence.userId));
   return n.matchCreate(DUEL_MATCH, { private: 'false', mode, players });
-}
-
-// Wyzwanie znajomego: prywatny mecz, klient dostaje matchId do linku.
-function rpcCreateChallenge(_c: nkruntime.Context, _l: nkruntime.Logger, n: nkruntime.Nakama, payload: string): string {
-  return JSON.stringify({ matchId: n.matchCreate(DUEL_MATCH, { private: 'true', mode: readMode(payload) }) });
 }
 
 // Mecz z botem na serwerze (trening albo brak przeciwnika w kolejce). Nie wpływa na ranking.
@@ -123,7 +119,9 @@ function InitModule(
   // Kolejka drużynowa prowadzi do tych samych meczów, a omijałaby sprawdzenie energii (ADR 0017).
   initializer.registerRtBefore('PartyMatchmakerAdd', rejectRequest);
   initializer.registerRpc('get_energy', rpcGetEnergy);
-  initializer.registerRpc('create_challenge', rpcCreateChallenge);
+  initializer.registerRpc('create_room', rpcCreateRoom);
+  initializer.registerRpc('get_room', rpcGetRoom);
+  initializer.registerRpc('enter_room', rpcEnterRoom);
   initializer.registerRpc('create_bot_match', rpcCreateBotMatch);
   initializer.registerRpc('get_profile', rpcGetProfile);
   initializer.registerRpc('update_profile', rpcUpdateProfile);

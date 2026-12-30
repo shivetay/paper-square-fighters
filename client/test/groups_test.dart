@@ -18,6 +18,7 @@ import 'package:paper_square_fighters/ui/group_notes.dart';
 import 'fake_cosmetics.dart';
 import 'fake_friends.dart';
 import 'fake_purchases.dart';
+import 'fake_rooms.dart';
 
 /// Tabela w kolejności z serwera: podani w [points], potem reszta z zerem.
 List<GroupScore> scores(List<String> members, Map<String, int> points) => [
@@ -448,6 +449,7 @@ void main() {
                   FakeCosmetics(fail: true),
                   FakeFriends(list: Friends(received: [friend('ala'), friend('ola')])),
                 FakePurchases(available: false),
+                FakeRooms(),
                 ))));
     await tester.pumpAndSettle();
     expect(find.text('Groups · 2 new'), findsOneWidget);

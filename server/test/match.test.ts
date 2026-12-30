@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LOBBY_TIMEOUT_S, matchInit, matchJoin, matchLeave, matchLoop, OP, READY_S, TICK_RATE, TOURNAMENT_JOIN_S } from '../src/match';
+import { LOBBY_TIMEOUT_S, matchInit, matchJoin, matchJoinAttempt, matchLeave, matchLoop, OP, READY_S, ROOM_JOIN_S, TICK_RATE, TOURNAMENT_JOIN_S } from '../src/match';
 
 // Atrapy Nakamy: dyspozytor zapisuje rozesłane wiadomości, nk tylko dekoduje bajty.
 interface Sent {
@@ -787,6 +787,54 @@ function fight(mode = 'moment', params: { [k: string]: string } = {}, players = 
   assert.equal(m.phases().at(-1), 'fight');
   return m;
 }
+
+const room = { private: 'true', mode: 'moment', room: 'true', players: JSON.stringify(['a', 'b']) };
+
+test('do meczu wejdą tylko wskazani gracze; bez listy nikt', () => {
+  const accepts = (params: { [k: string]: string }, p: nkruntime.Presence) =>
+    matchJoinAttempt(ctx, log, nk, {} as nkruntime.MatchDispatcher, 1, matchInit(ctx, log, nk, params).state, p).accept;
+  assert.deepEqual([A, B, pres('c')].map((p) => accepts(room, p)), [true, true, false]);
+  for (const players of [undefined, '[]', '{', '5']) {
+    assert.equal(accepts({ private: 'true', mode: 'moment', ...(players ? { players } : {}) }, A), false, String(players));
+  }
+});
+
+test('mecz z pokoju: startuje od odliczania i nie daje punktów ani nie kosztuje energii', () => {
+  const m = setup(room);
+  m.join(A);
+  assert.deepEqual(m.phases(), []);
+  m.join(B);
+  assert.deepEqual(m.phases(), ['countdown']);
+  assert.equal(JSON.parse(matchInit(ctx, log, nk, room).label).kind, m.state.kind);
+  assert.notEqual(m.state.kind, 'ranked');
+  assert.notEqual(m.state.kind, 'group');
+});
+
+test('mecz z pokoju: drugi gracz nie wszedł na czas albo nie wszedł nikt, więc mecz znika', () => {
+  for (const players of [[A], []]) {
+    const m = setup(room);
+    if (players.length) m.join(...players);
+    m.run(ROOM_JOIN_S - 1);
+    assert.equal(m.ended, false);
+    m.run(1);
+    assert.equal(m.ended, true);
+    assert.deepEqual(m.phases(), ['dropped']);
+    assert.deepEqual(m.lastPhase().requeue, []);
+    assert.equal(m.sent.some((s) => s.op === OP.RESULT), false);
+  }
+});
+
+test('mecz z pokoju: celowe wyjście z poczekalni kasuje go od razu, zerwane połączenie nie', () => {
+  const m = setup(room);
+  m.join(A);
+  m.leave(A);
+  m.run(3);
+  assert.equal(m.ended, false);
+  m.join(A);
+  m.leave({ ...A, reason: 3 } as unknown as nkruntime.Presence);
+  m.loop();
+  assert.equal(m.ended, true);
+});
 
 test('powrót: 10 s ciszy bez matchLeave to walkower, krótsza cisza nie', () => {
   const m = fight();

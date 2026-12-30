@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../net/nakama_service.dart' show GameMode;
 
-enum CrashScreen { menu, training, online, tournament, groups, group, ranking, hallOfFame, profile, shop, themePreview, settings }
+enum CrashScreen { menu, training, online, room, tournament, groups, group, ranking, hallOfFame, profile, shop, themePreview, settings }
 
 /// Ustawienia trasy, które mówią, jaki to ekran. Bez nazwy trasy, bo w przeglądarce zmieniałaby adres strony.
 class CrashPlace extends RouteSettings {
@@ -14,6 +14,8 @@ class CrashPlace extends RouteSettings {
 
   /// Tryb trwającego meczu; null = ekran bez meczu.
   final GameMode? mode;
+
+  bool get inMatch => screen == CrashScreen.training || screen == CrashScreen.online;
 }
 
 /// Pilnuje, który ekran jest na wierzchu. Kartki i okna bez [CrashPlace] należą do ekranu pod nimi.

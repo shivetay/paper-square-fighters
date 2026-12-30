@@ -1,10 +1,11 @@
-// Kartki ekranów grup: pytanie o nazwę albo kod, potwierdzenie i opis odmowy serwera.
+// Kartki ekranów grup i pokoju: pytanie o nazwę albo kod, potwierdzenie i opis odmowy serwera.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../net/friends.dart';
 import '../net/groups.dart';
+import '../net/rooms.dart';
 import '../net/tournament.dart' show tournamentMinPlayers;
 import 'friend_notes.dart';
 import 'notebook.dart';
@@ -83,6 +84,8 @@ Future<T?> askAndSend<T>(
       return await send(text);
     } on GroupRefused catch (e) {
       error = e.error == GroupError.invalid && invalid != null ? invalid : groupErrorText(e.error);
+    } on RoomRefused {
+      error = invalid;
     } on FriendRefused catch (e) {
       error = friendErrorText(e.error);
     } catch (e) {

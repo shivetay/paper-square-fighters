@@ -25,6 +25,8 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/profile.ts` | **Profil** (ADR 0012): zasady nicku, awatar, usuwanie konta, hooki logowania |
 | `server/src/groups.ts` | **Grupy** (ADR 0014): nazwa, kod, członkowie, następca właściciela, RPC |
 | `server/src/friends.ts` | **Znajomi** (ADR 0026): zaproszenia po nicku, przyjęcie, odmowa, blokada, limity, RPC |
+| `server/src/room.ts` | **Wyzwanie przez link** (ADR 0029): pokój na 24 godziny, obecność, para, mecz i rewanż, limit nowych pokoi, RPC |
+| `server/src/codes.ts` | Kody grup i pokoi: losowanie i sprawdzanie tekstu od gracza |
 | `server/src/group_ranking.ts` | **Ranking grupy** (ADR 0014): punkty z meczów w grupie, limit pary, tabela, kasowanie po wyjściu |
 | `server/src/tournament.ts` | **Turniej w grupie** (ADR 0015): poczekalnia, drabinka, remisy, nieobecni, awans, sprzątanie po graczu |
 | `server/src/energy.ts` | **Energia** (ADR 0017): odnawianie, opłata za szybki mecz, sprawdzenie przy wejściu do kolejki |
@@ -34,7 +36,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `server/src/google_purchases.ts` | Wspólna część zakupów: pytanie do Google, limit prób, wiersz zakupu w storage |
 | `server/src/cosmetics.ts` | **Kosmetyki** (ADR 0022, 0023, 0025): lista awatarów, emotek, kartek, stylów rysowania i motywów (`PAID_THEMES`), zawartość pakietów (`STYLE_PACKS`, ADR 0036), posiadanie, wybór gracza |
 | `server/src/google.ts` | Powiązanie konta z Google i przejście na zapisany profil (ADR 0013) |
-| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_challenge`, `create_bot_match`, `get_hall_of_fame`, `get_profile`, `update_profile`, `delete_account`, RPC grup), leaderboardów `moment_points`, `frenzy_points` i `combo_points` (zapis tylko serwer, reset co rok) |
+| `server/src/main.ts` | Rejestracja meczu, matchmakera, RPC (`create_bot_match`, RPC pokoju, `get_hall_of_fame`, `get_profile`, `update_profile`, `delete_account`, RPC grup), leaderboardów `moment_points`, `frenzy_points` i `combo_points` (zapis tylko serwer, reset co rok) |
 | `server/test/` | Testy zasad (`node:test`) |
 | `server/run-local.ps1` | Lokalny serwer bez Dockera: przenośny PostgreSQL i Nakama w `.local/` |
 | `docker-compose.yml` | To samo w Dockerze |
@@ -65,6 +67,8 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/net/groups.dart`, `friends.dart` | RPC grup i znajomych |
 | `client/lib/groups_screen.dart`, `group_screen.dart` | Lista grup ze znajomymi i ekran grupy; kartki z pytaniami w `ui/group_notes.dart` i `ui/friend_notes.dart` |
 | `client/lib/tournament_screen.dart`, `net/tournament.dart` | Turniej: poczekalnia, drabinka odświeżana co 2 s, samo wejście do swojego meczu; rysunek drabinki w `ui/bracket.dart` |
+| `client/lib/room_screen.dart`, `net/rooms.dart` | Wyzwanie ([ADR 0029](docs/adr/0029-wyzwanie-przez-link.md)): wysłanie linku, wejście kodem, pokój odpytywany co 2 s, samo wejście do meczu i rewanż |
+| `client/lib/room_links.dart` | Linki `/c/<kod>` odebrane przez Fluttera; czekają na koniec meczu. Intent-filter tylko w `android/app/src/release/` |
 | `client/lib/online_screen.dart` | Ekran meczu online (stan tylko z serwera) |
 | `client/lib/training_screen.dart` | Trening offline z botem w telefonie |
 | `client/lib/frenzy_training_screen.dart` | Trening offline w trybie Szał |
@@ -72,6 +76,7 @@ Krótki przewodnik po kodzie Paper Square Fighters. Zasady pracy (serwer jako ź
 | `client/lib/ui/board_view.dart` | Plansza (obrócona tak, by własna baza była na dole) |
 | `client/lib/ui/tap_button.dart` | Okrąg Momentu (przycisk TAP) |
 | `client/tool/online_smoke.dart` | Dwóch klientów bez ekranu gra przez serwer |
+| `client/tool/room_smoke.dart` | Pokój wyzwania na żywym serwerze: para, brak rywala, rewanż, blokada, limit, usunięcie konta |
 | `client/tool/profile_smoke.dart` | Profil na żywym serwerze: nick, próby ominięcia RPC, usunięcie konta |
 | `client/tool/friends_smoke.dart` | Znajomi na żywym serwerze: zaproszenia, blokada, limity przy żądaniach naraz, dodanie do grupy, próby ominięcia RPC |
 | `client/tool/groups_smoke.dart` | Grupy na żywym serwerze: role, limity przy równoległych wejściach, próby ominięcia RPC |

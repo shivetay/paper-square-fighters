@@ -85,8 +85,8 @@ class _SocketLost implements Exception {
 }
 
 /// Serwer nie wpuścił do meczu: już przepadł albo jest dla innych graczy.
-class _JoinRefused implements Exception {
-  const _JoinRefused();
+class JoinRefused implements Exception {
+  const JoinRefused();
 }
 
 class NakamaService {
@@ -269,7 +269,7 @@ class NakamaService {
           if (rival == null && !waited.isCompleted) rival = await _queue(mode, waited.future);
           await _join(rival ?? await createBotMatch('normal', mode: mode));
           return rival == null;
-        } on _JoinRefused {
+        } on JoinRefused {
           if (rival == null) rethrow;
           rival = null; // przepadł w czasie przerwy
         } on _SocketLost {
@@ -328,7 +328,7 @@ class NakamaService {
     return (jsonDecode(res.payload) as Map<String, dynamic>)['matchId'] as String;
   }
 
-  /// Wejście do istniejącego meczu po identyfikatorze (wyzwanie z linku). Serwer może odmówić.
+  /// Wejście do istniejącego meczu po identyfikatorze (turniej, pokój wyzwania). Rzuca [JoinRefused], gdy serwer odmówi.
   Future<void> joinExisting(String id) => _join(id);
 
   Future<void> _join(String id) async {
@@ -338,7 +338,7 @@ class NakamaService {
     try {
       // Biblioteka nie zgłasza błędu, gdy serwer odmówi wejścia: zwraca wtedy pusty mecz.
       final match = await _request((socket) => socket.joinMatch(id));
-      if (match.matchId.isEmpty) throw const _JoinRefused();
+      if (match.matchId.isEmpty) throw const JoinRefused();
     } catch (_) {
       matchId = null;
       rethrow;

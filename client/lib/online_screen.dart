@@ -19,6 +19,7 @@ import 'net/device_id.dart';
 import 'net/energy.dart';
 import 'net/nakama_service.dart';
 import 'net/ranking.dart';
+import 'room_links.dart';
 import 'ui/avatars.dart';
 import 'ui/board_paper.dart';
 import 'ui/board_view.dart';
@@ -33,7 +34,7 @@ import 'ui/tap_button.dart';
 
 /// Szybki mecz: kolejka, a bez przeciwnika mecz z botem na serwerze.
 class OnlineScreen extends StatefulWidget {
-  const OnlineScreen({super.key, required this.host, this.avatar = 0, this.mode = GameMode.moment, this.tournamentMatch, this.net});
+  const OnlineScreen({super.key, required this.host, this.avatar = 0, this.mode = GameMode.moment, this.tournamentMatch, this.roomMatch, this.net});
 
   final String host;
 
@@ -42,6 +43,10 @@ class OnlineScreen extends StatefulWidget {
 
   /// Mecz z drabinki turnieju (ADR 0015); null = szybki mecz z kolejki.
   final String? tournamentMatch;
+
+  /// Mecz z pokoju wyzwania (ADR 0029). Ekran zwraca [AfterMatch.next], gdy gracz wraca do pokoju: po rewanż albo po
+  /// meczu, który nie doszedł do skutku. Bez wartości, gdy sam wyszedł.
+  final String? roomMatch;
 
   /// Awatar gracza wybrany w menu.
   final int avatar;
@@ -115,20 +120,31 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
   void initState() {
     super.initState();
     _ticker.start();
+    roomLinks.addListener(_onRoomLink);
     _start();
   }
+
+  /// Link do pokoju przerywa szukanie rywala, a trwający mecz go zatrzymuje do końca.
+  void _onRoomLink() {
+    if (_joined == null && phase == 'lobby' && roomLinks.pending != null) Navigator.pop(context);
+  }
+
+  void _backToRoom() => Navigator.pop(context, widget.roomMatch == null ? null : AfterMatch.next);
+
+  /// Mecz, do którego ekran wchodzi wprost; null = szukanie rywala.
+  String? get _joined => widget.tournamentMatch ?? widget.roomMatch;
 
   Future<void> _start() async {
     try {
       await net.connect();
       _sub = net.messages.listen(_onMessage);
       _linkSub = net.links.listen(_onLink);
-      final tournamentMatch = widget.tournamentMatch;
-      if (tournamentMatch == null) {
+      final joined = _joined;
+      if (joined == null) {
         await _search('10 s, then a bot match');
       } else {
         setState(() => status = 'They have 15 s to join');
-        await net.joinExisting(tournamentMatch);
+        await net.joinExisting(joined);
       }
     } on QueueRefused {
       await _onNoEnergy();
@@ -138,9 +154,11 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       if (!mounted) return;
       // Spóźniony do meczu turnieju: drabinka pokaże, co dalej, i zgłosi brak sieci.
       if (widget.tournamentMatch != null) return Navigator.pop(context);
+      // Mecz z pokoju już przepadł: pokój poczeka na następny.
+      if (widget.roomMatch != null && e is JoinRefused) return _backToRoom();
       setState(() => status = '');
       await showNote(context, title: 'No connection', message: 'Could not connect to the server. Try again in a moment.');
-      if (mounted) Navigator.pop(context); // bez serwera nie ma meczu: wracamy do menu
+      if (mounted) Navigator.pop(context, widget.roomMatch == null ? null : AfterMatch.retry); // bez serwera nie ma meczu: wracamy do menu
     }
   }
 
@@ -171,8 +189,9 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       readyIds = {};
       _readySent = false;
     });
-    if (widget.tournamentMatch != null) {
-      Navigator.pop(context); // rywal nie wszedł: drabinka pokaże awans
+    // Rywal nie wszedł: drabinka pokaże awans, a pokój znów na niego poczeka. Link do pokoju kończy szukanie.
+    if (_joined != null || roomLinks.pending != null) {
+      _backToRoom();
       return;
     }
     if (requeue.contains(net.userId)) {
@@ -217,7 +236,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
     }
     await showNote(context, title: 'Connection lost', message: 'The match ended without you.');
     _resultCard?.cancel();
-    if (mounted) Navigator.pop(context);
+    if (mounted) _backToRoom();
   }
 
   void _onMessage(MatchMessage m) {
@@ -350,11 +369,14 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
       rivalAvatar: _rivalAvatar(44),
       points: points,
       tournament: tournament,
+      nextLabel: widget.roomMatch == null ? 'Next match' : 'Rematch',
     );
     _resultCard?.cancel();
     if (!mounted) return;
-    if (choice == AfterMatch.next) {
-      // „Następny mecz” online: nowe wyszukiwanie w kolejce. Rewanż z tym samym rywalem to etap 2.
+    if (widget.roomMatch != null) {
+      Navigator.pop(context, choice);
+    } else if (choice == AfterMatch.next && roomLinks.pending == null) {
+      // „Następny mecz” online: nowe wyszukiwanie w kolejce.
       Navigator.pushReplacement(
           context,
           MaterialPageRoute<void>(
@@ -417,6 +439,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
 
   @override
   void dispose() {
+    roomLinks.removeListener(_onRoomLink);
     _batchTimer?.cancel();
     _ticker.dispose();
     _resultCard?.cancel();
@@ -515,7 +538,7 @@ class _OnlineScreenState extends State<OnlineScreen> with SingleTickerProviderSt
             Positioned.fill(
               child: SearchCard(
                 timeMs: DateTime.now().millisecondsSinceEpoch,
-                title: widget.tournamentMatch == null ? 'Looking for an opponent…' : 'Waiting for your opponent…',
+                title: _joined == null ? 'Looking for an opponent…' : 'Waiting for your opponent…',
                 status: link ?? status,
                 onCancel: () => Navigator.pop(context),
                 footer: const AdBanner(), // nigdy na karcie gotowości ani w meczu (ADR 0016)

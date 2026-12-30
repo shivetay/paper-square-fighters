@@ -41,6 +41,7 @@ const COUNTDOWN_S = 3;
 export const READY_S = 5; // mecz z matchmakera: tyle czasu na „Gotowy!”
 export const LOBBY_TIMEOUT_S = 10; // sparowany gracz nie wszedł do meczu
 export const TOURNAMENT_JOIN_S = 15; // turniej: tyle czasu na wejście do meczu, potem awansuje ten, kto jest
+export const ROOM_JOIN_S = 15; // pokój wyzwania: potem mecz znika, a kto wszedł, wraca do pokoju (ADR 0029)
 const FIGHT_S = 30;
 const RETURN_S = 10; // tyle ciszy gracza kończy mecz walkowerem (ADR 0031)
 const AWAY_AFTER_S = 3; // po takiej ciszy rywal widzi, że gracz stracił połączenie
@@ -77,7 +78,7 @@ interface PlayerSlot {
   side: Owner;
   disconnectedAtTick: number | null;
   lastSeenTick: number; // ostatnia wiadomość z bieżącej sesji, nie wcześniej niż start odliczania
-  left: boolean; // sam wyszedł z rozpoczętego meczu
+  left: boolean; // sam wyszedł z rozpoczętego meczu albo z poczekalni pokoju
   away: boolean; // stan podany rywalowi w RIVAL
   ready: boolean; // potwierdził gotowość (tylko mecz z matchmakera)
   // Moment: czas tapu (ms zegara serwera) dla bieżącego Momentu
@@ -118,11 +119,12 @@ interface State {
   private: boolean;
   kind: MatchKind; // 'ranked' (matchmaker) daje punkty globalne, 'group' punkty grupy, reszta żadnych
   tournament: boolean; // mecz pary z drabinki turnieju: wynik wraca do turnieju grupy [groupId]
+  room: boolean; // mecz z pokoju wyzwania: poczekalnia ma limit czasu
   groupId: string; // grupa, w której toczy się mecz; pusta = żadna
   botSigmaMs: number | null; // mecz z botem w Momencie i Combo: odchylenie tapu bota w ms
   botTapsPerS: number | null; // mecz z botem w Szale: tempo bota
   openMomentId: number | null; // ogłoszony, jeszcze nierozstrzygnięty Moment: tylko dla niego tap się liczy
-  allowed: string[]; // userId, które mogą dołączyć (matchmaker, twórca meczu z botem); pusta = każdy (wyzwanie)
+  allowed: string[]; // userId, które mogą dołączyć; pusta = nikt
   readyCheck: boolean; // mecz z matchmakera: przed odliczaniem obaj potwierdzają gotowość
 }
 
@@ -186,6 +188,7 @@ export function matchInit(_ctx: Ctx, _logger: Log, _nk: Nk, params: { [key: stri
     private: params?.private === 'true',
     kind: 'ranked',
     tournament: params?.tournament === 'true',
+    room: params?.room === 'true',
     groupId: params?.group ?? '',
     botSigmaMs: mode !== 'frenzy' && sigma > 0 ? sigma : null,
     botTapsPerS: mode === 'frenzy' && rate > 0 ? rate : null,
@@ -214,7 +217,7 @@ function parseAllowed(players: string | undefined): string[] {
 export function matchJoinAttempt(_ctx: Ctx, _logger: Log, _nk: Nk, _d: Disp, _tick: number, state: State, presence: Pres) {
   const known = state.players[presence.userId];
   if (known) return { state, accept: true }; // powrót po rozłączeniu
-  if (state.allowed.length && state.allowed.indexOf(presence.userId) < 0) {
+  if (state.allowed.indexOf(presence.userId) < 0) {
     return { state, accept: false, rejectMessage: 'mecz dla innych graczy' };
   }
   const full = Object.keys(state.players).length >= 2;
@@ -244,6 +247,8 @@ export function matchJoin(_ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number,
 /** Mecz trwa: od startu odliczania do wyniku. Przed odliczaniem rozłączenie unieważnia mecz (ADR 0006, 0015). */
 const started = (state: State) => ['countdown', 'fight', 'final', 'overtime'].indexOf(state.phase) >= 0;
 
+const roomLobby = (state: State) => state.room && state.phase === 'lobby';
+
 /** Slot gracza, o ile [p] to jego bieżąca sesja. */
 function currentSlot(state: State, p: Pres): PlayerSlot | null {
   const s = state.players[p.userId];
@@ -257,7 +262,7 @@ export function matchLeave(_ctx: Ctx, _logger: Log, _nk: Nk, _d: Disp, tick: num
     if (!slot) continue;
     slot.disconnectedAtTick = tick;
     // Number: Nakama podaje `reason` jako obiekt opakowujący liczbę, więc samo === nigdy nie pasuje.
-    if (Number(p.reason) === REASON_LEAVE && started(state)) slot.left = true;
+    if (Number(p.reason) === REASON_LEAVE && (started(state) || roomLobby(state))) slot.left = true;
   }
   return { state };
 }
@@ -286,6 +291,9 @@ export function matchLoop(ctx: Ctx, logger: Log, nk: Nk, d: Disp, tick: number, 
     reportPair(nk, logger, state.groupId, ctx.matchId ?? '', { winner, end: 'no_show', scores: null, gained: 0 }, now);
     return drop(d, tick, state, () => false);
   }
+
+  // Pokój: rywal nie wszedł na czas (albo nikt nie wszedł) lub zrezygnował. Kto czekał, wraca do pokoju.
+  if (roomLobby(state) && (elapsed() >= ROOM_JOIN_S || slots.some((s) => s.left))) return drop(d, tick, state, () => false);
 
   // Mecz bez rywala znika po rozłączeniu gracza; w poczekalni turnieju można jeszcze wrócić.
   if (state.phase === 'lobby' && !waiting

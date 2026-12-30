@@ -4,6 +4,7 @@ import { avatarRefusal, changeAvatar } from './cosmetics';
 import { leaveAllGroups } from './groups';
 import { releasePurchases } from './purchases';
 import { deleteRankingData } from './ranking';
+import { forgetRoom } from './room';
 
 export const NICK_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -175,10 +176,12 @@ export function rpcGetNicks(ctx: nkruntime.Context, _l: nkruntime.Logger, nk: nk
  * Usuwa gracza; Nakama kasuje razem z nim storage i powiązanie z Google. Ranking czyścimy dwa razy:
  * przed usunięciem, żeby błąd bazy zostawił konto do ponownej próby, i po nim, bo kończący się mecz
  * mógł w międzyczasie zapisać punkty (patrz forgetDeletedPlayers). Grupy dostają następnego właściciela.
+ * Pokój wyzwania kasujemy sami, bo jego kod nie należy do konta.
  * Zakupy stałe zostają bez profilu i da się je przywrócić na innym.
  */
 export function deletePlayer(nk: nkruntime.Nakama, userId: string): void {
   leaveAllGroups(nk, userId);
+  forgetRoom(nk, userId);
   releasePurchases(nk, userId);
   deleteRankingData(nk, userId);
   nk.accountDeleteId(userId, false);

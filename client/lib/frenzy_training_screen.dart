@@ -11,6 +11,7 @@ import 'feedback/game_feedback.dart';
 import 'feedback/settings.dart';
 import 'game/board.dart';
 import 'game/frenzy.dart';
+import 'room_links.dart';
 import 'ui/avatars.dart';
 import 'ui/board_paper.dart';
 import 'ui/board_view.dart';
@@ -137,7 +138,9 @@ class _FrenzyTrainingScreenState extends State<FrenzyTrainingScreen> with Single
     );
     if (!mounted) return;
     // Po rozgrzewce rywala szuka już menu.
-    if (choice == AfterMatch.next && !ready) {
+    if (roomLinks.pending != null) {
+      Navigator.pop(context); // pokój z linku klikniętego w trakcie meczu
+    } else if (choice == AfterMatch.next && !ready) {
       _start();
     } else {
       Navigator.pop(context, choice);

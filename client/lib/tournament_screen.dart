@@ -12,6 +12,7 @@ import 'feedback/game_feedback.dart';
 import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
 import 'net/tournament.dart';
+import 'room_links.dart';
 import 'ui/bracket.dart';
 import 'ui/group_notes.dart';
 import 'ui/mode_choice.dart';
@@ -154,6 +155,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
         MaterialPageRoute<void>(
             settings: CrashPlace(CrashScreen.online, mode), builder: (_) => widget.match(matchId, mode)));
     _away = false;
+    roomLinks.remind();
     if (mounted) await _send();
   }
 
