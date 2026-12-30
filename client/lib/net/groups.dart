@@ -1,6 +1,7 @@
 // Grupy graczy (ADR 0014): własne grupy, wejście kodem, członkowie. Wszystko zmienia serwer, przez RPC.
 
 import 'account.dart';
+import 'codes.dart' as codes;
 import 'nakama_service.dart' show GameMode;
 import 'tournament.dart';
 
@@ -60,7 +61,7 @@ class GroupDetails {
   bool get canGrow => limit + groupPackPlaces <= groupPlacesMax;
 
   /// Kod do pokazania i skopiowania, np. K7QX-2MPA. Serwer przyjmuje go z myślnikiem i bez.
-  String get displayCode => code.length == 8 ? '${code.substring(0, 4)}-${code.substring(4)}' : code;
+  String get displayCode => codes.displayCode(code);
 }
 
 /// Powód odmowy; te same wartości co GroupError w server/src/groups.ts.

@@ -5,6 +5,13 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import 'crash/crash_place.dart';
+
+/// Ustawienia ekranu, którego [MenuGate.closeScreens] nie zamyka.
+class LockedScreen extends RouteSettings {
+  const LockedScreen();
+}
+
 class MenuGate extends NavigatorObserver {
   /// Ekrany i kartki nad menu; null = menu jeszcze nie ma.
   int? _above;
@@ -26,6 +33,16 @@ class MenuGate extends NavigatorObserver {
       _busy = false;
       _wake();
     }
+  }
+
+  /// Zamyka ekrany i kartki nad menu, żeby otworzyć pokój z linku. Zostaje mecz, wymuszona aktualizacja i okno,
+  /// które właśnie pokazuje [onMenu].
+  void closeScreens() {
+    if (_busy) return;
+    navigator?.popUntil((r) {
+      final place = r.settings;
+      return r.isFirst || place is LockedScreen || (place is CrashPlace && place.inMatch);
+    });
   }
 
   void _wake() {

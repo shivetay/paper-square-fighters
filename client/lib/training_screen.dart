@@ -12,6 +12,7 @@ import 'feedback/settings.dart';
 import 'game/board.dart';
 import 'game/combo.dart';
 import 'game/moment.dart';
+import 'room_links.dart';
 import 'net/cosmetics.dart';
 import 'ui/avatars.dart';
 import 'ui/board_paper.dart';
@@ -290,7 +291,9 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     );
     if (!mounted) return;
     // „Następny mecz” offline: nowy mecz z tym samym poziomem bota. Po rozgrzewce rywala szuka już menu.
-    if (choice == AfterMatch.next && !ready) {
+    if (roomLinks.pending != null) {
+      Navigator.pop(context); // pokój z linku klikniętego w trakcie meczu
+    } else if (choice == AfterMatch.next && !ready) {
       _start();
     } else {
       Navigator.pop(context, choice);

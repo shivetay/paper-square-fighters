@@ -13,6 +13,7 @@ import 'frenzy_training_screen.dart';
 import 'feedback/settings.dart';
 import 'game/frenzy.dart';
 import 'groups_screen.dart';
+import 'menu_gate.dart';
 import 'net/account.dart';
 import 'net/cosmetics.dart';
 import 'net/device_id.dart';
@@ -23,11 +24,14 @@ import 'net/groups.dart';
 import 'net/nakama_service.dart' show GameMode;
 import 'net/purchases.dart';
 import 'net/ranking.dart';
+import 'net/rooms.dart';
 import 'online_screen.dart';
 import 'profile_screen.dart';
 import 'purchases/group_places.dart';
 import 'purchases/shop_purchases.dart';
 import 'ranking_screen.dart';
+import 'room_links.dart';
+import 'room_screen.dart';
 import 'settings_screen.dart';
 import 'shop_screen.dart';
 import 'training_screen.dart';
@@ -62,9 +66,11 @@ typedef MenuSources = (
   CosmeticsSource,
   FriendsSource,
   PurchasesSource,
+  RoomsSource,
 );
 
-/// Ranking, profil, grupy, energia, kosmetyki, znajomi i zakupy z serwera [host], na jednej sesji konta urządzenia.
+/// Ranking, profil, grupy, energia, kosmetyki, znajomi, zakupy i pokój wyzwania z serwera [host], na jednej
+/// sesji konta urządzenia.
 MenuSources nakamaSources(String host) {
   final api = appApi(host);
   return (
@@ -75,6 +81,7 @@ MenuSources nakamaSources(String host) {
     NakamaCosmetics(api),
     NakamaFriends(api),
     NakamaPurchases(api),
+    NakamaRooms(api),
   );
 }
 
@@ -83,6 +90,9 @@ class MenuScreen extends StatefulWidget {
 
   /// Źródła dla adresu serwera; w testach atrapy.
   final MenuSources Function(String host) sources;
+
+  /// Co ile menu sprawdza, czy ktoś czeka w pokoju.
+  static const roomEvery = Duration(seconds: 5);
 
   @override
   State<MenuScreen> createState() => _MenuScreenState();
@@ -110,6 +120,13 @@ class _MenuScreenState extends State<MenuScreen> {
   /// Zaproszenia do znajomych czekające na odpowiedź.
   int _invites = 0;
 
+  /// Własny pokój wyzwania (ADR 0029); null = brak albo jeszcze nie wiadomo.
+  Room? _room;
+  Timer? _roomTimer;
+  int _roomRequest = 0;
+  bool _linkWaiting = false; // link czeka, aż na wierzchu będzie menu
+  late final AppLifecycleListener _lifecycle;
+
   /// Czy to nowy gracz (ADR 0028); trwa, dopóki serwer nie odpowie.
   late Future<void> _veteranCheck;
   bool _starting = false; // „Quick match” już działa: drugi klik nic nie robi
@@ -120,6 +137,10 @@ class _MenuScreenState extends State<MenuScreen> {
     _loadPoints();
     _loadEnergy();
     _loadInvites();
+    _loadRoom();
+    _lifecycle = AppLifecycleListener(onResume: _loadRoom);
+    roomLinks.addListener(_onLink);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onLink()); // link, który uruchomił aplikację
     _veteranCheck = _checkVeteran();
     shopPurchases.start(() => _current().$7);
     groupPlacesPack.start(() => _current().$7);
@@ -128,14 +149,20 @@ class _MenuScreenState extends State<MenuScreen> {
   @override
   void dispose() {
     _energyTimer?.cancel();
+    _roomTimer?.cancel();
+    _lifecycle.dispose();
+    roomLinks.removeListener(_onLink);
     _host.dispose();
     super.dispose();
   }
 
-  /// Źródła dla bieżącego adresu serwera (adres można zmienić w ustawieniach).
   Widget _tournamentMatch(String matchId, GameMode mode) =>
       OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: mode, tournamentMatch: matchId);
 
+  Widget _roomMatch(String matchId, GameMode mode) =>
+      OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: mode, roomMatch: matchId);
+
+  /// Źródła dla bieżącego adresu serwera (adres można zmienić w ustawieniach).
   MenuSources _current() {
     final host = _host.text.trim();
     if (_sources == null || _sourcesHost != host) {
@@ -190,6 +217,55 @@ class _MenuScreenState extends State<MenuScreen> {
     }
   }
 
+  /// Kto czeka w pokoju. Dopóki gracz ma pokój, menu pyta co 5 s, a w tle przestaje.
+  Future<void> _loadRoom() async {
+    final request = ++_roomRequest;
+    _roomTimer?.cancel();
+    Room? room;
+    try {
+      room = await _current().$8.load();
+    } catch (e) {
+      if (kDebugMode) debugPrint('Nakama: $e');
+      // Chwilowy brak sieci nie kończy sprawdzania.
+      if (_room case final known?) room = Room(code: known.code, mode: known.mode, expiresIn: known.expiresIn);
+    }
+    if (!mounted || request != _roomRequest) return;
+    setState(() => _room = room);
+    if (room != null) _roomTimer = Timer(MenuScreen.roomEvery, _refreshRoom);
+  }
+
+  void _refreshRoom() {
+    if (!appInFront) return; // wznowi powrót aplikacji
+    if (ModalRoute.of(context)!.isCurrent) {
+      _loadRoom();
+    } else {
+      _roomTimer = Timer(MenuScreen.roomEvery, _refreshRoom);
+    }
+  }
+
+  Future<void> _openRoom([String? code]) => _open(
+      const CrashPlace(CrashScreen.room),
+      RoomScreen(
+          source: _current().$8,
+          code: code,
+          mode: _mode,
+          match: _roomMatch,
+          botMatch: (mode) => _botMatch(mode, _botLevel)));
+
+  /// Pokój z linku otwiera się nad menu: inne ekrany się zamykają, a trwający mecz kończy się najpierw.
+  void _onLink() {
+    if (!mounted || roomLinks.pending == null) return;
+    menuGate.closeScreens();
+    if (_linkWaiting) return;
+    _linkWaiting = true;
+    unawaited(menuGate.onMenu(() async {
+      _linkWaiting = false;
+      if (!mounted) return;
+      final code = roomLinks.take();
+      if (code != null) unawaited(_openRoom(code));
+    }));
+  }
+
   Future<void> _openEnergy() async {
     await showEnergyPage(context, _current().$4);
     if (mounted) _loadEnergy();
@@ -235,16 +311,8 @@ class _MenuScreenState extends State<MenuScreen> {
   /// Bez energii od razu kartka; ostatecznie i tak decyduje serwer przy wejściu do kolejki.
   Future<void> _onlineMatch(GameMode mode) async {
     if (_energy?.empty ?? false) return _openEnergy();
-    // Meczu na serwerze nie da się zatrzymać, więc karteczki są przed nim.
-    final notes = switch (mode) {
-      GameMode.moment => const [TutorialNote.moment, TutorialNote.ring],
-      GameMode.frenzy => const [TutorialNote.frenzy],
-      GameMode.combo => const [TutorialNote.combo, TutorialNote.ring],
-    };
-    for (final note in notes) {
-      if (gameSettings.noteSeen(note)) continue;
-      if (!await showTutorialNote(context, note) || !mounted) return;
-    }
+    // Bez karteczek mecz otwiera się od razu: czekanie wpuściłoby tu okno z menuGate.
+    if (modeNotesLeft(mode) && (!await showModeNotes(context, mode) || !mounted)) return;
     await _open(CrashPlace(CrashScreen.online, mode), OnlineScreen(host: _host.text.trim(), avatar: _avatar, mode: mode));
   }
 
@@ -263,7 +331,7 @@ class _MenuScreenState extends State<MenuScreen> {
     _loadPoints();
   }
 
-  /// Po powrocie z innego ekranu punkty, energia i zaproszenia mogły się zmienić.
+  /// Po powrocie z innego ekranu punkty, energia, zaproszenia i pokój mogły się zmienić.
   Future<AfterMatch?> _open(CrashPlace place, Widget screen) async {
     final choice =
         await Navigator.push(context, MaterialPageRoute<AfterMatch>(settings: place, builder: (_) => screen));
@@ -271,6 +339,7 @@ class _MenuScreenState extends State<MenuScreen> {
     _loadPoints();
     _loadEnergy();
     _loadInvites();
+    _loadRoom();
     _veteranCheck = _checkVeteran();
     // Po „Next match” od razu rusza następny mecz, więc pytanie o raporty awarii czeka na powrót z niego.
     if (choice != AfterMatch.next) unawaited(crashReports.askIfDue());
@@ -314,6 +383,12 @@ class _MenuScreenState extends State<MenuScreen> {
                             onPressed: _quickMatch,
                           ),
                           const _WarmupLine(),
+                          InkButton(
+                            label: _room?.waiting == null ? 'Challenge a friend' : 'Challenge · ${_room!.waiting} is waiting',
+                            seed: 37,
+                            onPressed: _openRoom,
+                          ),
+                          const SizedBox(height: 14),
                           InkButton(
                             label: 'Play vs bot',
                             seed: 23,

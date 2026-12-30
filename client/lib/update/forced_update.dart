@@ -100,7 +100,8 @@ class ForcedUpdate {
   }
 
   void _showBlock() {
-    final block = MaterialPageRoute<void>(builder: (_) => UpdateRequiredScreen(onUpdate: _update));
+    final block = MaterialPageRoute<void>(
+        settings: const LockedScreen(), builder: (_) => UpdateRequiredScreen(onUpdate: _update));
     unawaited(_gate.navigator!.push(block));
     _block = block;
   }

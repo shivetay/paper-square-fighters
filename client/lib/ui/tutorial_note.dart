@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../feedback/settings.dart';
 import '../game/moment.dart';
 import '../net/cosmetics.dart';
+import '../net/nakama_service.dart' show GameMode;
 import 'board_view.dart';
 import 'match_hud.dart';
 import 'materials.dart';
@@ -266,7 +267,24 @@ class _DimPainter extends CustomPainter {
   bool shouldRepaint(_DimPainter old) => old.tapSize != tapSize;
 }
 
-/// Karteczka nad menu, przed meczem online, którego nie da się zatrzymać. Zwraca false, gdy gracz się cofnął.
+List<TutorialNote> _unseenNotes(GameMode mode) => switch (mode) {
+      GameMode.moment => const [TutorialNote.moment, TutorialNote.ring],
+      GameMode.frenzy => const [TutorialNote.frenzy],
+      GameMode.combo => const [TutorialNote.combo, TutorialNote.ring],
+    }.where((n) => !gameSettings.noteSeen(n)).toList();
+
+/// Czy przed meczem online w trybie [mode] są jeszcze karteczki do pokazania.
+bool modeNotesLeft(GameMode mode) => _unseenNotes(mode).isNotEmpty;
+
+/// Karteczki trybu [mode] przed meczem online: na serwerze nie da się go zatrzymać. Zwraca false, gdy gracz się cofnął.
+Future<bool> showModeNotes(BuildContext context, GameMode mode) async {
+  for (final note in _unseenNotes(mode)) {
+    if (!context.mounted || !await showTutorialNote(context, note)) return false;
+  }
+  return true;
+}
+
+/// Karteczka przed meczem online. Zwraca false, gdy gracz się cofnął.
 Future<bool> showTutorialNote(BuildContext context, TutorialNote note) async {
   final read = await showDialog<bool>(
     context: context,

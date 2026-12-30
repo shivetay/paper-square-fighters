@@ -582,10 +582,14 @@ const matchHowText = {'ko': 'by knockout', 'cells': 'on squares', 'final': 'in t
     };
 
 /// Co gracz wybrał na kartce po meczu.
-enum AfterMatch { menu, next }
+enum AfterMatch {
+  menu,
+  next,
+  retry, // do meczu z pokoju nie udało się wejść przez sieć, a mecz może jeszcze czekać
+}
 
 /// Kartka po meczu: wynik, sposób, kratki obu stron, w meczu rankingowym [points] („+3 · 42 pts”)
-/// albo zdanie [note] i przyciski „Menu” oraz „Następny mecz”.
+/// albo zdanie [note] i przyciski „Menu” oraz [nextLabel].
 /// W turnieju ([tournament]) jest tylko powrót do drabinki. Nie zamyka się cofnięciem.
 /// Pod kartką stoi baner reklamowy (ADR 0016).
 Future<AfterMatch?> showMatchResult(
@@ -599,6 +603,7 @@ Future<AfterMatch?> showMatchResult(
   String? points,
   String? note,
   bool tournament = false,
+  String nextLabel = 'Next match',
 }) {
   final (title, color) = matchOutcomeTitle(outcome, context.palette);
   return showPanel<AfterMatch>(
@@ -647,7 +652,7 @@ Future<AfterMatch?> showMatchResult(
       ),
       if (!tournament) Builder(
         builder: (context) => InkButton(
-            label: 'Next match',
+            label: nextLabel,
             primary: true,
             width: 190,
             seed: 47,
