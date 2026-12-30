@@ -2,10 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
-  codeFromUuid,
   groupNameProblem,
   GROUPS_PER_PLAYER,
-  parseCode,
   rpcAddGroupFriend,
   rpcCreateGroup,
   rpcDeleteGroup,
@@ -15,6 +13,7 @@ import {
   rpcListGroups,
   rpcUpdateGroup,
 } from '../src/groups';
+import { codeFromUuid, parseCode } from '../src/codes';
 import { GROUP_PLACES } from '../src/group_places';
 import { awardGroupPoints, GROUP_PAIR_LIMIT, rankingYear } from '../src/group_ranking';
 import { deletePlayer } from '../src/profile';

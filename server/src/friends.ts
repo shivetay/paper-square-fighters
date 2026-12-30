@@ -35,6 +35,11 @@ export function areFriends(nk: nkruntime.Nakama, userId: string, otherId: string
   return UUID_PATTERN.test(otherId) && relation(nk, userId, otherId) === FRIEND;
 }
 
+/** Czy któryś z dwóch graczy zablokował drugiego. Blokadę widać tylko po stronie tego, kto ją założył. */
+export function isBlocked(nk: nkruntime.Nakama, userId: string, otherId: string): boolean {
+  return relation(nk, userId, otherId) === BLOCKED || relation(nk, otherId, userId) === BLOCKED;
+}
+
 /** Tylko to, co widać na ekranie: identyfikator konta Google zostaje na serwerze. */
 const view = (u: nkruntime.User) => ({ userId: u.userId, nick: u.displayName || u.username, avatar: readAvatar(u.avatarUrl) });
 

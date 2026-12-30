@@ -1,6 +1,7 @@
 // Grupy graczy (ADR 0014): zakładanie, wejście kodem, członkowie i właściciel. Zmienia je tylko serwer, przez RPC.
 // Grupa Nakamy: `name` to kod wejścia (unikalność pilnuje baza), nazwa od gracza jest w metadata.name.
 // Właściciel to superadmin grupy, pozostali są zwykłymi członkami.
+import { parseCode, withNewCode } from './codes';
 import { areFriends } from './friends';
 import { deletePlaces, GROUP_PLACES, refreshLimit } from './group_places';
 import { deleteGroupRanking, forgetGroupPoints, groupStandings } from './group_ranking';
@@ -24,12 +25,6 @@ const NAME_MIN = 3;
 const NAME_MAX = 20;
 /** Słowa z liter (także polskich), cyfr, `_` i `-`, rozdzielone pojedynczą spacją. */
 const NAME_PATTERN = /^[A-Za-z0-9ĄĆĘŁŃÓŚŹŻąćęłńóśźż_-]+( [A-Za-z0-9ĄĆĘŁŃÓŚŹŻąćęłńóśźż_-]+)*$/;
-/** 32 znaki bez mylących się 0/O i 1/I. Osiem znaków to 40 bitów: kodu nie da się zgadnąć próbami. */
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CODE_PATTERN = /^[A-HJ-NP-Z2-9]{8}$/;
-/** Bajty UUID v4 bez tych, które mają stałe bity wersji i wariantu. */
-const CODE_BYTES = [0, 1, 2, 3, 4, 5, 9, 10];
-
 /** Ponowienia wejścia, gdy kilku graczy wchodzi w tej samej chwili. */
 const JOIN_RETRIES = 20;
 
@@ -64,20 +59,7 @@ export function groupNameProblem(name: unknown): 'invalid' | 'profanity' | null 
   return words.some(hasProfanity) ? 'profanity' : null;
 }
 
-/** Kod grupy z losowego UUID (generator kryptograficzny Nakamy). */
-export function codeFromUuid(uuid: string): string {
-  const hex = uuid.replace(/-/g, '');
-  return CODE_BYTES.map((i) => CODE_ALPHABET[parseInt(hex.substr(i * 2, 2), 16) % 32]).join('');
-}
-
-/** Kod wpisany przez gracza: wielkość liter, spacje i myślniki bez znaczenia. null = to nie jest kod. */
-export function parseCode(code: unknown): string | null {
-  if (typeof code !== 'string' || code.length > 32) return null;
-  const clean = code.toUpperCase().replace(/[\s-]/g, '');
-  return CODE_PATTERN.test(clean) ? clean : null;
-}
-
-function readBody(payload: string): { [key: string]: unknown } {
+export function readBody(payload: string): { [key: string]: unknown } {
   try {
     const body = JSON.parse(payload);
     if (body && typeof body === 'object') return body;
@@ -132,17 +114,6 @@ function details(nk: nkruntime.Nakama, userId: string, groupId: string): string 
     },
     tournaments: tournamentsView(readTournaments(nk, groupId, now), userId, now),
   });
-}
-
-/** Wykonuje [change] z nowym kodem; przy zajętym kodzie losuje kolejny. */
-function withNewCode<T>(nk: nkruntime.Nakama, change: (code: string) => T): T {
-  for (let i = 0; ; i++) {
-    try {
-      return change(codeFromUuid(nk.uuidv4()));
-    } catch (e) {
-      if (i >= 2) throw e;
-    }
-  }
 }
 
 function rotateCode(nk: nkruntime.Nakama, groupId: string): void {
