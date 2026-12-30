@@ -41,6 +41,9 @@ paperfighters.com {
 		X-Content-Type-Options nosniff
 	}
 	redir /pl/ /pl permanent
+	# Wyzwanie z linku (ADR 0029): jedna strona dla wszystkich kodów, kod odczytuje skrypt z adresu.
+	@challenge path_regexp ^/c/[A-Za-z0-9]{8}/?$
+	rewrite @challenge /c.html
 	try_files {path} {path}.html
 	file_server
 	handle_errors {
